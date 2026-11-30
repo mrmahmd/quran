@@ -16,7 +16,8 @@ const mean = values => values.length ? values.reduce((sum, value) => sum + value
 const scored = row => row && Number.isFinite(row.total) ? row : null;
 
 // weeks: the term's week list in order (dates); week: the selected week.
-export function weeklyInsights({ students, reviews, evaluations, weeks, week }) {
+// historyOnly: the week was recorded before the ring's class change, so only the students rated in it are listed.
+export function weeklyInsights({ students, reviews, evaluations, weeks, week, historyOnly = false }) {
   const reviewByWeek = new Map(reviews.map(review => [review.week_start, review]));
   const rowsByReview = new Map();
   for (const row of evaluations) if (scored(row)) (rowsByReview.get(row.review_id) || rowsByReview.set(row.review_id, []).get(row.review_id)).push(row);
@@ -33,7 +34,7 @@ export function weeklyInsights({ students, reviews, evaluations, weeks, week }) 
   const previousWeek = pastWeeks.at(-1) || null;
 
   const totalsFor = (studentId, days) => days.flatMap(day => (rowsByReview.get(reviewByWeek.get(day)?.id) || []).filter(row => row.student_id === studentId).map(row => row.total));
-  const roster = students.filter(student => student.active || currentRows.has(student.id));
+  const roster = students.filter(student => (student.active && !historyOnly) || currentRows.has(student.id));
   const perStudent = roster.map(student => {
     const past = totalsFor(student.id, pastWeeks);
     const history = upToSelected.map(day => {

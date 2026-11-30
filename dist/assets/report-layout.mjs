@@ -1,8 +1,8 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
 import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=order1';
-import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=class-history1';
+import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=class-history2';
 import {mergeMonthlyRoster} from './monthly-model.mjs?v=class-history1';
-import {monthHistoryOnly} from './class-change.mjs?v=2';
+import {monthHistoryOnly,weekHistoryOnly} from './class-change.mjs?v=3';
 import {buildMonthlyReadingTable} from './monthly-report-view.mjs?v=monthly-range1';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]);
@@ -16,7 +16,8 @@ function shell({kind, title, subtitle, term, period, stats, body, note}) {
 function table(headers, rows) {
   return `<div class="report-table-wrap"><table class="report-table"><thead><tr>${headers.map(header=>`<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
-export function buildWeeklyReport({term, week, weekNumber, weekEnd, teachers, overview, teacherUsername}) {
+// classChanges (optional): a week before a teacher's class change lists only the students rated in it.
+export function buildWeeklyReport({term, week, weekNumber, weekEnd, teachers, overview, teacherUsername, classChanges = []}) {
   const included = teacherUsername ? teachers.filter(t=>t.username===teacherUsername) : teachers;
   const studentRows = overview?.students || [], reviews = overview?.reviews || [], evaluations = overview?.evaluations || [];
   let totalStudents = 0, totalRated = 0, approved = 0;
@@ -24,7 +25,8 @@ export function buildWeeklyReport({term, week, weekNumber, weekEnd, teachers, ov
     const review = reviews.find(r=>r.teacher_username===teacher.username && r.week_start===week);
     const relevant = evaluations.filter(e=>e.review_id===review?.id);
     const byStudent = new Map(relevant.map(e=>[e.student_id,e]));
-    const students = studentRows.filter(s=>s.teacher_username===teacher.username && (s.active || byStudent.has(s.id)));
+    const historyOnly = weekHistoryOnly(classChanges, teacher.username, week);
+    const students = studentRows.filter(s=>s.teacher_username===teacher.username && ((s.active && !historyOnly) || byStudent.has(s.id)));
     const rated = students.filter(s=>byStudent.get(s.id)?.total != null).length;
     totalStudents += students.length; totalRated += rated; if (review?.status === 'submitted') approved++;
     const rows = students.map((student,index)=>{

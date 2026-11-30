@@ -40,6 +40,19 @@ test('combined weekly report groups teachers and keeps zero distinct from missin
   assert.match(html, /<thead>/);
 });
 
+test('a week before a class change lists only the students rated in it', () => {
+  // Ring "a" swapped class on 20 November: "joined" arrived at the swap and was rated with his former teacher.
+  const swapped = {...overview, students:[...overview.students,{id:'joined',teacher_username:'a',full_name:'طالب منقول لاحقًا',active:true}]};
+  const classChanges = [{teacher_username:'a',changed_on:'2026-11-20',class_before:'6B',class_after:'7B'}];
+  const before = buildWeeklyReport({...time,teachers,teacherUsername:'a',overview:swapped,classChanges});
+  assert.doesNotMatch(before, /طالب منقول لاحقًا/);
+  assert.match(before, /2 من 2 طلاب/);
+  const without = buildWeeklyReport({...time,teachers,teacherUsername:'a',overview:swapped});
+  assert.match(without, /طالب منقول لاحقًا/, 'without a class change the current roster still shows');
+  const after = buildWeeklyReport({...time,week:'2026-11-22',teachers,teacherUsername:'a',overview:swapped,classChanges});
+  assert.match(after, /طالب منقول لاحقًا/, 'weeks from the change keep the current roster');
+});
+
 test('per-teacher weekly report includes only that teacher and escapes student data', () => {
   const html = buildWeeklyReport({...time,teachers,teacherUsername:'a',overview:{...overview,students:[...overview.students,{id:'x',teacher_username:'a',full_name:'<script>alert(1)</script>',active:true}]}});
   assert.match(html, /المعلم الأول/);

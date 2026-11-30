@@ -1,5 +1,5 @@
 import {mergeMonthlyRoster,monthlyProgress} from './monthly-model.mjs?v=class-history1';
-import {monthHistoryOnly} from './class-change.mjs?v=2';
+import {monthHistoryOnly} from './class-change.mjs?v=3';
 // data.classChanges (optional): months before a teacher's class change count only the students saved in them.
 export function summarizeMonthlyTeachers(teachers, data) {
  const rows=teachers.filter(t=>t.active!==false).map(teacher=>{

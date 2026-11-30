@@ -19,6 +19,13 @@ const evaluations = [
   row('w4', 'a', 4, 2, 2, 2), row('w4', 'b', 4, 2, 2, 2), row('w4', 'c', 2, 1, 1, 1),
 ];
 
+test('a week before a class change leaves out the students who joined at the change', () => {
+  const joined = [...students, { id: 'joined', full_name: 'joined', active: true }];
+  const ids = result => result.perStudent.map(student => student.id).sort();
+  assert.ok(ids(weeklyInsights({ students: joined, reviews, evaluations, weeks, week: '2026-11-15' })).includes('joined'));
+  assert.deepEqual(ids(weeklyInsights({ students: joined, reviews, evaluations, weeks, week: '2026-11-15', historyOnly: true })), ['a', 'b', 'c', 'd']);
+});
+
 test('averages use approved weeks only, the selected week as saved, and compare each student with his past', () => {
   const result = weeklyInsights({ students, reviews, evaluations, weeks, week: '2026-11-29' });
   assert.equal(result.status, 'draft');

@@ -9,16 +9,16 @@ import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
 import {mountDashboardIdentity} from './dashboard-identity.mjs?v=monthly-reading5';
 import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=monthly-range1';
 import {teacherWeeks} from './teacher-week-model.mjs?v=breaks1';
-import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=class-history1';
+import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=class-history2';
 import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=class-history1';
-import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=1';
+import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=class-history2';
 import { bindChartTooltips, barDotChart, columnChart, sparkline } from './comparison-charts.mjs?v=3';
 import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges } from './monthly-model.mjs?v=class-history1';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=order1';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=class-history1';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=class-history2';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
-import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly } from './class-change.mjs?v=2';
+import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const dateLabel = date => new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
@@ -196,7 +196,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (kind === 'champions' ? !manager : kind === 'khairkom' ? !nominationViewer : kind === 'monthly' ? !monthlyReader : !admin) return;
     const common = { term: selectedTerm(), week, weekNumber: weekNumber(selectedTerm(), termWeeks(selectedTerm()).indexOf(week)), weekEnd: weekEnd(week) };
     let markup;
-    if (kind === 'weekly') markup = buildWeeklyReport({ ...common, teachers, overview, teacherUsername: oneTeacher ? teacherId : undefined });
+    if (kind === 'weekly') markup = buildWeeklyReport({ ...common, teachers, overview, classChanges, teacherUsername: oneTeacher ? teacherId : undefined });
     if (kind === 'khairkom') markup = buildKhairkomReport({ term: selectedTerm(), teachers:reportData().teachers, data:{...reportData(), rows:filteredNominations()}, period:nominationPeriod, filterLabel:nominationRoundLabel()+' · '+nominationFilterLabel(nominationFilters,reportData().teachers,nominationPeriod) });
     if (kind === 'champions') markup = buildChampionsReport({ ...common, champions });
     if (kind === 'monthly') markup = buildMonthlyReport({term:selectedTerm(),label:monthLabel(month),teachers,data:monthlyOverviewData(),teacherUsername:oneTeacher?teacherId:undefined});
@@ -710,7 +710,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   function adminInsights(students) {
     const weeks = termWeeks(selectedTerm());
-    const data = insightsData = weeklyInsights({ students, reviews: context.reviews, evaluations: context.evaluations, weeks, week });
+    const data = insightsData = weeklyInsights({ students, reviews: context.reviews, evaluations: context.evaluations, weeks, week, historyOnly: weekHistoryOnly(classChanges, teacherId, week) });
     const number = arabic.format(weekNumber(selectedTerm(), weeks.indexOf(week)));
     const of12 = value => value === null ? '—' : `${decimal.format(value)}<small> من ${decimal.format(WEEKLY_MAX)}</small>`;
     const tone = data.weekChange === null ? 'na' : data.weekChange > 0.05 ? 'up' : data.weekChange < -0.05 ? 'down' : 'same';
@@ -767,7 +767,9 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   function renderAdminStudents() { renderAdminStudentsPage(); injectClassChangeNotice(); }
   function renderAdminStudentsPage() {
-    const students = context.students.filter(student => student.active || context.evaluations.some(row => row.student_id === student.id && row.review_id === review()?.id));
+    // A week before the ring's class change lists only the students rated in it (class-change.mjs).
+    const historyOnly = weekHistoryOnly(classChanges, teacherId, week);
+    const students = context.students.filter(student => (student.active && !historyOnly) || context.evaluations.some(row => row.student_id === student.id && row.review_id === review()?.id));
     const evaluated = students.filter(student => context.evaluations.some(row => row.student_id === student.id && row.review_id === review()?.id && row.total !== null));
     const grades = new Map(context.evaluations.filter(row => row.review_id === review()?.id && row.total != null).map(row => [row.student_id, row]));
     const leaders = students.filter(student => grades.has(student.id)).sort((a,b) => grades.get(b.id).total - grades.get(a.id).total || a.full_name.localeCompare(b.full_name, 'ar')).slice(0, 3);
