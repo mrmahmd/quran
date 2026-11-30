@@ -72,10 +72,11 @@ export function ayatByMonth(entriesByMonth) {
 }
 
 // excludeOutliers: leave flagged students out of the change rate (they still show in the tables).
-export function summarizeMonthlyComparison(students, firstEntries, secondEntries, rows, { excludeOutliers = false } = {}) {
+// historyMonths: per month, true when it was recorded before the ring's class change, so only its saved students count.
+export function summarizeMonthlyComparison(students, firstEntries, secondEntries, rows, { excludeOutliers = false, historyMonths = [false, false] } = {}) {
   const active = students.filter(student => student.active).map(student => student.id);
-  const months = [firstEntries, secondEntries].map(entries => {
-    const roster = new Set([...active, ...entries.map(entry => entry.student_id)]);
+  const months = [firstEntries, secondEntries].map((entries, index) => {
+    const roster = new Set([...(historyMonths[index] ? [] : active), ...entries.map(entry => entry.student_id)]);
     const absent = new Set(entries.filter(monthlyAbsent).map(entry => entry.student_id));
     const total = roster.size - absent.size;
     const completed = entries.filter(entry => !absent.has(entry.student_id)

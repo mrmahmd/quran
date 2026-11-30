@@ -1,10 +1,10 @@
 import { brandLockup } from './brand.mjs';
 import { termMonths } from './monthly-model.mjs?v=monthly-finish1';
-import { ayatByMonth, buildMonthlyComparison, comparisonKinds, hasRecordedComparison, memorizationOutlierLimit, summarizeMonthlyComparison } from './monthly-comparison-model.mjs?v=7';
+import { ayatByMonth, buildMonthlyComparison, comparisonKinds, hasRecordedComparison, memorizationOutlierLimit, summarizeMonthlyComparison } from './monthly-comparison-model.mjs?v=8';
 import { foldSection } from './fold-section.mjs?v=1';
 import { compareByClass } from './class-order.mjs?v=1';
 import { bindChartTooltips, columnChart, divergingChart, formatAyatChange, formatPercentChange, kindColors } from './comparison-charts.mjs?v=3';
-import { buildJuzReport, juzCategories } from './monthly-juz-report.mjs?v=3';
+import { buildJuzReport, juzCategories } from './monthly-juz-report.mjs?v=4';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -275,10 +275,12 @@ export function createMonthlyComparison({ repo, openPdf, openMonthlyReport, canM
         return;
       }
       const { teacher, data, trend, whatsapp } = source;
-      const rows = buildMonthlyComparison(data.students, data.first.entries, data.second.entries);
-      const summary = summarizeMonthlyComparison(data.students, data.first.entries, data.second.entries, rows, { excludeOutliers });
-      const juz = buildJuzReport(data.students, data.first.entries, data.second.entries)[2];
       const change = classChangeNotice(teacher.username, months, teacherNames) || {};
+      // Months before a class change count only the students saved in them, not the ring's current roster.
+      const historyMonths = change.historyMonths || [false, false];
+      const rows = buildMonthlyComparison(data.students, data.first.entries, data.second.entries);
+      const summary = summarizeMonthlyComparison(data.students, data.first.entries, data.second.entries, rows, { excludeOutliers, historyMonths });
+      const juz = buildJuzReport(data.students, data.first.entries, data.second.entries, { historyMonths })[2];
       // Both months before a class change: the title names the class whose students they show.
       const title = [teacher.full_name, change.classThen ? `${change.classThen} (قبل تبديل الفصول)` : teacher.ring_name || teacher.class_name].filter(Boolean).join(' · ');
       const charts = comparisonChart(summary.changes) + trendChart(trend, termMonths(term));

@@ -91,9 +91,11 @@ export function setMonthlyAbsent(row, absent) {
  return next;
 }
 
-export function mergeMonthlyRoster(students, entries, pending=[]) {
+// historyOnly: a month recorded before the ring changed class (class-change.mjs) lists only the
+// students saved in it; the students who joined at the change have that month with their former teacher.
+export function mergeMonthlyRoster(students, entries, pending=[], {historyOnly=false}={}) {
  const saved=new Map(entries.map(row=>[row.student_id,row])),drafts=new Map(pending.map(row=>[row.student_id,row]));
- return new Map(students.filter(s=>s.active||saved.has(s.id)).map(s=>[s.id,structuredClone(drafts.get(s.id)||saved.get(s.id)||emptyMonthly(s.id))]));
+ return new Map(students.filter(s=>(!historyOnly&&s.active)||saved.has(s.id)).map(s=>[s.id,structuredClone(drafts.get(s.id)||saved.get(s.id)||emptyMonthly(s.id))]));
 }
 
 const monthlyContent = row => JSON.stringify([row.memorization,row.revision,row.note]);

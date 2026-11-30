@@ -59,6 +59,21 @@ test('text, no amount, and absence contribute different evidence to the report',
   assert.equal(combined.buckets.zero[0].name, 'absent');
 });
 
+test('a ring compared over months before its class change leaves out the students who joined later', () => {
+  const students = [
+    { id: 'former', full_name: 'طالب الفصل السابق', teacher_username: 'quran09', active: false },
+    { id: 'joined', full_name: 'طالب منقول لاحقًا', teacher_username: 'quran09', active: true },
+  ];
+  const saved = entry('former', amount(78, 1, 114, 6), 'quran09');
+  const [first, second, combined] = buildJuzReport(students, [saved], [saved], { historyMonths: [true, true] });
+  assert.equal(first.total, 1);
+  assert.equal(second.total, 1);
+  assert.equal(combined.total, 1);
+  assert.equal(combined.buckets.missing.length, 0);
+  const [, , current] = buildJuzReport(students, [saved], [saved]);
+  assert.equal(current.total, 2, 'without the option the current roster still shows as missing');
+});
+
 test('the school counts a saved memorization range even when review is incomplete', () => {
   const students = [{ id: '1', full_name: 'طالب', active: true }];
   const saved = entry('1', amount(78, 1, 114, 6));

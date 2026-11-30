@@ -104,6 +104,15 @@ test('roster refresh adds new students and preserves unsaved amounts, absence an
  assert.ok(!mergeMonthlyRoster(students,[emptyMonthly('transferred')]).has('transferred'));
 });
 
+test('a month recorded before a class change lists only the students saved in it',()=>{
+ // Jamal, October: his former class is archived with its saved rows; the students who joined
+ // at the 20 November swap have October recorded with their former teacher.
+ const students=[{id:'former',active:false},{id:'joined',active:true}];
+ const saved=[emptyMonthly('former')];
+ assert.deepEqual([...mergeMonthlyRoster(students,saved,[],{historyOnly:true}).keys()],['former']);
+ assert.deepEqual([...mergeMonthlyRoster(students,saved).keys()],['former','joined'],'months after the change keep the current roster');
+});
+
 import {monthlySavedComplete,monthlyStudentPayload,monthlyHasChanges} from '../dist/assets/monthly-model.mjs';
 test('student completion submits only that student and preserves other unsaved drafts',()=>{
  const a=setMonthlyAbsent(emptyMonthly('a'),true),b=setMonthlyAbsent(emptyMonthly('b'),true),blank=emptyMonthly('c');

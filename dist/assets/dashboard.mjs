@@ -9,16 +9,16 @@ import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
 import {mountDashboardIdentity} from './dashboard-identity.mjs?v=monthly-reading5';
 import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=monthly-range1';
 import {teacherWeeks} from './teacher-week-model.mjs?v=breaks1';
-import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=monthly-range1';
-import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=cc1';
+import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=class-history1';
+import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=class-history1';
 import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=1';
 import { bindChartTooltips, barDotChart, columnChart, sparkline } from './comparison-charts.mjs?v=3';
-import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges } from './monthly-model.mjs?v=monthly-range1';
+import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges } from './monthly-model.mjs?v=class-history1';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=order1';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=order1';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=class-history1';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
-import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange } from './class-change.mjs?v=1';
+import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly } from './class-change.mjs?v=2';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const dateLabel = date => new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
@@ -199,7 +199,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (kind === 'weekly') markup = buildWeeklyReport({ ...common, teachers, overview, teacherUsername: oneTeacher ? teacherId : undefined });
     if (kind === 'khairkom') markup = buildKhairkomReport({ term: selectedTerm(), teachers:reportData().teachers, data:{...reportData(), rows:filteredNominations()}, period:nominationPeriod, filterLabel:nominationRoundLabel()+' · '+nominationFilterLabel(nominationFilters,reportData().teachers,nominationPeriod) });
     if (kind === 'champions') markup = buildChampionsReport({ ...common, champions });
-    if (kind === 'monthly') markup = buildMonthlyReport({term:selectedTerm(),label:monthLabel(month),teachers,data:monthlyOverview,teacherUsername:oneTeacher?teacherId:undefined});
+    if (kind === 'monthly') markup = buildMonthlyReport({term:selectedTerm(),label:monthLabel(month),teachers,data:monthlyOverviewData(),teacherUsername:oneTeacher?teacherId:undefined});
     if (kind === 'progress') markup = buildTeacherProgressReport({ ...common, progress: freshProgress || adminProgress() });
     if (markup) showReportMarkup(markup, kind);
   }
@@ -349,7 +349,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     const period = before.length === months.length ? 'months' : 'trend';
     return { screen: classChangeBanner({ change, teacherName: name, admin: true, switchAttr: 'data-mc-switch-teacher', period }),
       print: classChangeBanner({ change, teacherName: name, admin: true, period, print: true }),
-      classThen: period === 'months' ? change.class_before : '' };
+      classThen: period === 'months' ? change.class_before : '',
+      historyMonths: months.map(month => monthBeforeChange(change, month)) };
   }
   function renderView() {
     savePlace();
@@ -410,12 +411,17 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     ${current?.knight_student_id ? `<article class="saved-knight-card"><span class="saved-knight-medal">★</span><div><span>فارس الأسبوع ${weekNumber(selectedTerm(),termWeeks(selectedTerm()).indexOf(week))} · اختيار محفوظ</span><h3>${esc(ranked.find(row=>row.student_id===current.knight_student_id)?.full_name || 'فارس الحلقة')}</h3><p>${esc(teacher().ring_name || teacher().class_name)} · ${dateLabel(week)} – ${dateLabel(weekEnd(week))}</p>${current.knight_note?`<p class="saved-knight-note">${esc(current.knight_note)}</p>`:''}</div></article>` : ''}
     <div class="note-panel"><label for="knight-note">سبب اختيار فارس الأسبوع <small>(اختياري)</small></label><textarea id="knight-note" maxlength="500" placeholder="مثال: تحسن واضح في إتقان التسميع" ${!weekOpen(week)?'disabled':''}>${esc(current?.knight_note || '')}</textarea></div><div class="save-bar"><span>يحتفظ الطالب بميداليته تقديرًا لإنجازه.</span><div><button class="light-button" type="button" data-view="home">⌂ العودة للرئيسية</button><button class="gold-button" id="save-knight" ${!chosenKnight || !selectedTerm()?.active || !weekOpen(week) || week > today() ? 'disabled' : ''}>حفظ فارس الأسبوع ★</button></div></div>`;
   }
-  const monthlyStudents = () => context.students.filter(student => student.active || monthlyData.entries.some(row => row.student_id === student.id));
+  // A month recorded before the ring's class change lists only its saved students: the students who
+  // joined at the change have that month with their former teacher (class-change.mjs).
+  const monthlyHistoryOnly = () => monthHistoryOnly(classChanges, teacherId, month);
+  const monthlyRosterOptions = () => ({ historyOnly: monthlyHistoryOnly() });
+  const monthlyOverviewData = () => ({ ...monthlyOverview, classChanges, month });
+  const monthlyStudents = () => context.students.filter(student => (student.active && !monthlyHistoryOnly()) || monthlyData.entries.some(row => row.student_id === student.id));
   const monthlyScope = () => JSON.stringify([teacherId, termId, month]);
   const monthOpen = () => monthStates.find(r=>r.month_start===month)?.is_open!==false;
   const monthlyReadonly = () => readOnly || loadedMonthlyScope !== monthlyScope() || admin || ['monthlyReport','monthlyProgress'].includes(view) || !monthOpen() || !selectedTerm()?.active || teacherId !== account.username;
   function loadMonthlyRows() {
-    monthlyRows = mergeMonthlyRoster(context.students, monthlyData.entries);
+    monthlyRows = mergeMonthlyRoster(context.students, monthlyData.entries, [], monthlyRosterOptions());
     monthlyDirty = false;
   }
   async function openComparedMonthlyReport(teacher, period) {
@@ -436,7 +442,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     loadedMonthlyScope=scope;
     monthlyDirty=preserve;
     context.students=fresh.students;monthlyData=saved;monthStates=access;if(summary)monthlyOverview=summary;
-    monthlyRows=mergeMonthlyRoster(context.students,monthlyData.entries,preserve?[...monthlyRows.values()]:[]);
+    monthlyRows=mergeMonthlyRoster(context.students,monthlyData.entries,preserve?[...monthlyRows.values()]:[],monthlyRosterOptions());
     render();return true;
   }
   const monthLabel = value => monthlyLabel(selectedTerm(),value);
@@ -541,7 +547,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (at >= 0) text.setSelectionRange(at, at + notePlaceholder.length);
   }
   function monthlyAdminSummary() {
-    const p = summarizeMonthlyTeachers(teachers, monthlyOverview);
+    const p = summarizeMonthlyTeachers(teachers, monthlyOverviewData());
     const statuses = { complete: '✓ مكتمل', draft: '◷ تقرير جزئي', missing: '○ لا يوجد تقرير محفوظ' };
     const categories = [
       { key: 'all', color: 'aqua', title: 'نسبة إنجاز المعلمين', value: `${p.percent}%`, detail: `${p.completed} من ${p.total} معلمًا لديهم طلاب` },
@@ -580,7 +586,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     return `<section class="month-workflow ${monthOpen()?'':'closed'}"><div><strong>${monthLabel(month)} · ${monthOpen()?'مفتوح أمام المعلمين':'مغلق من الإدارة'}</strong><p>${monthOpen()?'يمكن للمعلمين إدخال التقارير وحفظها وتعديلها.':'التقارير المحفوظة متاحة للعرض؛ الإدخال والحفظ متوقفان حتى إعادة فتح الشهر.'}</p></div>${admin?`<button type="button" class="week-toggle ${monthOpen()?'':'closed'}" id="toggle-month-workflow" role="switch" aria-checked="${monthOpen()}" aria-label="${monthOpen()?'إغلاق':'فتح'} الشهر أمام جميع المعلمين" ${selectedTerm()?.active?'':'disabled'}><span class="week-toggle-track"><i></i></span><b>${monthOpen()?'مفتوح':'مغلق'}</b></button>`:''}</section>`;
   }
   const monthlyFinished = id => monthlySavedComplete(monthlyRows.get(id),monthlyData.entries.find(row=>row.student_id===id),rangeOpt());
-  const savedMonthlyProgress = () => monthlyProgress(mergeMonthlyRoster(context.students,monthlyData.entries).values(),rangeOpt());
+  const savedMonthlyProgress = () => monthlyProgress(mergeMonthlyRoster(context.students,monthlyData.entries,[],monthlyRosterOptions()).values(),rangeOpt());
   const monthlyFilteredStudents = () => monthlyStudents().filter(s=>monthlyStudentFilter==='all'||monthlyFinished(s.id)===(monthlyStudentFilter==='complete'));
   function monthlyStudentFilters(){
     const total=monthlyStudents().length,done=monthlyStudents().filter(s=>monthlyFinished(s.id)).length;

@@ -72,6 +72,20 @@ test('teacher achievement counts completed text entries and averages the monthly
   assert.deepEqual(result.changes.memorization, { compared: 0, total: 1, first: 0, second: 0, difference: 0, rate: null, improved: 0, declined: 0, unchanged: 0, outliers: 0, excluded: 0 });
 });
 
+test('months recorded before a class change count only the students saved in them', () => {
+  const students = [...roster, { id: 'joined', active: true }];
+  const first = [entry(range(2, 1, 2, 20), none)];
+  const second = [entry(range(2, 1, 2, 30), none)];
+  const rows = buildMonthlyComparison(students, first, second);
+  const current = summarizeMonthlyComparison(students, first, second, rows);
+  assert.deepEqual(current.months.map(month => month.total), [2, 2]);
+  const history = summarizeMonthlyComparison(students, first, second, rows, { historyMonths: [true, true] });
+  assert.deepEqual(history.months.map(month => month.total), [1, 1]);
+  assert.equal(history.average, 1);
+  const mixed = summarizeMonthlyComparison(students, first, second, rows, { historyMonths: [true, false] });
+  assert.deepEqual(mixed.months.map(month => month.total), [1, 2]);
+});
+
 test('quantity comparison sums ayat for the same students and handles a zero baseline', () => {
   const students = [...roster, { id: '2', active: true }, { id: '3', active: true }];
   const first = [entry(range(2, 1, 2, 10), none), { ...entry(range(2, 1, 2, 30), none), student_id: '2' }];

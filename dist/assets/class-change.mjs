@@ -18,6 +18,9 @@ export const monthBeforeChange = (change, month) => !!change && !!month && month
 // Months (first days) that fall before the change.
 export const monthsBeforeChange = (change, months) => (months || []).filter(month => monthBeforeChange(change, month));
 
+// A teacher's month recorded before the class change lists only its saved students (not the current roster).
+export const monthHistoryOnly = (changes, username, month) => monthBeforeChange(classChangeFor(changes, username), month);
+
 // period: 'week' | 'month' | 'months' (two compared months) | 'trend' (charts that span the change).
 // admin: written about the teacher (administration, readers); otherwise to the teacher himself.
 // canSwitch adds a button carrying switchAttr="<username>" that opens the saved history of the current class.

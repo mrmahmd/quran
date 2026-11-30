@@ -46,7 +46,9 @@ function categorize(juz, { numeric, unresolved, absent }) {
   return ['zero', 'one', 'two'][juz.length];
 }
 
-export function buildJuzReport(students, firstEntries, secondEntries) {
+// historyMonths: per month, true when it was recorded before the ring's class change; the current
+// roster is then not listed for that month (those students have it with their former teacher).
+export function buildJuzReport(students, firstEntries, secondEntries, { historyMonths = [false, false] } = {}) {
   const identities = studentIdentities(students);
   const profiles = new Map();
   const profileFor = id => {
@@ -81,15 +83,16 @@ export function buildJuzReport(students, firstEntries, secondEntries) {
   };
 
   for (const { student, entries } of profiles.values()) {
-    if (!student.active && !entries.some(month => month.length)) continue;
+    const listed = index => !!student.active && !historyMonths[index];
+    if (!listed(0) && !listed(1) && !entries.some(month => month.length)) continue;
     const monthly = entries.map(describePeriod);
     for (const [index, data] of monthly.entries()) {
-      if (student.active || entries[index].length) add(index, student, entries[index], data);
+      if (listed(index) || entries[index].length) add(index, student, entries[index], data);
     }
     const numeric = monthly.some(data => data.numeric);
     add(2, student, entries.flat(), {
       ranges: monthly.flatMap(data => data.ranges), numeric,
-      unresolved: monthly.some(data => data.unresolved || (numeric && student.active && !data.numeric && !data.absent)),
+      unresolved: monthly.some((data, index) => data.unresolved || (numeric && listed(index) && !data.numeric && !data.absent)),
       absent: monthly.some(data => data.absent),
     });
   }

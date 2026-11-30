@@ -28,3 +28,20 @@ test('a teacher with a range rule is not complete while free-written amounts rem
  assert.match(detail,/بيانات ناقصة/);
  assert.equal(summarizeMonthlyTeachers(teachers,{...data,rangeRules:[]}).rows[0].status,'complete','without the rule legacy text still counts');
 });
+
+test('a month before a class change is complete when every saved student of the former class is',()=>{
+ const teachers=[{username:'quran09',full_name:'جمال',active:true}];
+ const done=id=>({...setMonthlyAbsent(emptyMonthly(id),true),teacher_username:'quran09',report_id:'oct'});
+ const data={
+  students:[{id:'f1',teacher_username:'quran09',active:false},{id:'f2',teacher_username:'quran09',active:false},
+   {id:'j1',teacher_username:'quran09',active:true},{id:'j2',teacher_username:'quran09',active:true}],
+  reports:[{id:'oct',teacher_username:'quran09',month_start:'2026-10-01',status:'complete'}],
+  entries:[done('f1'),done('f2')],
+  classChanges:[{teacher_username:'quran09',changed_on:'2026-11-20',class_before:'6B',class_after:'7B'}]};
+ const before=summarizeMonthlyTeachers(teachers,data).rows[0];
+ assert.equal(before.total,2);assert.equal(before.status,'complete');assert.equal(before.percent,100);
+ const withoutChange=summarizeMonthlyTeachers(teachers,{...data,classChanges:[]}).rows[0];
+ assert.equal(withoutChange.total,4,'without a class change the current roster still counts');
+ const november={...data,reports:[{...data.reports[0],month_start:'2026-11-01'}]};
+ assert.equal(summarizeMonthlyTeachers(teachers,november).rows[0].total,4,'the first month after the change uses the current roster');
+});
