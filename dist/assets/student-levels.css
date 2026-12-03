@@ -1,0 +1,98 @@
+/* «مستوى الطالب» (student-levels-view.mjs) */
+.dashboard-shell .levels-action-card { background: linear-gradient(115deg, #e4f3ee, #f3faf7); color: #16705f; }
+
+.levels-workspace { --lv-excellent: #16816f; --lv-excellent-bg: #e1f4ee; --lv-average: #9a6b1f; --lv-average-bg: #fbf1dc;
+  --lv-struggling: #b4493f; --lv-struggling-bg: #fbe9e6; --lv-line: #e1e8f2; --lv-muted: #6d7c93; display: grid; gap: 16px; }
+.levels-workspace .tone-excellent { --lv: var(--lv-excellent); --lv-bg: var(--lv-excellent-bg); }
+.levels-workspace .tone-average { --lv: var(--lv-average); --lv-bg: var(--lv-average-bg); }
+.levels-workspace .tone-struggling { --lv: var(--lv-struggling); --lv-bg: var(--lv-struggling-bg); }
+
+.levels-period-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; background: #fff; border: 1px solid var(--lv-line); border-radius: 16px; }
+.levels-period-bar label { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.levels-period-bar select { min-width: 220px; }
+.levels-period-bar > span:not(.status-pill) { color: var(--lv-muted); font-size: .8rem; }
+.levels-closed { margin: 0; padding: 12px 16px; border-radius: 14px; background: #f4f1fa; color: #5e4a86; font-weight: 600; }
+
+.levels-progress { display: grid; gap: 10px; padding: 16px 18px; background: #fff; border: 1px solid var(--lv-line); border-radius: 16px; }
+.levels-progress > div:first-child { display: flex; align-items: baseline; gap: 8px; }
+.levels-progress strong { font-size: 1.25rem; color: #1c3550; }
+.levels-progress > div:first-child span { color: var(--lv-muted); }
+.levels-bar { display: flex; height: 10px; overflow: hidden; border-radius: 99px; background: #edf1f6; }
+.levels-bar i { display: block; height: 100%; background: var(--lv); transition: inline-size .25s ease; }
+.levels-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.level-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 99px; background: var(--lv-bg, #eef1f5); color: var(--lv, #5d6b80); font-size: .78rem; font-weight: 700; }
+
+.levels-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+.levels-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.levels-filters button { border: 1px solid var(--lv-line); background: #fff; border-radius: 99px; padding: 7px 13px; font: inherit; font-size: .8rem; cursor: pointer; color: #34465e; }
+.levels-filters button[aria-pressed="true"] { background: #1f4766; border-color: #1f4766; color: #fff; }
+.levels-filters b { margin-inline-start: 4px; opacity: .8; }
+.levels-hint { margin: 0; color: var(--lv-muted); font-size: .78rem; line-height: 1.9; }
+
+.levels-list { display: grid; gap: 10px; }
+.level-row { display: grid; grid-template-columns: minmax(220px, 1.3fr) auto minmax(200px, 1fr); gap: 14px; align-items: center; padding: 14px 16px; background: #fff; border: 1px solid var(--lv-line); border-inline-start: 5px solid #d6dee9; border-radius: 16px; }
+.level-row[data-level="excellent"] { border-inline-start-color: var(--lv-excellent); }
+.level-row[data-level="average"] { border-inline-start-color: var(--lv-average); }
+.level-row[data-level="struggling"] { border-inline-start-color: var(--lv-struggling); }
+.level-student { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.level-student h3 { margin: 0; font-size: .95rem; }
+.level-student small { color: var(--lv-muted); font-size: .74rem; line-height: 1.8; }
+.level-suggestion { color: var(--lv); font-weight: 700; }
+.level-choices { display: flex; gap: 6px; }
+.level-choice { min-width: 76px; padding: 9px 14px; border-radius: 12px; border: 1.5px solid var(--lv-line); background: #fff; color: var(--lv); font: inherit; font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.level-choice:hover:not(:disabled) { background: var(--lv-bg); }
+.level-choice[aria-pressed="true"] { background: var(--lv); border-color: var(--lv); color: #fff; }
+.level-choice:disabled { cursor: default; opacity: .75; }
+.level-note { display: grid; gap: 4px; font-size: .74rem; color: var(--lv-muted); }
+.level-note input { width: 100%; padding: 9px 11px; border: 1px solid var(--lv-line); border-radius: 11px; font: inherit; }
+.level-note.required span { color: var(--lv-struggling); font-weight: 700; }
+.level-note.required input { border-color: #e9b9b2; background: #fffafa; }
+.level-problem { grid-column: 1 / -1; margin: 0; color: var(--lv-struggling); font-size: .78rem; font-weight: 700; }
+.levels-empty-filter, .levels-loading { color: var(--lv-muted); text-align: center; padding: 18px; }
+
+/* administration */
+.levels-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.levels-workspace .levels-card { display: grid; gap: 2px; padding: 16px; border-radius: 16px; background: var(--lv-bg, #eef3f9); border-top: 4px solid var(--lv, #1f4766); }
+.levels-workspace .levels-card strong { font-size: 1.6rem; color: var(--lv, #1c3550); }
+.levels-workspace .levels-card span { font-weight: 700; color: #2d3f55; }
+.levels-workspace .levels-card small { color: var(--lv-muted); }
+.levels-report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.levels-movement, .levels-rings, .levels-follow, .levels-ring-detail, .levels-periods { padding: 16px 18px; background: #fff; border: 1px solid var(--lv-line); border-radius: 16px; }
+.levels-workspace h3 { margin: 0 0 10px; font-size: 1rem; color: #1c3550; }
+.levels-movement p { margin: 4px 0; }
+.levels-movement .up { color: var(--lv-excellent); } .levels-movement .down { color: var(--lv-struggling); }
+.levels-ring-list { display: grid; gap: 8px; }
+.levels-ring { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(140px, 1.2fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--lv-line); border-radius: 13px; background: #fbfcfe; font: inherit; text-align: start; cursor: pointer; }
+.levels-ring.selected { border-color: #1f4766; box-shadow: 0 0 0 2px #1f476622; }
+.levels-ring-name { display: grid; } .levels-ring-name small { color: var(--lv-muted); }
+.levels-ring-counts { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.levels-ring-counts > span { color: var(--lv); min-width: 18px; text-align: center; }
+.levels-ring-counts em { font-style: normal; font-size: .74rem; color: var(--lv-muted); }
+.levels-ring-counts em.status-complete { color: var(--lv-excellent); }
+.levels-table-wrap { overflow-x: auto; }
+.levels-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.levels-table th, .levels-table td { padding: 9px 10px; border-bottom: 1px solid #edf1f6; text-align: start; vertical-align: top; }
+.levels-table thead th { color: var(--lv-muted); font-weight: 700; background: #f7f9fc; }
+.levels-follow h3 b { color: var(--lv-struggling); }
+.levels-periods summary { cursor: pointer; font-weight: 700; color: #1c3550; }
+.levels-periods summary small { color: var(--lv-muted); font-weight: 400; margin-inline-start: 6px; }
+.levels-period-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 12px; }
+.levels-period-form label { display: grid; gap: 4px; font-size: .8rem; font-weight: 700; }
+.levels-period-form input[type="text"], .levels-period-form input:not([type]), .levels-period-form input[type="date"], .levels-period-form input[name="name"] { padding: 8px 10px; border: 1px solid var(--lv-line); border-radius: 10px; font: inherit; min-width: 160px; }
+.levels-period-form input[name="name"] { min-width: 260px; }
+.levels-period-form .levels-open { display: flex; align-items: center; gap: 6px; }
+
+/* report */
+.report-level-excellent { color: #16816f; font-weight: 700; }
+.report-level-average { color: #9a6b1f; font-weight: 700; }
+.report-level-struggling { color: #b4493f; font-weight: 700; }
+.report-subtitle { margin: 18px 0 8px; font-size: 1rem; }
+
+@media (max-width: 860px) {
+  .level-row { grid-template-columns: 1fr; }
+  .level-choices { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .level-choice { min-width: 0; }
+  .levels-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .levels-ring { grid-template-columns: 1fr; }
+  .levels-period-bar select { min-width: 0; width: 100%; }
+}

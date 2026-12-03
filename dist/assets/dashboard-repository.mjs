@@ -108,6 +108,31 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       if (error) { if (error.code === 'PGRST202') return []; throw error; }
       return data || [];
     },
+    // «مستوى الطالب» (student-levels.sql). Before the tables exist, there are simply no periods.
+    async levelPeriods(term) {
+      const { data, error } = await client.from('level_periods').select('*').eq('term_id', term).order('starts_on').order('name');
+      if (error) { if (['42P01', 'PGRST205'].includes(error.code)) return []; throw error; }
+      return data || [];
+    },
+    async levelSheet(teacher, period) {
+      const [sheets, levels] = await Promise.all([
+        result(client.from('level_sheets').select('*').eq('period_id', period).eq('teacher_username', teacher)),
+        allRows(() => client.from('student_levels').select('*').eq('period_id', period).eq('teacher_username', teacher).order('student_id')),
+      ]);
+      return { sheet: sheets[0] || null, levels };
+    },
+    async levelsOverview(periods) {
+      const ids = periods.filter(Boolean);
+      if (!ids.length) return { students: [], levels: [], sheets: [] };
+      const [students, levels, sheets] = await Promise.all([
+        allRows(() => client.from('students').select('id,full_name,source_class,teacher_username,student_code,active').order('id')),
+        allRows(() => client.from('student_levels').select('*').in('period_id', ids).order('period_id').order('student_id')),
+        result(client.from('level_sheets').select('*').in('period_id', ids)),
+      ]);
+      return { students, levels, sheets };
+    },
+    saveLevelPeriod: args => result(client.rpc('save_level_period', args)),
+    saveStudentLevels: args => result(client.rpc('save_student_levels', args)),
     // Class changes (class-changes.sql): the teacher reads his own, the administration all.
     // Notices only, so a missing table or a failed read shows no notice instead of an error.
     async classChanges() {
