@@ -108,6 +108,24 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       if (error) { if (error.code === 'PGRST202') return []; throw error; }
       return data || [];
     },
+    // Acting as a teacher (act-as-teacher.sql, edge function teacher-password): one administration account only.
+    async myAdminCapabilities() {
+      const { data, error } = await client.rpc('my_admin_capabilities');
+      if (error) { if (error.code === 'PGRST202') return {}; throw error; }
+      return data || {};
+    },
+    logTeacherOpen: teacher => result(client.rpc('log_teacher_dashboard_open', { p_teacher: teacher })),
+    teacherAccessLog: () => result(client.rpc('teacher_access_log', { p_limit: 30 })),
+    teacherLogins: () => result(client.from('teacher_accounts').select('username,login_name').eq('active', true)),
+    async setTeacherPassword(teacher, password) {
+      const { data, error } = await client.functions.invoke('teacher-password', { body: { teacher, password } });
+      if (error) {
+        let message = 'تعذّر تغيير كلمة المرور. حاول مرة أخرى.';
+        try { const body = await error.context?.json?.(); if (body?.message) message = body.message; } catch { /* keep the general message */ }
+        throw new Error(message);
+      }
+      return data;
+    },
     // «مستوى الطالب» (student-levels.sql). Before the tables exist, there are simply no periods.
     async levelPeriods(term) {
       const { data, error } = await client.from('level_periods').select('*').eq('term_id', term).order('starts_on').order('name');
