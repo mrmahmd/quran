@@ -54,3 +54,23 @@
 [data-support-count] { display: inline-grid; place-items: center; min-width: 26px; min-height: 26px; margin-inline-start: auto; padding: 1px 6px; border-radius: 9px; background: #ffe4a2; color: #72500d; font-size: 15px; }
 [data-support-count][hidden] { display: none; }
 @media (max-width: 640px) { .support-card footer > * { flex: 1; text-align: center; justify-content: center; } }
+
+/* Suggested students (support-match.mjs) */
+.support-suggest { display: grid; gap: 8px; padding: 12px 14px; background: #f4f9f9; border: 1px solid #d6e7ea; border-radius: 14px; }
+.support-suggest-title { margin: 0; color: #2c4a5a; font-size: .85rem; font-weight: 800; }
+.support-suggest-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.support-suggestion { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: #fff; border: 1px solid #e1e8ec; border-inline-start: 4px solid #b7c6cd; border-radius: 11px; }
+.support-suggestion.level-exact { border-inline-start-color: #2f8a6b; }
+.support-suggestion.level-strong { border-inline-start-color: #00718a; }
+.support-suggestion.level-possible { border-inline-start-color: #bc8d51; }
+.support-suggest-main { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.support-suggest-main strong { color: #182e40; }
+.support-suggest-main small { color: #6a7d89; }
+.support-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.support-tag { padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: #eef2f4; color: #3e5565; }
+.support-tag.level { background: #e6f1f4; color: #00566a; }
+.support-tag.same, .support-tag.free { background: #e3f4ec; color: #1f6d52; }
+.support-tag.other { background: #fff1dc; color: #8a5a14; }
+.support-tag.warn { background: #fde8e4; color: #9a3a2a; }
+.support-suggestion .solid-button { flex: none; padding: 7px 18px; }
+@media (max-width: 640px) { .support-suggestion { flex-wrap: wrap; } .support-suggestion .solid-button { width: 100%; } }

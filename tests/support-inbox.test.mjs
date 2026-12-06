@@ -32,3 +32,22 @@ test('parent message names the linked student and links the report page', () => 
   assert.match(text, /عمر أحمد محمد/);
   assert.match(text, /https:\/\/mrmahmd\.github\.io\/quran\/parent-report\.html/);
 });
+
+test('suggestions show the class chip, the number state, and a link button only when useful', async () => {
+  const { suggestionsHtml } = await import('../dist/assets/support-inbox-view.mjs');
+  const { rankCandidates } = await import('../dist/assets/support-match.mjs');
+  const directory = [
+    { id: 'a', name: 'عمر أحمد محمد علي', teacher: 'ت١', ring_class: '6B', school_class: '6B', linked: false },
+    { id: 'b', name: 'عمر أحمد محمد سالم', teacher: 'ت٢', ring_class: '9B', school_class: '7B', linked: true },
+  ];
+  const row = { id: 1, status: 'new', student_name: 'عمر احمد محمد', class_name: '6B', current: { id: 'b', name: 'عمر أحمد محمد سالم' } };
+  const html = suggestionsHtml(row, rankCandidates(row, directory));
+  assert.match(html, /نفس الفصل ✓/);
+  assert.match(html, /فصل مختلف/);
+  assert.match(html, /الفصل <bdi dir="ltr">7B<\/bdi>/, 'the school class is shown when it differs from the halaqa');
+  assert.match(html, /مربوط بهذا الرقم الآن/);
+  assert.equal((html.match(/data-support-pick=/g) || []).length, 1, 'no button for the student already holding this number');
+  assert.match(suggestionsHtml(row, []), /ابحث يدويًا/);
+  assert.match(suggestionsHtml(row, [], false), /جارٍ مقارنة/);
+  assert.doesNotMatch(suggestionsHtml({ ...row, class_name: null }, rankCandidates({ ...row, class_name: null }, directory)), /نفس الفصل|فصل مختلف/);
+});

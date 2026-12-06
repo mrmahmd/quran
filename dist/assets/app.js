@@ -78,7 +78,7 @@ let currentDashboard = null;
 async function openDashboard(account, userId) {
   currentDashboard?.destroy?.(); currentDashboard = null;
   const [{ mountDashboard }, { createDashboardRepository }] = await Promise.all([
-    import('./dashboard.mjs?v=support1'), import('./dashboard-repository.mjs?v=support1'),
+    import('./dashboard.mjs?v=support2'), import('./dashboard-repository.mjs?v=support2'),
   ]);
   const previousRoot = document.querySelector('#dashboard-root');
   const root = previousRoot.cloneNode(false);

@@ -312,7 +312,9 @@ const supportForm = $('#support-form');
 const supportError = dialog.querySelector('.support-error');
 const supportSubmit = supportForm.querySelector('button[type="submit"]');
 const fields = { name: $('#s-name'), iqama: $('#s-iqama'), class: $('#s-class'), phone: $('#s-phone'), note: $('#s-note') };
+const UNKNOWN_CLASS = 'unknown';
 fields.class.append(...CLASSES.map(value => { const option = element('option', null, value); option.value = value; return option; }));
+fields.class.append(Object.assign(element('option', null, 'لا أعرف الفصل'), { value: UNKNOWN_CLASS }));
 
 function openSupport(iqama = '') {
   supportForm.hidden = false;
@@ -350,6 +352,7 @@ supportForm.addEventListener('submit', async event => {
   const phone = fields.phone.value.replace(/[\s-]/g, '');
   if (name.split(' ').length < 3 || name.length < 6) return invalid(fields.name, 'اكتب اسم الطالب ثلاثيًا على الأقل (يفضّل رباعيًا).');
   if (iqama.length !== 10) return invalid(fields.iqama, 'رقم الإقامة مكوّن من ١٠ أرقام.');
+  if (!fields.class.value) return invalid(fields.class, 'اختر فصل الطالب، أو «لا أعرف الفصل» في آخر القائمة.');
   if (phone && !/^\+?\d{8,15}$/.test(phone)) return invalid(fields.phone, 'رقم الجوال غير صحيح. مثال: 05xxxxxxxx');
 
   const done = ref => {
@@ -367,7 +370,7 @@ supportForm.addEventListener('submit', async event => {
     const response = await fetch(`${config.supabaseUrl}/rest/v1/rpc/submit_parent_support`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: config.supabasePublishableKey, Authorization: `Bearer ${config.supabasePublishableKey}` },
-      body: JSON.stringify({ p_name: name, p_iqama: iqama, p_class: fields.class.value || null, p_phone: phone || null, p_note: fields.note.value.trim() || null }),
+      body: JSON.stringify({ p_name: name, p_iqama: iqama, p_class: fields.class.value && fields.class.value !== UNKNOWN_CLASS ? fields.class.value : null, p_phone: phone || null, p_note: fields.note.value.trim() || null }),
       cache: 'no-store',
       signal: AbortSignal.timeout(15000),
     });
@@ -375,7 +378,7 @@ supportForm.addEventListener('submit', async event => {
     const result = await response.json();
     if (result?.status === 429) { supportError.textContent = 'أرسلت عدة طلبات خلال وقت قصير. حاول بعد ساعة، أو تواصل مع المدرسة.'; supportError.hidden = false; return; }
     if (result?.status === 400) {
-      const field = { name: fields.name, iqama: fields.iqama, phone: fields.phone }[result.field] || fields.name;
+      const field = { name: fields.name, iqama: fields.iqama, class: fields.class, phone: fields.phone }[result.field] || fields.name;
       return invalid(field, 'تأكد من البيانات المكتوبة ثم أرسل مرة أخرى.');
     }
     if (result?.status !== 200) throw new Error('Unexpected response');

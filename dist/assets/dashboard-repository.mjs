@@ -146,6 +146,7 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       if (error) { if (error.code === 'PGRST202') return 0; throw error; }
       return data || 0;
     },
+    supportStudentDirectory: () => result(client.rpc('support_student_directory')),
     supportFindStudents: query => result(client.rpc('support_find_students', { p_query: query })),
     supportLinkStudent: (request, student) => result(client.rpc('support_link_student', { p_request: request, p_student: student })),
     supportSetStatus: (request, status) => result(client.rpc('support_set_status', { p_request: request, p_status: status })),

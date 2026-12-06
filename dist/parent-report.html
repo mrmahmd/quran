@@ -7,9 +7,9 @@
 <meta name="theme-color" content="#0d2133">
 <title>تقرير ابني | يسرناه · مدارس الأندلس الأهلية</title>
 <link rel="icon" href="./assets/yassarnahu-1448.png">
-<link rel="stylesheet" href="./assets/parent-report.css?v=teacher1">
+<link rel="stylesheet" href="./assets/parent-report.css?v=support2">
 <script src="./assets/supabase-config.js"></script>
-<script type="module" src="./assets/parent-report.mjs?v=teacher1"></script>
+<script type="module" src="./assets/parent-report.mjs?v=support2"></script>
 </head>
 <body>
 <svg class="logo-filters" width="0" height="0" aria-hidden="true" focusable="false">
@@ -118,19 +118,27 @@
   <form id="support-form" method="dialog" novalidate>
     <header>
       <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 1 16 0v4a2 2 0 0 1-2 2h-1v-6h3M4 13v4a2 2 0 0 0 2 2h1v-6H4" /></svg></span>
-      <div><h2 id="support-title">طلب دعم فني</h2><p>اكتب بيانات ابنك، وسيراجع فريق المنصة الرقم ويربطه بحسابه.</p></div>
+      <div><h2 id="support-title">طلب دعم فني</h2><p>اكتب بيانات ابنك بدقة، وسيراجعها فريق المنصة ويربط الرقم بحسابه.</p></div>
       <button type="button" class="close-button" data-close-support aria-label="إغلاق">×</button>
     </header>
     <div class="support-body">
+      <div class="support-guide full" id="support-guide">
+        <strong>حتى نصل إلى تقرير ابنك بدقة:</strong>
+        <ol>
+          <li>اكتب <b>رقم الإقامة الصحيح</b> كما هو مطبوع في بطاقة إقامة الطالب (١٠ أرقام).</li>
+          <li>اكتب <b>اسم الطالب رباعيًا</b> كما هو في الإقامة؛ نقارنه بأسماء الطلاب في المنصة.</li>
+          <li>اختر <b>فصل الطالب</b>؛ نبحث فيه أولًا ثم في بقية الفصول.</li>
+        </ol>
+      </div>
       <label class="field full">اسم الطالب رباعيًا <em>*</em>
-        <input id="s-name" name="name" type="text" autocomplete="off" maxlength="120" required placeholder="كما هو في جواز السفر">
+        <input id="s-name" name="name" type="text" autocomplete="off" maxlength="120" required placeholder="مثال: محمد أحمد علي حسن" aria-describedby="support-guide">
       </label>
-      <label class="field">رقم الإقامة <em>*</em>
+      <label class="field">رقم الإقامة الصحيح <em>*</em>
         <input id="s-iqama" name="iqama" type="text" dir="ltr" inputmode="numeric" maxlength="10" required placeholder="2xxxxxxxxx">
       </label>
-      <label class="field">الفصل
-        <select id="s-class" name="class">
-          <option value="">لا أعرف</option>
+      <label class="field">فصل الطالب <em>*</em>
+        <select id="s-class" name="class" required>
+          <option value="" disabled selected>اختر الفصل</option>
         </select>
       </label>
       <label class="field full">جوال ولي الأمر <small>(اختياري · لنبلغك عند حل المشكلة)</small>

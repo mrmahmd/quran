@@ -1,6 +1,9 @@
 // «طلبات الدعم الفني»: parents whose iqama number shows no report (parent-support-requests.sql).
 // Visible only to the platform owner's account. From here the number is linked to the right student,
 // and the parent can be told on WhatsApp that the report is ready.
+// Each open request shows the platform students whose names match (support-match.mjs), the parent's
+// chosen class first. Linking stays a manual, confirmed step.
+import { rankCandidates, normalizeClass } from './support-match.mjs?v=1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const digits = new Intl.NumberFormat('ar-EG');
@@ -33,11 +36,42 @@ export function parentMessage(row, studentName) {
 // The first two words of the name are usually enough to find the student.
 export const searchSeed = name => String(name || '').trim().split(/\s+/).slice(0, 2).join(' ');
 
+const classTag = value => value ? `<bdi dir="ltr">${esc(value)}</bdi>` : '';
+
+// The suggested students for one request, ready to pick. `suggestions` comes from rankCandidates.
+export function suggestionsHtml(row, suggestions, directoryReady = true) {
+  if (!directoryReady) return '<div class="support-suggest"><p class="support-muted">جارٍ مقارنة الاسم بطلاب المنصة…</p></div>';
+  const wanted = normalizeClass(row.class_name);
+  const head = `<p class="support-suggest-title">طلاب يشبه اسمهم الاسم المكتوب${wanted ? ` · بدأنا بفصل ${classTag(row.class_name)}` : ''}</p>`;
+  if (!suggestions.length) return `<div class="support-suggest">${head}<p class="support-muted">لم نجد اسمًا مطابقًا. ابحث يدويًا من «ربط بطالب» بجزء من الاسم.</p></div>`;
+  return `<div class="support-suggest">${head}<ol class="support-suggest-list">${suggestions.map(student => {
+    const isCurrent = row.current?.id === student.id;
+    const classes = [student.ring_class && `الحلقة ${classTag(student.ring_class)}`,
+      student.school_class && normalizeClass(student.school_class) !== normalizeClass(student.ring_class) && `الفصل ${classTag(student.school_class)}`].filter(Boolean).join(' · ');
+    const classChip = !wanted ? '' : student.sameClass ? '<span class="support-tag same">نفس الفصل ✓</span>'
+      : `<span class="support-tag other">فصل مختلف${student.school_class || student.ring_class ? `: ${classTag(student.school_class || student.ring_class)}` : ''}</span>`;
+    const numberChip = isCurrent ? '<span class="support-tag same">مربوط بهذا الرقم الآن</span>'
+      : student.linked ? '<span class="support-tag warn">له رقم مسجل</span>' : '<span class="support-tag free">بدون رقم</span>';
+    return `<li class="support-suggestion level-${esc(student.level)}">
+      <span class="support-suggest-main"><strong>${esc(student.name)}</strong>
+        <small>${esc(student.teacher || '')}${classes ? ` · ${classes}` : ''}</small>
+        <span class="support-tags"><span class="support-tag level">${esc(student.label)}</span>${classChip}${numberChip}</span></span>
+      ${row.status === 'new' && !isCurrent ? `<button type="button" class="solid-button" data-support-pick="${esc(student.id)}">ربط</button>` : ''}
+    </li>`;
+  }).join('')}</ol></div>`;
+}
+
 export function createSupportInbox({ repo, confirm, notify, run, onCountChange }) {
   const panel = document.createElement('section');
   panel.className = 'support-workspace';
   let rows = [], filter = 'new', openLink = null, results = [], query = '', searching = false, loaded = false;
-  let searchTimer = 0;
+  let searchTimer = 0, directory = null, directoryLoading = null;
+  const suggestionCache = new Map();
+  const suggestionsFor = row => {
+    if (!directory) return [];
+    if (!suggestionCache.has(row.id)) suggestionCache.set(row.id, rankCandidates(row, directory));
+    return suggestionCache.get(row.id);
+  };
 
   const counts = () => ({ new: rows.filter(row => row.status === 'new').length, done: rows.filter(row => row.status === 'done').length });
 
@@ -70,6 +104,7 @@ export function createSupportInbox({ repo, confirm, notify, run, onCountChange }
         ${linkedTo ? `<div><dt>مربوط حاليًا</dt><dd>${esc(linkedTo.name)}${linkedTo.teacher ? ` <small>(${esc(linkedTo.teacher)})</small>` : ''}</dd></div>` : ''}
       </dl>
       ${row.note ? `<p class="support-note">${esc(row.note)}</p>` : ''}
+      ${row.status === 'new' ? suggestionsHtml(row, suggestionsFor(row), Boolean(directory)) : ''}
       <footer>
         ${row.status === 'new' ? `<button type="button" class="solid-button" data-support-link>${openLink === row.id ? 'إغلاق البحث' : (linkedTo ? 'تصحيح الربط' : 'ربط بطالب')}</button>
           <button type="button" class="light-button" data-support-done>تم الحل</button>`
@@ -100,7 +135,18 @@ export function createSupportInbox({ repo, confirm, notify, run, onCountChange }
   async function load() {
     try { rows = await repo.supportInbox() || []; } catch (error) { rows = []; notify(error?.message || 'تعذّر تحميل الطلبات.', true); }
     loaded = true;
+    suggestionCache.clear();
     onCountChange?.(counts().new);
+  }
+
+  // The active students list, fetched once per visit to the inbox (support_student_directory).
+  function loadDirectory() {
+    if (directory || directoryLoading) return directoryLoading;
+    directoryLoading = repo.supportStudentDirectory()
+      .then(list => { directory = Array.isArray(list) ? list : []; })
+      .catch(() => { directory = []; notify('تعذّر تحميل قائمة الطلاب للمقارنة؛ استخدم البحث اليدوي.', true); })
+      .finally(() => { directoryLoading = null; suggestionCache.clear(); if (panel.isConnected) draw(); });
+    return directoryLoading;
   }
 
   async function search() {
@@ -151,15 +197,16 @@ export function createSupportInbox({ repo, confirm, notify, run, onCountChange }
     }
     const pick = event.target.closest('[data-support-pick]');
     if (pick) {
-      const student = results.find(item => item.id === pick.dataset.supportPick);
+      const student = results.find(item => item.id === pick.dataset.supportPick)
+        || suggestionsFor(row).find(item => item.id === pick.dataset.supportPick);
       if (!student) return;
       const replaces = student.linked ? ' هذا الطالب له رقم مسجل؛ سيُستبدل بالرقم الجديد.' : '';
       const moves = row.current && row.current.id !== student.id ? ` الرقم مربوط الآن بـ ${row.current.name} وسيُنقل.` : '';
       if (!await confirm('ربط رقم الإقامة', `سيُربط الرقم ${row.iqama} بالطالب ${student.name}${student.teacher ? ` (${student.teacher})` : ''}، ويظهر تقريره لولي الأمر فورًا.${moves}${replaces}`, 'ربط الرقم')) return;
       await run(async () => {
         await repo.supportLinkStudent(row.id, student.id);
-        openLink = null;
-        await load(); draw();
+        openLink = null; directory = null;
+        await load(); draw(); loadDirectory();
       }, 'تم ربط الرقم، وأصبح التقرير متاحًا لولي الأمر.');
       return;
     }
@@ -177,6 +224,7 @@ export function createSupportInbox({ repo, confirm, notify, run, onCountChange }
     async show(host) {
       host.replaceChildren(panel);
       draw();
+      loadDirectory();
       await load();
       if (panel.isConnected) draw();
     },
