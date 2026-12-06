@@ -1,4 +1,4 @@
-import { narrativeBlock, narrativePage, parseNarrative } from './nimr-weekly-model.mjs?v=1';
+import { narrativeBlock, narrativePage, parseNarrative } from './nimr-weekly-model.mjs?v=review1';
 import { createA4ReportPdf } from './khairkom-teachers-report.mjs?v=order1';
 
 export async function prepareNarrativePdf(details, value) {

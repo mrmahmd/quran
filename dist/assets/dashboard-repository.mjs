@@ -1,5 +1,8 @@
 import { sortByClass } from './class-order.mjs?v=1';
 
+// nimr-weekly-review.sql: status and timeline of al-Nimr's weekly report.
+const nimrReportColumns = 'body,revision,status,submitted_at,seen_at,decided_at,owner_seen_at';
+
 async function result(query) {
   const { data, error } = await query;
   if (error) throw error;
@@ -53,13 +56,35 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
     },
     terms: () => result(client.from('school_terms').select('*').order('starts_on', { ascending: false })),
     nimrWeeklyReport: (term, week) => result(client.from('nimr_weekly_reports')
-      .select('body,revision').eq('term_id',term).eq('week_start',week).maybeSingle()),
+      .select(nimrReportColumns).eq('term_id',term).eq('week_start',week).maybeSingle()),
     saveNimrWeeklyReport(term, week, body, revision) {
       const reports = client.from('nimr_weekly_reports');
       const write = revision
         ? reports.update({body}).eq('term_id',term).eq('week_start',week).eq('revision',revision)
         : reports.insert({term_id:term,week_start:week,body});
-      return result(write.select('body,revision').maybeSingle());
+      return result(write.select(nimrReportColumns).maybeSingle());
+    },
+    // The exchange with the administration (nimr-weekly-review.sql).
+    nimrWeeklyReports: term => result(client.from('nimr_weekly_reports')
+      .select('week_start,'+nimrReportColumns).eq('term_id',term).order('week_start')),
+    nimrWeeklyMessages: (term, week) => result(client.from('nimr_weekly_report_messages')
+      .select('id,kind,body,revision,at').eq('term_id',term).eq('week_start',week).order('at').order('id')),
+    submitNimrWeeklyReport: (term, week, revision) => result(client.rpc('submit_nimr_weekly_report',
+      {p_term:term,p_week:week,p_revision:revision})),
+    reviewNimrWeeklyReport: (term, week, revision, decision, note) => result(client.rpc('review_nimr_weekly_report',
+      {p_term:term,p_week:week,p_revision:revision,p_decision:decision,p_note:note||null})),
+    markNimrWeeklySeen: (term, week) => result(client.rpc('mark_nimr_weekly_report_seen',{p_term:term,p_week:week})),
+    // Badges: sent reports waiting for the administration; decisions al-Nimr has not opened.
+    async nimrWeeklyWaiting() {
+      const {count,error}=await client.from('nimr_weekly_reports').select('week_start',{count:'exact',head:true}).eq('status','submitted');
+      if (error) { if (['42703','42P01','PGRST204'].includes(error.code)) return 0; throw error; }
+      return count||0;
+    },
+    async nimrWeeklyNewReplies() {
+      const {count,error}=await client.from('nimr_weekly_reports').select('week_start',{count:'exact',head:true})
+        .in('status',['accepted','returned']).is('owner_seen_at',null);
+      if (error) { if (['42703','42P01','PGRST204'].includes(error.code)) return 0; throw error; }
+      return count||0;
     },
     khairkomSecondMonthState: term => result(client.from('school_terms').select('khairkom_second_month_open').eq('id',term).single()).then(row => row.khairkom_second_month_open === true),
     setKhairkomSecondMonthOpen: (term, open) => result(client.rpc('set_khairkom_second_month_open', {p_term:term,p_open:open})),
@@ -244,7 +269,7 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
   };
   if (!readOnly) return repository;
   const reads = new Set([
-    'teacherAppearance', 'terms', 'nimrWeeklyReport', 'khairkomSecondMonthState',
+    'teacherAppearance', 'terms', 'nimrWeeklyReport', 'nimrWeeklyReports', 'nimrWeeklyMessages', 'nimrWeeklyWaiting', 'khairkomSecondMonthState',
     'khairkomRoundState', 'teachers', 'weekStates', 'context', 'overview',
     'teacherProgress', 'monthly', 'monthlyComparison', 'monthlyTrend', 'monthlySchoolComparison',
     'monthStates', 'monthlyOverview', 'khairkom', 'khairkomReport', 'champions',

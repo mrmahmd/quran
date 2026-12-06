@@ -69,7 +69,9 @@ export function narrativeBlock(block, tokens=block.tokens, continued=false) {
   return '<p'+(continued?' class="narrative-continuation"':'')+'>'+content+'</p>';
 }
 
-export function narrativePage({term,week,end,weekNumber,author}) {
+const approvalDay = value => new Intl.DateTimeFormat('ar-EG', {dateStyle:'long', timeZone:'Asia/Riyadh', calendar:'gregory'}).format(new Date(value));
+
+export function narrativePage({term,week,end,weekNumber,author,approvedAt}) {
   return `<article class="narrative-sheet" dir="rtl">
     <header class="narrative-paper-header">
       <div class="narrative-paper-brand">${brandLockup()}</div>
@@ -80,6 +82,6 @@ export function narrativePage({term,week,end,weekNumber,author}) {
       <tbody><tr><td>${number(weekNumber)}</td><td>${narrativeDate(week)}</td><td>${narrativeDate(end)}</td></tr></tbody>
     </table>
     <div class="narrative-paper-body"></div>
-    <footer class="narrative-paper-footer"><span>${platformName} · ${escapeHtml(term.name)}</span><b data-narrative-page></b></footer>
+    <footer class="narrative-paper-footer"><span>${platformName} · ${escapeHtml(term.name)}</span>${approvedAt ? `<span class="narrative-approved">✓ اعتمدته الإدارة بتاريخ ${approvalDay(approvedAt)}</span>` : ''}<b data-narrative-page></b></footer>
   </article>`;
 }

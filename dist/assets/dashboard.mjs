@@ -1,5 +1,6 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
-import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=breaks1';
+import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=review1';
+import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=review1';
 import { createStudentLevels } from './student-levels-view.mjs?v=1';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=1';
 import {reviewRosterRequests} from './roster-request-bulk.mjs?v=bulk-requests1';
@@ -126,7 +127,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     ${readOnly ? '<div class="preview-banner">حساب للاطلاع فقط</div>' : preview ? '<div class="preview-banner">معاينة تصميم محلية - جميع الأسماء والدرجات هنا تجريبية</div>' : ''}
     <main class="dashboard-main"><section class="welcome-banner"><div><p class="eyebrow">${admin ? 'إشراف واضح.. ودعم لكل حلقة' : 'خطوة صغيرة.. وأثر كبير'}</p><h1>${admin ? 'لوحة إدارة يسرناه' : `أهلًا بك، ${esc(account.full_name)}`}</h1><p>${admin ? 'تابع التقييمات المعتمدة وفرسان الأسبوع والتكريم الفصلي.' : `حلقة ${esc(account.ring_name || "")} <bdi dir="ltr">${esc(account.class_name)}</bdi> · قيّم اجتهاد كل طالب وتقدمه مقارنة بنفسه.`}</p></div><div class="welcome-symbol" aria-hidden="true">✦</div></section>
     ${admin ? '' : toolbar + '<div id="teacher-save-indicator" class="teacher-save-indicator" role="status"></div><section id="teacher-home" hidden aria-label="ملخص عمل الحلقة"></section>'}
-    ${admin ? `<div class="admin-workspace"><aside class="admin-sidebar"><div class="admin-sidebar-title"><span>✦</span><div><strong>مركز الإدارة</strong><small>متابعة الحلقات والتقارير</small></div></div><nav aria-label="أقسام الإدارة"><button data-view="reports"><span>▦</span> نظرة عامة</button><button data-view="evaluation"><span>✓</span> تقييم الحلقة</button><button data-view="champions"><span>★</span> فرسان الأسبوع</button><button data-view="khairkom"><span>◆</span> ترشيحات خيركم</button><button data-view="monthly"><span>▤</span> تقارير الحفظ الشهرية</button><button data-view="monthlyProgress"><span>◔</span> إنجاز التقارير الشهرية</button><button data-view="monthlyComparison"><span aria-hidden="true">⇄</span> مقارنة الحفظ والمراجعة</button><button data-view="levels"><span aria-hidden="true">◎</span> مستوى الطلاب</button><button data-view="honors"><span>✦</span> التكريم الفصلي</button><button data-view="rosterRequests"><span>◷</span> طلبات الطلاب <b data-roster-request-count>0</b></button><button data-view="setup"><span>♧</span> قوائم الطلاب</button>${account.act_as_teacher === true ? '<button data-view="teacherAccounts"><span aria-hidden="true">⚑</span> حسابات المعلمين</button>' : ''}</nav><div class="admin-sidebar-note">في النظرة العامة اختر الأسبوع فقط؛ ولعرض طلاب حلقة افتح «تقييم الحلقة» ثم اختر المعلم.</div></aside><div class="admin-workspace-content">${toolbar}` : `<nav class="dashboard-actions" aria-label="أقسام لوحة التحكم"><button class="action-card home-card" data-view="home"><span class="action-symbol">⌂</span><span><strong>الرئيسية</strong><small>إنجازك وما تبقّى عليك</small></span><span class="action-arrow">←</span></button><button class="action-card blue-card" data-view="evaluation"><span class="action-symbol">✓</span><span><strong>التقييم الأسبوعي</strong><small>نقاط واضحة من ١٢</small></span><span class="action-arrow">←</span></button> ${weeklyNarrativeOwner ? '<button class="action-card blue-card" data-view="nimrWeekly"><span class="action-symbol" aria-hidden="true">▤</span><span><strong>التقرير الأسبوعي</strong><small>كتابة التقرير وتحميله PDF</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}<button class="action-card gold-card" data-view="knight"><span class="action-symbol">★</span><span><strong>فارس الأسبوع</strong><small>احتفِ بالاجتهاد والتحسن</small></span><span class="action-arrow">←</span></button><button class="action-card purple-card" data-view="honors"><span class="action-symbol">✦</span><span><strong>التكريم الفصلي</strong><small>ثمرة رحلة الفصل الدراسي</small></span><span class="action-arrow">←</span></button><button class="action-card teal-card" data-view="monthly"><span class="action-symbol">▤</span><span><strong>التقرير الشهري</strong><small>مقدار الحفظ والمراجعة</small></span><span class="action-arrow">←</span></button><button class="action-card levels-action-card" data-view="levels"><span class="action-symbol" aria-hidden="true">◎</span><span><strong>مستوى الطالب</strong><small>ممتاز · متوسط · متعثر</small></span><span class="action-arrow" aria-hidden="true">←</span></button><button class="action-card khairkom-card" data-view="khairkom"><span class="action-symbol">◆</span><span><strong>ترشيحات جمعية خيركم</strong><small>رشّح طلاب حلقتك</small></span><span class="action-arrow">←</span></button>${!manager ? '<button class="action-card roster-card" data-view="setup"><span class="action-symbol">♧</span><span><strong>طلاب حلقتي</strong><small>طلبات إضافة وحذف · تعديل الاسم</small></span><span class="action-arrow">←</span></button>' : ''}${accountPage ? '<button class="action-card account-card" data-view="account"><span class="action-symbol" aria-hidden="true">☺</span><span><strong>حسابي</strong><small>بياناتك · اسم المستخدم · كلمة المرور</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}</nav>${manager ? '<div class="admin-tabs"><span>مشرف الطلاب · تقييمات الحلقات الأخرى تخص معلميها</span><button class="gold-button" data-view="champions">★ فرسان الأسبوع</button><button class="light-button" data-view="setup">إدارة قوائم الطلاب</button></div>' : ''}`}
+    ${admin ? `<div class="admin-workspace"><aside class="admin-sidebar"><div class="admin-sidebar-title"><span>✦</span><div><strong>مركز الإدارة</strong><small>متابعة الحلقات والتقارير</small></div></div><nav aria-label="أقسام الإدارة"><button data-view="reports"><span>▦</span> نظرة عامة</button><button data-view="evaluation"><span>✓</span> تقييم الحلقة</button><button data-view="champions"><span>★</span> فرسان الأسبوع</button><button data-view="khairkom"><span>◆</span> ترشيحات خيركم</button><button data-view="monthly"><span>▤</span> تقارير الحفظ الشهرية</button><button data-view="monthlyProgress"><span>◔</span> إنجاز التقارير الشهرية</button><button data-view="monthlyComparison"><span aria-hidden="true">⇄</span> مقارنة الحفظ والمراجعة</button><button data-view="levels"><span aria-hidden="true">◎</span> مستوى الطلاب</button><button data-view="honors"><span>✦</span> التكريم الفصلي</button><button data-view="rosterRequests"><span>◷</span> طلبات الطلاب <b data-roster-request-count>0</b></button><button data-view="setup"><span>♧</span> قوائم الطلاب</button>${account.act_as_teacher === true ? '<button data-view="teacherAccounts"><span aria-hidden="true">⚑</span> حسابات المعلمين</button>' : ''}</nav><div class="admin-sidebar-note">في النظرة العامة اختر الأسبوع فقط؛ ولعرض طلاب حلقة افتح «تقييم الحلقة» ثم اختر المعلم.</div></aside><div class="admin-workspace-content">${toolbar}` : `<nav class="dashboard-actions" aria-label="أقسام لوحة التحكم"><button class="action-card home-card" data-view="home"><span class="action-symbol">⌂</span><span><strong>الرئيسية</strong><small>إنجازك وما تبقّى عليك</small></span><span class="action-arrow">←</span></button><button class="action-card blue-card" data-view="evaluation"><span class="action-symbol">✓</span><span><strong>التقييم الأسبوعي</strong><small>نقاط واضحة من ١٢</small></span><span class="action-arrow">←</span></button> ${weeklyNarrativeOwner ? '<button class="action-card blue-card" data-view="nimrWeekly"><span class="action-symbol" aria-hidden="true">▤</span><span><strong>التقرير الأسبوعي</strong><small>اكتب التقرير وأرسله للإدارة</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}<button class="action-card gold-card" data-view="knight"><span class="action-symbol">★</span><span><strong>فارس الأسبوع</strong><small>احتفِ بالاجتهاد والتحسن</small></span><span class="action-arrow">←</span></button><button class="action-card purple-card" data-view="honors"><span class="action-symbol">✦</span><span><strong>التكريم الفصلي</strong><small>ثمرة رحلة الفصل الدراسي</small></span><span class="action-arrow">←</span></button><button class="action-card teal-card" data-view="monthly"><span class="action-symbol">▤</span><span><strong>التقرير الشهري</strong><small>مقدار الحفظ والمراجعة</small></span><span class="action-arrow">←</span></button><button class="action-card levels-action-card" data-view="levels"><span class="action-symbol" aria-hidden="true">◎</span><span><strong>مستوى الطالب</strong><small>ممتاز · متوسط · متعثر</small></span><span class="action-arrow" aria-hidden="true">←</span></button><button class="action-card khairkom-card" data-view="khairkom"><span class="action-symbol">◆</span><span><strong>ترشيحات جمعية خيركم</strong><small>رشّح طلاب حلقتك</small></span><span class="action-arrow">←</span></button>${!manager ? '<button class="action-card roster-card" data-view="setup"><span class="action-symbol">♧</span><span><strong>طلاب حلقتي</strong><small>طلبات إضافة وحذف · تعديل الاسم</small></span><span class="action-arrow">←</span></button>' : ''}${accountPage ? '<button class="action-card account-card" data-view="account"><span class="action-symbol" aria-hidden="true">☺</span><span><strong>حسابي</strong><small>بياناتك · اسم المستخدم · كلمة المرور</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}</nav>${manager ? '<div class="admin-tabs"><span>مشرف الطلاب · تقييمات الحلقات الأخرى تخص معلميها</span><button class="gold-button" data-view="champions">★ فرسان الأسبوع</button><button class="light-button" data-view="setup">إدارة قوائم الطلاب</button></div>' : ''}`}
     ${!admin && monthlyReader ? '<div class="admin-tabs"><button class="solid-button" data-view="monthlyReport">▤ استعراض التقارير الشهرية لجميع الحلقات</button><button class="light-button" data-view="monthlyProgress">◔ إنجاز التقارير الشهرية</button></div>' : ''}${!admin && nominationViewer ? '<div class="admin-tabs"><button class="solid-button" data-view="khairkomReport">◆ استعراض ترشيحات جميع المعلمين</button></div>' : ''}${!admin?'<div class="teacher-workspace-return" hidden><button class="solid-button" type="button" data-view="home">⌂ العودة للصفحة الرئيسية</button></div>':''}<div id="week-workflow" class="week-workflow" aria-live="polite"></div><div id="dashboard-message" class="dashboard-message" role="status" hidden></div><section id="dashboard-content" aria-live="polite"></section>
     ${admin ? '</div></div>' : ''}</main><footer class="dashboard-footer">${platformName} · ${schoolName}</footer>
     <dialog id="dashboard-confirm" class="confirm-dialog"><h2></h2><p></p><div><button class="light-button" data-answer="cancel">العودة</button><button class="solid-button" data-answer="confirm">تأكيد</button></div></dialog></div><section id="report-preview" class="report-preview" hidden aria-label="معاينة التقرير"><div class="report-preview-toolbar"><strong>معاينة التقرير</strong><span>اختر «حفظ PDF» من نافذة الطباعة للحصول على الملف.</span><div><a id="report-download-ready" class="achievement-download" hidden>تحميل تقرير الإنجاز PDF</a><button type="button" id="report-print">حفظ PDF / طباعة</button><button type="button" id="report-close">إغلاق المعاينة</button></div></div><div id="report-preview-body"></div></section>`;
@@ -138,7 +139,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (nav && !nav.querySelector('[data-view="nimrWeekly"]')) {
       const button = document.createElement('button');
       button.dataset.view = 'nimrWeekly';
-      button.textContent = '▤ التقرير الأسبوعي لمحمد النمر';
+      button.innerHTML = '<span aria-hidden="true">▤</span> التقرير الأسبوعي لمحمد النمر <b data-nimr-waiting hidden></b>';
       nav.append(button);
     }
   }
@@ -155,10 +156,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   const studentLevels = createStudentLevels({ repo, admin, readOnly, confirm, notify, run: action, openReport: markup => showReportMarkup(markup, 'levels') });
   const teacherAccounts = admin && account.act_as_teacher === true && onActAsTeacher ? createTeacherAccounts({ repo, confirm, notify, run: action,
     openTeacher: async row => { if (!await mayLeave()) return; await repo.logTeacherOpen(row.username); teardown(); await onActAsTeacher(row); } }) : null;
-  const weeklyNarrative = weeklyNarrativeViewer ? createNimrWeeklyEditor({
-    repo, author:()=>admin ? teachers.find(row=>row.username==='quran17')?.full_name || 'محمد نمر فوزي' : account.full_name,
-    confirmReload:()=>confirm('جلب المسودة المحفوظة','سيظهر آخر نص محفوظ لهذا الأسبوع.'),
-    showPdf:({pages,blob},filename)=>{
+  // Mohamed al-Nimr's weekly report: his editor, and the administration's review board (nimr-weekly-review.sql).
+  const showNarrativePdf = ({pages,blob},filename)=>{
       clearAchievementDownload();
       root.querySelector('#report-preview-body').replaceChildren(pages);
       const link=root.querySelector('#report-download-ready');
@@ -172,9 +171,30 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       reportPreview.scrollTop=0;
       document.body.classList.add('report-is-open');
       root.querySelector('#report-close').focus();
-    },
-    readOnly: admin,
+  };
+  const nimrAuthor = () => teachers.find(row=>row.username==='quran17')?.full_name || 'محمد نمر فوزي';
+  const weeklyNarrative = weeklyNarrativeOwner ? createNimrWeeklyEditor({
+    repo, author:()=>account.full_name, confirm, showPdf:showNarrativePdf, onRepliesChange:()=>refreshNimrBadges(),
+    confirmReload:()=>confirm('جلب المسودة المحفوظة','سيظهر آخر نص محفوظ لهذا الأسبوع.'),
   }) : null;
+  const nimrBoard = admin ? createNimrWeeklyBoard({
+    repo, readOnly, author:nimrAuthor, confirm, showPdf:showNarrativePdf, onWaitingChange:()=>refreshNimrBadges(),
+  }) : null;
+  async function refreshNimrBadges() {
+    try {
+      if (admin) {
+        const waiting = await repo.nimrWeeklyWaiting();
+        root.querySelectorAll('[data-nimr-waiting]').forEach(node => { node.textContent = new Intl.NumberFormat('ar-EG').format(waiting); node.hidden = !waiting; });
+      } else if (weeklyNarrativeOwner) {
+        const replies = await repo.nimrWeeklyNewReplies();
+        root.querySelectorAll('.action-card[data-view="nimrWeekly"]').forEach(card => {
+          card.classList.toggle('nw-has-reply', replies > 0);
+          card.querySelector('small').textContent = replies ? 'رد جديد من الإدارة' : 'اكتب التقرير وأرسله للإدارة';
+        });
+      }
+    } catch { /* badges are a convenience */ }
+  }
+  void refreshNimrBadges();
   function updateToolbarVisibility() {
     if (!admin) {
       root.querySelector('[data-filter="week"]').hidden=!['home','evaluation','knight','champions'].includes(view);
@@ -379,6 +399,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (!termId) { content.innerHTML = empty('جاهزون لبدء الرحلة', 'ستظهر التقييمات بعد إضافة تواريخ الفصل الدراسي وقوائم الطلاب التي سترسلها الإدارة.'); return; }
     if (view === 'home') { content.replaceChildren(); return; }
     if (view === 'monthlyComparison' && monthlyComparison) { monthlyComparison.show(content, selectedTerm(), teachers); return; }
+    if (view === 'nimrWeekly' && nimrBoard) { nimrBoard.show(content,selectedTerm()); return; }
     if (view === 'nimrWeekly' && weeklyNarrative) { weeklyNarrative.show(content,selectedTerm(),week); return; }
     if (view === 'levels') { studentLevels.show(content, { term: selectedTerm(), teacher: teacherId, teachers, context }); return; }
     if (view === 'champions') { renderChampions(); return; }
@@ -1322,7 +1343,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       }
       if (view === 'levels' && studentLevels.hasUnsaved()) { if (!await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك تقديرات المستوى غير المحفوظة؟')) return; studentLevels.discard(); }
       const nextView = nav.dataset.view;
-      if (nextView === 'nimrWeekly' && !weeklyNarrative) return;
+      if (nextView === 'nimrWeekly' && !weeklyNarrative && !nimrBoard) return;
       if(view==='evaluation' && nextView!=='evaluation') weeklyEditing=false;
       if (!admin && nextView === 'home' && teacherId !== account.username) { teacherId = account.username; view = nextView; updateSelectors(); await loadContext(); return; }
       if(!admin && ['monthlyReport','monthlyProgress'].includes(view) && !['monthlyReport','monthlyProgress','setup','champions','khairkomReport'].includes(nextView)){teacherId=account.username;view=nextView;updateSelectors();await loadContext();return;}
@@ -1374,13 +1395,13 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       updateSelectors(); await loadContext();
     }, 'تم تحديث البيانات.');
     if (id === 'dashboard-logout' && !busy && await mayLeave()) {
-      if (weeklyNarrative?.hasUnsaved() && !await confirm('مسودة تقرير لم تُحفظ','هل تريد تسجيل الخروج قبل حفظ التقرير الأسبوعي؟')) return;
+      if ((weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved()) && !await confirm('مسودة تقرير لم تُحفظ','هل تريد تسجيل الخروج قبل حفظ التقرير الأسبوعي؟')) return;
       try { await onLogout(); teardown(); }
       catch (error) { notify(errorText(error), true); }
     }
     if (id === 'exit-acting' && acting && !busy) {
       if (!await mayLeave()) return;
-      if ((studentLevels.hasUnsaved() || weeklyNarrative?.hasUnsaved()) && !await confirm('تغييرات لم تُحفظ', 'هل تريد العودة للوحة الإدارة وترك التغييرات غير المحفوظة؟')) return;
+      if ((studentLevels.hasUnsaved() || (weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved())) && !await confirm('تغييرات لم تُحفظ', 'هل تريد العودة للوحة الإدارة وترك التغييرات غير المحفوظة؟')) return;
       teardown(); await onExitActing?.(); return;
     }
   });
@@ -1529,7 +1550,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       await action(async () => { const added=admin?await repo.addStudents(rows.map(row=>({...row,source_class:teacher().class_name||''}))):await repo.requestRosterAdditions(rows,teacherId); if(!Array.isArray(added)||added.length!==rows.length||added.some(row=>!row.id||!admin&&row.status!=='pending'))throw new Error('تعذر تأكيد إضافة الطلاب. حدّث القائمة قبل إعادة المحاولة.'); await loadContext(); }, admin?'تم حفظ الطلاب وربطهم بالمعلم.':'تم إرسال طلبات الإضافة للإدارة. ستظهر الأسماء في الحلقة بعد الموافقة.');
     }
   });
-  function beforeUnload(event) { if (dirty || honorDirty || knightDirty || monthlyDirty || nominationDirty || rosterDirty || weeklyNarrative?.hasUnsaved() || studentLevels.hasUnsaved()) { event.preventDefault(); event.returnValue = ''; } }
+  function beforeUnload(event) { if (dirty || honorDirty || knightDirty || monthlyDirty || nominationDirty || rosterDirty || (weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved()) || studentLevels.hasUnsaved()) { event.preventDefault(); event.returnValue = ''; } }
   // Stops timers and window listeners when the dashboard closes (logout, or switching to or from a teacher's dashboard).
   function teardown() {
     if (dashboardClosed) return;
