@@ -144,14 +144,24 @@ loginForm.addEventListener('submit', async (event) => {
   }
   button.disabled = true;
   try {
-    let result;
-    if (!isEmail && !viewerAlias && !/^quran\d{2}$/.test(username)) {
-      const session = await schoolAccountRequest(config, { action: 'login', username, password: password.value });
-      result = await client.auth.setSession(session);
-    } else {
-      result = await client.auth.signInWithPassword({
-        email: isEmail ? username : `${viewerAlias ? `test${viewerAlias[1]}` : username}@quran-school.invalid`, password: password.value,
+    const signIn = async secret => {
+      if (!isEmail && !viewerAlias && !/^quran\d{2}$/.test(username)) {
+        const session = await schoolAccountRequest(config, { action: 'login', username, password: secret });
+        return client.auth.setSession(session);
+      }
+      return client.auth.signInWithPassword({
+        email: isEmail ? username : `${viewerAlias ? `test${viewerAlias[1]}` : username}@quran-school.invalid`, password: secret,
       });
+    };
+    // Passwords set by the administration use English digits; an Arabic phone keyboard types ٠-٩.
+    // Try exactly what was typed first (an older password may contain Arabic digits), then English digits.
+    const typed = password.value;
+    const english = typed.replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0));
+    let result;
+    for (const secret of english === typed ? [typed] : [typed, english]) {
+      try { result = await signIn(secret); } catch (failure) { result = { data: {}, error: failure }; }
+      if (!result.error && result.data?.user) break;
     }
     const { data, error } = result;
     if (error || !data.user) throw error || new Error('login_failed');
