@@ -1,5 +1,6 @@
 import { monthlyAmount, compare } from './monthly-comparison-model.mjs';
 import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=monthly-save2';
+import { teacherWhatsappLink } from './parent-contact.mjs?v=1';
 
 const $ = selector => document.querySelector(selector);
 const form = $('#lookup');
@@ -63,6 +64,7 @@ const preview = (() => {
   };
   return {
     name: 'أحمد محمد عبد الله · نموذج تجريبي',
+    teacher: { name: 'محمد سعيد (نموذج)', class: '6B', whatsapp: '966500000000' },
     months: [
       { memorization: amount(78, 1, 30), revision: amount(80, 1, 26, 79) },
       { memorization: amount(78, 31, 46, 79), revision: amount(83, 1, 42, 80) },
@@ -174,7 +176,51 @@ function surahsCovered(months) {
   return [...numbers].sort((a, b) => a - b);
 }
 
-function showReport({ name, months }) {
+const WA_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3.2a8.7 8.7 0 0 0-7.5 13.1L3.3 20.7l4.5-1.2A8.7 8.7 0 1 0 12 3.2Z"/><path d="M8.9 7.9c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .6.5l.8 1.8c.1.2.1.4 0 .6l-.5.7c-.1.2-.2.3 0 .6.5.9 1.3 1.8 2.3 2.3.3.2.4.1.6-.1l.7-.8c.2-.2.3-.2.6-.1l1.7.8c.3.1.4.2.4.4 0 .5-.2 1.4-1.2 1.8-.9.4-2 .4-3.9-.5a9.4 9.4 0 0 1-3.8-3.7c-.9-1.6-.6-2.9-.2-3.4Z"/></svg>';
+let lastIqama = '';
+
+// The halaqa teacher: name, class and a WhatsApp button with a ready message.
+// A teacher on leave or without a number is not returned; the parent can write to the administration instead.
+function renderTeacher(teacher, studentFullName, firstName) {
+  const card = $('#teacher');
+  card.replaceChildren();
+  const link = teacherWhatsappLink(teacher, studentFullName);
+  const avatar = element('div', 'teacher-avatar');
+  avatar.setAttribute('aria-hidden', 'true');
+  const info = element('div', 'teacher-info');
+  const label = element('p', 'teacher-label', link ? 'معلّم الحلقة' : 'للتواصل بخصوص التقرير');
+  const title = element('h3', null);
+  title.id = 'teacher-title';
+  const note = element('p', 'teacher-note');
+  if (link) {
+    avatar.textContent = String(teacher.name).trim().charAt(0);
+    title.append(`الأستاذ ${String(teacher.name).trim()}`);
+    if (teacher.class) title.append(element('span', 'teacher-class', `حلقة ${teacher.class}`));
+    note.textContent = `لديك استفسار أو ملاحظة على تقرير ${firstName}؟ تواصل مع معلّمه مباشرة، وستُكتب لك رسالة جاهزة.`;
+    const button = element('a', 'wa-button');
+    button.href = link; button.target = '_blank'; button.rel = 'noopener';
+    button.innerHTML = WA_ICON;
+    button.append(element('span', null, 'تواصل مع المعلم عبر واتساب'));
+    info.append(label, title, note);
+    card.append(avatar, info, button);
+  } else {
+    avatar.textContent = '✉';
+    title.append('إدارة المنصة');
+    note.textContent = `لمناقشة تقرير ${firstName} أرسل لنا طلبًا، وسنتواصل معك في أقرب وقت.`;
+    const button = element('button', 'wa-button admin', 'تواصل مع الإدارة');
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      openSupport(lastIqama);
+      if (!fields.name.value) fields.name.value = studentFullName;
+      if (!fields.note.value) fields.note.value = 'أودّ مناقشة تقرير ابني مع معلّم الحلقة.';
+    });
+    info.append(label, title, note);
+    card.append(avatar, info, button);
+  }
+  card.hidden = false;
+}
+
+function showReport({ name, months, teacher }) {
   const cleanName = String(name).trim();
   const firstName = cleanName.split(/\s+/)[0] || 'ابنكم';
   studentName.textContent = cleanName;
@@ -194,6 +240,7 @@ function showReport({ name, months }) {
   const cheer = cheerText(firstName, memorization.result);
   $('#cheer').textContent = cheer;
   $('#cheer').hidden = !cheer;
+  renderTeacher(teacher, cleanName, firstName);
 
   const surahs = surahsCovered(months);
   $('#surahs').hidden = !surahs.length;
@@ -217,6 +264,7 @@ form.addEventListener('submit', async event => {
     return;
   }
   report.hidden = true;
+  lastIqama = iqama;
   const notFound = () => setStatus('لا يوجد تقرير مرتبط بهذا الرقم حتى الآن. تأكد من الرقم، أو أرسل طلبًا للدعم الفني وسنربطه بحساب ابنك.',
     { action: { label: 'إرسال طلب دعم فني ←', run: () => openSupport(iqama) } });
 
