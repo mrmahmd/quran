@@ -1,0 +1,56 @@
+/* «طلبات أولياء الأمور» (support-inbox-view.mjs) */
+.support-workspace { display: grid; gap: 16px; }
+.support-stats { display: flex; flex-wrap: wrap; gap: 10px; }
+.support-stat { display: grid; min-width: 150px; padding: 12px 18px; background: #fff; border: 1px solid #e1e8ec; border-radius: 16px; }
+.support-stat b { font-size: 1.7rem; line-height: 1.2; color: #293f52; }
+.support-stat span { color: #5d7180; font-size: .85rem; font-weight: 600; }
+.support-stat.accent { background: linear-gradient(135deg, #182e40, #275469); border-color: transparent; }
+.support-stat.accent b, .support-stat.accent span { color: #fff; }
+.support-stat.accent b { color: #ebcb98; }
+
+.support-tabs { display: inline-flex; gap: 4px; padding: 4px; width: max-content; max-width: 100%; background: #e9f0f2; border-radius: 12px; }
+.support-tabs button { padding: 7px 16px; border: 0; border-radius: 9px; background: transparent; color: #3e5565; font: inherit; font-weight: 700; cursor: pointer; }
+.support-tabs button[aria-selected="true"] { background: #fff; color: #182e40; box-shadow: 0 2px 8px #182e4018; }
+
+.support-list { display: grid; gap: 12px; }
+.support-card { display: grid; gap: 12px; padding: 16px 18px; background: #fff; border: 1px solid #e1e8ec; border-inline-start: 4px solid #bc8d51; border-radius: 16px; box-shadow: 0 6px 18px #233e500a; }
+.support-card.is-done { border-inline-start-color: #2f8a6b; opacity: .86; }
+.support-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.support-avatar { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 14px; background: #edf6f6; color: #00718a; font-size: 1.25rem; font-weight: 800; }
+.support-who { display: grid; flex: 1; min-width: 180px; }
+.support-who strong { font-size: 1.05rem; color: #182e40; }
+.support-who small { color: #6a7d89; }
+.support-chip { padding: 4px 11px; border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.support-chip.new { background: #fff1dc; color: #8a5a14; }
+.support-chip.warn { background: #fde8e4; color: #9a3a2a; }
+.support-chip.done { background: #e3f4ec; color: #1f6d52; }
+
+.support-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0; }
+.support-facts > div { padding: 8px 12px; background: #f5f8f9; border-radius: 11px; }
+.support-facts dt { color: #6a7d89; font-size: .76rem; font-weight: 600; }
+.support-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 0; font-weight: 700; color: #243b4c; }
+.support-iqama { font: 700 1.05rem/1.4 ui-monospace, Consolas, monospace; letter-spacing: .06em; }
+.support-copy { padding: 1px 9px; border: 1px solid #cfdde3; border-radius: 8px; background: #fff; color: #00718a; font: inherit; font-size: .75rem; cursor: pointer; }
+.support-note { margin: 0; padding: 10px 14px; background: #fbf7ee; border-radius: 11px; color: #5b4421; white-space: pre-wrap; }
+.support-card footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.support-wa { display: inline-flex; align-items: center; text-decoration: none; color: #1f7a4f !important; border-color: #b9e0c9 !important; }
+.support-muted { color: #7a8b96; }
+
+.support-link-box { display: grid; gap: 10px; padding: 14px; background: #f2f7f8; border: 1px dashed #b7cdd4; border-radius: 14px; }
+.support-link-box label { display: grid; gap: 6px; font-weight: 700; }
+.support-link-box input { padding: 10px 12px; border: 1px solid #cfdde3; border-radius: 11px; font: inherit; background: #fff; }
+.support-results { display: grid; gap: 6px; }
+.support-result { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; background: #fff; border: 1px solid #e1e8ec; border-radius: 11px; font: inherit; text-align: start; cursor: pointer; }
+.support-result:hover, .support-result:focus-visible { border-color: #00718a; background: #f6fbfc; }
+.support-result span { display: grid; flex: 1; }
+.support-result small { color: #6a7d89; }
+.support-result em { font-style: normal; font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: #fde8e4; color: #9a3a2a; }
+.support-result em.free { background: #e3f4ec; color: #1f6d52; }
+.support-result b { color: #00718a; font-size: .85rem; }
+
+.support-empty { display: grid; justify-items: center; gap: 4px; padding: 34px 16px; background: #fff; border: 1px dashed #cfdde3; border-radius: 18px; text-align: center; }
+.support-empty span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #e3f4ec; color: #1f6d52; font-size: 1.4rem; }
+.support-empty p { margin: 0; color: #6a7d89; }
+[data-support-count] { display: inline-grid; place-items: center; min-width: 26px; min-height: 26px; margin-inline-start: auto; padding: 1px 6px; border-radius: 9px; background: #ffe4a2; color: #72500d; font-size: 15px; }
+[data-support-count][hidden] { display: none; }
+@media (max-width: 640px) { .support-card footer > * { flex: 1; text-align: center; justify-content: center; } }

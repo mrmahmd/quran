@@ -1,130 +1,341 @@
 import { monthlyAmount, compare } from './monthly-comparison-model.mjs';
+import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=monthly-save2';
 
-const form = document.querySelector('#lookup');
-const input = document.querySelector('#iqama');
-const status = document.querySelector('#status');
-const report = document.querySelector('#report');
-const studentName = document.querySelector('#student-name');
-const tracks = document.querySelector('#tracks');
-const submit = form.querySelector('button');
-const isPreview = document.body.dataset.reportMode === 'preview' || ['file:', 'http:'].includes(location.protocol)
-  && (location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname));
-document.querySelector('#hint').hidden = !isPreview;
-if (isPreview) document.querySelector('#report-label').append(' · بيانات تجريبية');
+const $ = selector => document.querySelector(selector);
+const form = $('#lookup');
+const input = $('#iqama');
+const box = input.closest('.iqama-box');
+const counter = $('#digit-count');
+const status = $('#status');
+const submit = form.querySelector('button[type="submit"]');
+const report = $('#report');
+const studentName = $('#student-name');
 const number = new Intl.NumberFormat('ar-SA');
+const config = window.QURAN_PLATFORM_CONFIG || {};
+const isPreview = document.body.dataset.reportMode === 'preview' || location.protocol === 'file:'
+  || ['localhost', '127.0.0.1'].includes(location.hostname);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CLASSES = ['1A', '1B', '2A', '2B', '3A', '3B', '4A', '4B', '5A', '5B', '6A', '6B', '7A', '7B', '8A', '8B', '9A', '9B', '9C', '10A', '10B'];
 
-const fromRange = (surah, start, end) => ({
-  range: { from_surah: surah, from_ayah: start, to_surah: surah, to_ayah: end }
-});
-const preview = {
-  name: 'أحمد محمد · نموذج تجريبي',
-  months: [
-    { memorization: fromRange(78, 1, 16), revision: fromRange(79, 1, 30) },
-    { memorization: fromRange(78, 17, 40), revision: fromRange(79, 1, 38) },
-  ],
-};
+$('#hint').hidden = !isPreview;
+if (isPreview) $('#report-label').append(' · بيانات تجريبية');
 
-function normalize(value) {
-  return value.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
+// Arabic-Indic digits become Latin digits; anything else is dropped.
+export function normalizeDigits(value) {
+  return String(value ?? '').replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/\D/g, '');
 }
 
-function element(tag, text, className) {
+function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text) node.textContent = text;
+  if (text != null) node.textContent = text;
   return node;
 }
 
-function deltaText(change) {
-  if (change === null) return 'المقارنة متاحة عند تسجيل مقدار الشهرين بالأرقام';
-  if (!change) return 'نفس عدد الآيات في الشهرين';
-  const direction = change > 0 ? 'زيادة' : 'انخفاض';
-  return `${direction} بمقدار ${number.format(Math.abs(change))} آية في الشهر الثاني`;
+function setStatus(message, { info = false, action = null } = {}) {
+  status.replaceChildren();
+  status.classList.toggle('info', info);
+  if (!message) return;
+  status.append(element('span', null, message));
+  if (action) {
+    const button = element('button', 'status-action', action.label);
+    button.type = 'button';
+    button.addEventListener('click', action.run);
+    status.append(button);
+  }
 }
 
-function renderTrack(kind, title, months) {
-  const amounts = months.map(month => monthlyAmount(month?.[kind]));
-  const section = element('section', null, `track ${kind}`);
-  const { change } = compare(...amounts);
-  section.append(element('h3', title), element('p', deltaText(change), 'delta'));
+function updateCounter() {
+  const digits = normalizeDigits(input.value).slice(0, 10);
+  if (input.value !== digits) input.value = digits;
+  counter.textContent = `${number.format(digits.length)} / ${number.format(10)}`;
+  box.classList.toggle('is-full', digits.length === 10);
+  box.classList.remove('is-error');
+}
+input.addEventListener('input', updateCounter);
+updateCounter();
 
-  const details = element('div', null, 'months');
+/* ——— Report ——— */
+const preview = (() => {
+  const amount = (surah, from, to, endSurah = surah) => {
+    const range = { from_surah: surah, from_ayah: from, to_surah: endSurah, to_ayah: to };
+    return { none: false, range, text: monthlyRangeText(range) };
+  };
+  return {
+    name: 'أحمد محمد عبد الله · نموذج تجريبي',
+    months: [
+      { memorization: amount(78, 1, 30), revision: amount(80, 1, 26, 79) },
+      { memorization: amount(78, 31, 46, 79), revision: amount(83, 1, 42, 80) },
+    ],
+  };
+})();
+
+function countUp(node, value) {
+  if (reduceMotion || value < 8) { node.textContent = number.format(value); return; }
+  const start = performance.now(), duration = 900;
+  const step = now => {
+    const t = Math.min(1, (now - start) / duration);
+    node.textContent = number.format(Math.round(value * (1 - Math.pow(1 - t, 3))));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+const totalOf = amounts => amounts.some(a => a.count !== null) ? amounts.reduce((sum, a) => sum + (a.count ?? 0), 0) : null;
+
+function kpi({ label, accent, value, unit, note, trend }) {
+  const card = element('div', `kpi${trend ? ' trend' : ''}`);
+  const head = element('span', 'kpi-label');
+  if (accent) { const dot = element('i'); dot.style.setProperty('--accent', accent); head.append(dot); }
+  head.append(label);
+  const line = element('div', 'kpi-value');
+  if (trend) line.append(element('span', 'trend-arrow', trend));
+  const big = element('b', null, value === null ? '—' : '');
+  line.append(big);
+  if (unit && value !== null) line.append(element('span', null, unit));
+  card.append(head, line);
+  if (note) card.append(element('small', null, note));
+  if (typeof value === 'number') countUp(big, value);
+  else if (value !== null) big.textContent = value;
+  return card;
+}
+
+function trendCard(result) {
+  const { state, change } = result;
+  if (state === 'unavailable') return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: 'يظهر عند تسجيل مقدار الشهرين بالأرقام' });
+  if (state === 'same') return kpi({ label: 'اتجاه الحفظ', value: 'ثابت', trend: '=', note: 'نفس عدد الآيات في الشهرين' });
+  const up = change > 0;
+  return kpi({ label: 'اتجاه الحفظ', value: up ? `+${number.format(change)}` : `−${number.format(Math.abs(change))}`, unit: 'آية', trend: up ? '↑' : '↓',
+    note: up ? 'زيادة في الشهر الثاني عن الأول' : 'انخفاض في الشهر الثاني عن الأول' });
+}
+
+function deltaBadge({ state, change }) {
+  if (state === 'unavailable') return element('span', 'delta', 'مقارنة غير متاحة');
+  if (state === 'same') return element('span', 'delta', 'ثابت في الشهرين');
+  if (state === 'new') return element('span', 'delta up', `+${number.format(change)} آية`);
+  return element('span', `delta ${change > 0 ? 'up' : 'down'}`, `${change > 0 ? '+' : '−'}${number.format(Math.abs(change))} آية`);
+}
+
+function renderTrack(kind, title, icon, months) {
+  const amounts = months.map(month => monthlyAmount(month?.[kind]));
+  const result = compare(...amounts);
+  const section = element('section', `track ${kind}`);
+  const head = element('div', 'track-head');
+  const h3 = element('h3');
+  h3.append(element('span', null, icon), title);
+  head.append(h3, deltaBadge(result));
+  section.append(head);
+
+  const max = Math.max(1, ...amounts.map(a => a.count ?? 0));
+  if (amounts.some(a => a.count !== null)) {
+    const bars = element('div', 'bars');
+    bars.setAttribute('aria-hidden', 'true');
+    amounts.forEach((a, index) => {
+      const row = element('div', 'bar-row');
+      const bar = element('div', 'bar');
+      const fill = element('i');
+      fill.style.setProperty('--w', `${a.count ? Math.max(4, a.count * 100 / max) : 0}%`);
+      bar.append(fill);
+      row.append(element('span', null, ['الشهر الأول', 'الشهر الثاني'][index]), bar, element('b', null, a.count === null ? '—' : `${number.format(a.count)} آية`));
+      bars.append(row);
+    });
+    section.append(bars);
+  }
+
+  const list = element('div', 'months');
   amounts.forEach(({ count, label }, index) => {
-    const card = element('div', null, 'month');
-    const header = element('div', null, 'month-header');
-    header.append(element('strong', ['الشهر الأول', 'الشهر الثاني'][index]));
-    if (count !== null) header.append(element('span', `${number.format(count)} آية`));
-    card.append(header, element('p', label, 'range'));
-    details.append(card);
+    const card = element('div', 'month');
+    const header = element('div', 'month-header');
+    header.append(element('strong', null, ['الشهر الأول', 'الشهر الثاني'][index]));
+    if (count !== null) header.append(element('span', null, `${number.format(count)} آية`));
+    card.append(header, element('p', `range${count === null && !label.startsWith('من') ? ' muted' : ''}`, label));
+    list.append(card);
   });
-  section.append(details);
-  return section;
+  section.append(list);
+  return { section, amounts, result };
+}
+
+function cheerText(firstName, { state, change }) {
+  if (state === 'up') return `ما شاء الله! زاد حفظ ${firstName} في الشهر الثاني بمقدار ${number.format(change)} آية. تشجيعكم سرّ استمراره.`;
+  if (state === 'new') return `بداية مباركة! بدأ ${firstName} الحفظ في الشهر الثاني بـ ${number.format(change)} آية.`;
+  if (state === 'same') return `ثبات جميل من ${firstName} على نفس المقدار في الشهرين، بارك الله فيه.`;
+  if (state === 'down') return `قلّ مقدار الحفظ قليلًا في الشهر الثاني؛ متابعتكم اليومية في البيت تعيد ${firstName} إلى نشاطه بإذن الله.`;
+  return '';
+}
+
+function surahsCovered(months) {
+  const numbers = new Set();
+  months.forEach(month => {
+    const value = month?.memorization;
+    if (!value || monthlyAmount(value).count === null || !value.range) return;
+    const { from_surah: from, to_surah: to } = value.range;
+    for (let s = Math.min(from, to); s <= Math.max(from, to); s += 1) numbers.add(s);
+  });
+  return [...numbers].sort((a, b) => a - b);
 }
 
 function showReport({ name, months }) {
-  studentName.textContent = name;
-  tracks.replaceChildren(
-    renderTrack('memorization', 'الحفظ', months),
-    renderTrack('revision', 'المراجعة', months)
+  const cleanName = String(name).trim();
+  const firstName = cleanName.split(/\s+/)[0] || 'ابنكم';
+  studentName.textContent = cleanName;
+  $('#student-initial').textContent = firstName.charAt(0);
+
+  const memorization = renderTrack('memorization', 'الحفظ', '✦', months);
+  const revision = renderTrack('revision', 'المراجعة', '↻', months);
+  $('#tracks').replaceChildren(memorization.section, revision.section);
+
+  const memTotal = totalOf(memorization.amounts), revTotal = totalOf(revision.amounts);
+  $('#kpis').replaceChildren(
+    kpi({ label: 'حفظ جديد في الشهرين', accent: '#00718a', value: memTotal, unit: 'آية', note: memTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الشهر الأول والثاني' }),
+    kpi({ label: 'مراجعة في الشهرين', accent: '#a8742f', value: revTotal, unit: 'آية', note: revTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الشهر الأول والثاني' }),
+    trendCard(memorization.result),
   );
+
+  const cheer = cheerText(firstName, memorization.result);
+  $('#cheer').textContent = cheer;
+  $('#cheer').hidden = !cheer;
+
+  const surahs = surahsCovered(months);
+  $('#surahs').hidden = !surahs.length;
+  $('#surah-chips').replaceChildren(...surahs.map(n => element('span', null, SURAHS[n - 1]?.name || String(n))));
+
   report.hidden = false;
-  studentName.focus();
+  document.title = `تقرير ${firstName} | يسرناه`;
+  report.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  studentName.focus({ preventScroll: true });
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submit.disabled) return;
-  report.hidden = true;
-  tracks.replaceChildren();
-  studentName.textContent = '';
-  status.textContent = '';
-  const iqama = normalize(input.value);
-  if (!/^\d{10}$/.test(iqama)) {
-    status.textContent = 'أدخل رقم إقامة مكوّنًا من ١٠ أرقام.';
+  const iqama = normalizeDigits(input.value);
+  setStatus('');
+  if (iqama.length !== 10) {
+    box.classList.add('is-error');
+    setStatus('رقم الإقامة مكوّن من ١٠ أرقام. تأكد من الرقم ثم حاول مرة أخرى.');
+    input.focus();
     return;
   }
+  report.hidden = true;
+  const notFound = () => setStatus('لا يوجد تقرير مرتبط بهذا الرقم حتى الآن. تأكد من الرقم، أو أرسل طلبًا للدعم الفني وسنربطه بحساب ابنك.',
+    { action: { label: 'إرسال طلب دعم فني ←', run: () => openSupport(iqama) } });
+
   if (isPreview) {
-    if (iqama !== '2000000000') {
-      status.textContent = 'المعاينة تعمل بالرقم التجريبي الموجود أسفل الزر.';
-      return;
-    }
-    input.value = '';
+    if (iqama !== '2000000000') { notFound(); return; }
     showReport(preview);
     return;
   }
 
-  submit.disabled = true;
-  input.readOnly = true;
-  status.textContent = 'جاري البحث عن التقرير…';
+  submit.disabled = true; submit.classList.add('is-loading'); input.readOnly = true;
+  setStatus('جاري البحث عن التقرير…', { info: true });
   try {
-    const { supabaseUrl, supabasePublishableKey } = window.QURAN_PLATFORM_CONFIG;
-    const response = await fetch(`${supabaseUrl}/functions/v1/parent-report`, {
+    const response = await fetch(`${config.supabaseUrl}/functions/v1/parent-report`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: supabasePublishableKey },
+      headers: { 'Content-Type': 'application/json', apikey: config.supabasePublishableKey },
       body: JSON.stringify({ iqama }),
       cache: 'no-store',
       signal: AbortSignal.timeout(15000),
     });
-    if (response.status === 404) {
-      status.textContent = 'لا يوجد تقرير متاح لهذا الرقم. راجع الرقم أو تواصل مع المدرسة.';
-      return;
-    }
-    if (response.status === 429) {
-      status.textContent = 'زادت محاولات البحث. جرّب مرة أخرى بعد قليل.';
-      return;
-    }
+    if (response.status === 404) { notFound(); return; }
+    if (response.status === 429) { setStatus('زادت محاولات البحث. انتظر دقيقة ثم حاول مرة أخرى.'); return; }
     if (!response.ok) throw new Error('Report request failed');
     const result = await response.json();
     if (typeof result.name !== 'string' || result.months?.length !== 2) throw new Error('Invalid report');
-    input.value = '';
-    status.textContent = '';
+    setStatus('');
     showReport(result);
   } catch {
-    status.textContent = 'تعذّر عرض التقرير الآن. جرّب مرة أخرى بعد قليل.';
+    setStatus('تعذّر عرض التقرير الآن. تحقق من الاتصال وحاول بعد قليل.', { action: { label: 'إعادة المحاولة', run: () => form.requestSubmit() } });
   } finally {
-    submit.disabled = false;
-    input.readOnly = false;
+    submit.disabled = false; submit.classList.remove('is-loading'); input.readOnly = false;
   }
 });
 
-document.querySelector('#print').addEventListener('click', () => window.print());
+$('#print').addEventListener('click', () => window.print());
+$('#again').addEventListener('click', () => {
+  report.hidden = true; input.value = ''; updateCounter(); setStatus('');
+  document.title = 'تقرير ابني | يسرناه · مدارس الأندلس الأهلية';
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  setTimeout(() => input.focus({ preventScroll: true }), reduceMotion ? 0 : 350);
+});
+
+/* ——— Support request ——— */
+const dialog = $('#support');
+const supportForm = $('#support-form');
+const supportError = dialog.querySelector('.support-error');
+const supportSubmit = supportForm.querySelector('button[type="submit"]');
+const fields = { name: $('#s-name'), iqama: $('#s-iqama'), class: $('#s-class'), phone: $('#s-phone'), note: $('#s-note') };
+fields.class.append(...CLASSES.map(value => { const option = element('option', null, value); option.value = value; return option; }));
+
+function openSupport(iqama = '') {
+  supportForm.hidden = false;
+  $('#support-done').hidden = true;
+  supportError.hidden = true;
+  Object.values(fields).forEach(field => field.removeAttribute('aria-invalid'));
+  const digits = normalizeDigits(iqama || input.value).slice(0, 10);
+  if (digits) fields.iqama.value = digits;
+  dialog.showModal();
+  (fields.name.value ? fields.iqama : fields.name).focus();
+}
+
+function closeSupport() { dialog.close(); }
+document.querySelectorAll('[data-open-support]').forEach(button => button.addEventListener('click', () => openSupport()));
+dialog.addEventListener('click', event => {
+  if (event.target.closest('[data-close-support]') || event.target === dialog) closeSupport();
+});
+fields.iqama.addEventListener('input', () => { const d = normalizeDigits(fields.iqama.value).slice(0, 10); if (fields.iqama.value !== d) fields.iqama.value = d; });
+fields.phone.addEventListener('input', () => { const v = fields.phone.value.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) & 15)); if (v !== fields.phone.value) fields.phone.value = v; });
+
+function invalid(field, message) {
+  field.setAttribute('aria-invalid', 'true');
+  supportError.textContent = message;
+  supportError.hidden = false;
+  field.focus();
+}
+
+supportForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (supportSubmit.disabled) return;
+  Object.values(fields).forEach(field => field.removeAttribute('aria-invalid'));
+  supportError.hidden = true;
+  const name = fields.name.value.trim().replace(/\s+/g, ' ');
+  const iqama = normalizeDigits(fields.iqama.value);
+  const phone = fields.phone.value.replace(/[\s-]/g, '');
+  if (name.split(' ').length < 3 || name.length < 6) return invalid(fields.name, 'اكتب اسم الطالب ثلاثيًا على الأقل (يفضّل رباعيًا).');
+  if (iqama.length !== 10) return invalid(fields.iqama, 'رقم الإقامة مكوّن من ١٠ أرقام.');
+  if (phone && !/^\+?\d{8,15}$/.test(phone)) return invalid(fields.phone, 'رقم الجوال غير صحيح. مثال: 05xxxxxxxx');
+
+  const done = ref => {
+    $('#support-ref').innerHTML = '';
+    $('#support-ref').append('رقم طلبك: ', element('bdi', null, `#${number.format(ref)}`));
+    supportForm.hidden = true;
+    $('#support-done').hidden = false;
+    supportForm.reset();
+    $('#support-done .primary-button').focus();
+  };
+
+  if (isPreview) { done(1); return; }
+  supportSubmit.disabled = true; supportSubmit.classList.add('is-loading');
+  try {
+    const response = await fetch(`${config.supabaseUrl}/rest/v1/rpc/submit_parent_support`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: config.supabasePublishableKey, Authorization: `Bearer ${config.supabasePublishableKey}` },
+      body: JSON.stringify({ p_name: name, p_iqama: iqama, p_class: fields.class.value || null, p_phone: phone || null, p_note: fields.note.value.trim() || null }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error('Support request failed');
+    const result = await response.json();
+    if (result?.status === 429) { supportError.textContent = 'أرسلت عدة طلبات خلال وقت قصير. حاول بعد ساعة، أو تواصل مع المدرسة.'; supportError.hidden = false; return; }
+    if (result?.status === 400) {
+      const field = { name: fields.name, iqama: fields.iqama, phone: fields.phone }[result.field] || fields.name;
+      return invalid(field, 'تأكد من البيانات المكتوبة ثم أرسل مرة أخرى.');
+    }
+    if (result?.status !== 200) throw new Error('Unexpected response');
+    done(result.ref);
+  } catch {
+    supportError.textContent = 'تعذّر إرسال الطلب الآن. تحقق من الاتصال وحاول مرة أخرى.';
+    supportError.hidden = false;
+  } finally {
+    supportSubmit.disabled = false; supportSubmit.classList.remove('is-loading');
+  }
+});

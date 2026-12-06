@@ -2,50 +2,156 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>تقرير ابني | يسرناه</title>
-<link rel="stylesheet" href="./assets/parent-report.css?v=quran-light2">
+<meta name="theme-color" content="#0d2133">
+<title>تقرير ابني | يسرناه · مدارس الأندلس الأهلية</title>
+<link rel="icon" href="./assets/yassarnahu-1448.png">
+<link rel="stylesheet" href="./assets/parent-report.css?v=yassarnahu2">
 <script src="./assets/supabase-config.js"></script>
-<script type="module" src="./assets/parent-report.mjs?v=lookup2"></script>
+<script type="module" src="./assets/parent-report.mjs?v=yassarnahu2"></script>
 </head>
 <body>
-<header class="masthead"><div class="shell">
-  <div class="brand">
-    <span class="brand-marks">
-      <img src="./assets/yassarnahu-1448.png" alt="">
-      <img class="brand-school-logo" src="./assets/alandalus-logo.png" alt="">
-    </span>
-    <span>يسرناه<small>المسار المصري - مدارس الأندلس</small></span>
-  </div>
-</div></header>
-<main class="shell">
-<section class="hero" aria-labelledby="page-title">
-  <div class="hero-copy">
-    <p class="eyebrow">متابعة ولي الأمر</p>
-    <h1 id="page-title">رحلة ابني <br><span>مع القرآن</span></h1>
-    <figure class="verse">
-      <blockquote>﴿ وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِنْ مُدَّكِرٍ ﴾</blockquote>
-      <figcaption>سورة القمر، الآية ١٧</figcaption>
-    </figure>
-    <p class="intro">تابع ما حفظه ابنك وما راجعه خلال الشهرين الأول والثاني.</p>
-    <form class="lookup" id="lookup">
-      <label for="iqama">رقم إقامة الطالب</label>
-      <input id="iqama" type="text" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="10" required aria-describedby="hint status" placeholder="••••••••••">
-      <button type="submit">عرض التقرير</button>
-      <small id="hint" hidden>للمعاينة استخدم الرقم التجريبي <bdi>2000000000</bdi></small>
-      <p id="status" role="status"></p>
-    </form>
-  </div>
-</section>
-<article id="report" hidden aria-labelledby="student-name">
-  <header class="report-header">
-    <div><p class="eyebrow" id="report-label">تقرير الحفظ والمراجعة</p><h2 id="student-name" tabindex="-1"></h2></div>
-    <button id="print" type="button">طباعة / حفظ PDF</button>
+<svg class="logo-filters" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="school-logo-light" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values=".6 0 0 0 .4  0 .6 0 0 .4  0 0 .6 0 .4  -1.5 -1.5 -1.5 0 4.3" />
+      <feComposite in2="SourceAlpha" operator="in" />
+    </filter>
+  </defs>
+</svg>
+
+<div class="stage">
+  <header class="topbar shell">
+    <a class="brand" href="./index.html" aria-label="منصة يسرناه">
+      <span class="brand-marks"><img class="brand-platform-logo" src="./assets/yassarnahu-1448.png" alt="شعار يسرناه 1448"><img class="brand-school-logo" src="./assets/alandalus-logo.png" alt="شعار مدارس الأندلس الأهلية"></span>
+      <span class="brand-copy"><strong>مدارس الأندلس الأهلية</strong><small>المسار المصري · فرع الحمدانية</small></span>
+    </a>
+    <span class="portal-pill"><span aria-hidden="true">●</span> بوابة ولي الأمر</span>
   </header>
-  <div id="tracks"></div>
+
+  <main class="shell hero" id="top">
+    <section class="hero-copy" aria-labelledby="page-title">
+      <div class="hero-brand">
+        <div class="hero-emblem" aria-hidden="true"><img src="./assets/yassarnahu-1448.png" alt=""></div>
+        <div class="hero-brand-text">
+          <p class="hero-wordmark" role="img" aria-label="يسرناه"><img src="./assets/yassarnahu-1448.png" alt=""></p>
+          <h1 id="page-title">رحلة ابنك <span>مع القرآن</span></h1>
+        </div>
+      </div>
+      <figure class="verse">
+        <blockquote>﴿ وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ ﴾</blockquote>
+        <figcaption>سورة القمر · الآية ١٧</figcaption>
+      </figure>
+      <ol class="steps" aria-label="طريقة الاستخدام">
+        <li><b>١</b>اكتب رقم إقامة ابنك</li>
+        <li><b>٢</b>اطّلع على حفظه ومراجعته</li>
+        <li><b>٣</b>احفظ التقرير PDF</li>
+      </ol>
+    </section>
+
+    <section class="lookup-card" aria-labelledby="lookup-title">
+      <div class="card-heading">
+        <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Zm0 15A2.5 2.5 0 0 0 6.5 23H20v-5" /><path d="M8 7h8M8 11h6" /></svg></span>
+        <div><h2 id="lookup-title">تقرير ابني</h2><p>الحفظ والمراجعة خلال الشهرين الأول والثاني</p></div>
+      </div>
+      <form id="lookup" novalidate>
+        <label for="iqama">رقم إقامة الطالب</label>
+        <div class="iqama-box">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><circle cx="9" cy="11" r="2.2" /><path d="M5.8 16c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h4M14.5 13.5h3" /></svg>
+          <input id="iqama" type="text" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="10" required aria-describedby="digit-count hint status" placeholder="2xxxxxxxxx">
+          <span id="digit-count" class="digit-count" aria-live="off">٠ / ١٠</span>
+        </div>
+        <button type="submit" class="primary-button"><span>عرض التقرير</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <small id="hint" class="hint" hidden>للمعاينة استخدم الرقم التجريبي <bdi>2000000000</bdi></small>
+        <div id="status" class="status" role="status"></div>
+      </form>
+      <div class="help-row">
+        <span>لم يظهر التقرير أو لديك مشكلة في الرقم؟</span>
+        <button type="button" class="help-button" data-open-support><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.2" /></svg>اطلب مساعدة الدعم الفني</button>
+      </div>
+      <p class="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2m-11 0h12v10H6V10Z" /></svg>يُستخدم الرقم للبحث فقط، ولا يظهر التقرير إلا لمن يعرف رقم إقامة الطالب.</p>
+    </section>
+  </main>
+</div>
+
+<article id="report" class="report shell" hidden aria-labelledby="student-name">
+  <header class="report-head">
+    <div class="student-avatar" id="student-initial" aria-hidden="true"></div>
+    <div class="student-id">
+      <p class="eyebrow" id="report-label">تقرير الحفظ والمراجعة</p>
+      <h2 id="student-name" tabindex="-1"></h2>
+      <p class="report-sub">الشهران الأول والثاني من الفصل الدراسي · منصة يسرناه</p>
+    </div>
+    <div class="report-actions">
+      <button id="print" type="button" class="ghost-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>طباعة / حفظ PDF</button>
+      <button id="again" type="button" class="ghost-button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>طالب آخر</button>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="ملخص الشهرين"></section>
+  <p class="cheer" id="cheer" hidden></p>
+  <div class="tracks" id="tracks"></div>
+  <section class="surahs" id="surahs" hidden aria-labelledby="surahs-title">
+    <h3 id="surahs-title">السور التي مرّ عليها في الحفظ</h3>
+    <div class="surah-chips" id="surah-chips"></div>
+  </section>
+
+  <section class="tips" aria-labelledby="tips-title">
+    <h3 id="tips-title">كيف تدعم ابنك في البيت؟</h3>
+    <div class="tip-grid">
+      <div class="tip"><span aria-hidden="true">🎧</span><strong>استمع لورده يوميًا</strong><p>عشر دقائق تسمع فيها ما حفظه تصنع فرقًا كبيرًا في ثباته.</p></div>
+      <div class="tip"><span aria-hidden="true">🔁</span><strong>القديم قبل الجديد</strong><p>شجّعه على مراجعة ما حفظه سابقًا قبل البدء في الحفظ الجديد.</p></div>
+      <div class="tip"><span aria-hidden="true">🌟</span><strong>احتفِ بإنجازه</strong><p>كلمة ثناء أو مكافأة صغيرة عند إتمام سورة تزيد حبّه للقرآن.</p></div>
+    </div>
+  </section>
+  <p class="report-foot">لأي ملاحظة على التقرير تواصل مع معلم الحلقة، أو <button type="button" class="link-button" data-open-support>أرسل طلبًا للدعم الفني</button>.</p>
 </article>
-</main>
-<footer class="shell footer">مشروع يسرناه · المسار المصري - مدارس الأندلس</footer>
+
+<footer class="site-footer shell">
+  <span>© ١٤٤٨ · منصة يسرناه · مدارس الأندلس الأهلية</span>
+  <a href="./index.html">دخول المعلمين والإدارة</a>
+</footer>
+
+<dialog id="support" class="support-dialog" aria-labelledby="support-title">
+  <form id="support-form" method="dialog" novalidate>
+    <header>
+      <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 1 16 0v4a2 2 0 0 1-2 2h-1v-6h3M4 13v4a2 2 0 0 0 2 2h1v-6H4" /></svg></span>
+      <div><h2 id="support-title">طلب دعم فني</h2><p>اكتب بيانات ابنك، وسيراجع فريق المنصة الرقم ويربطه بحسابه.</p></div>
+      <button type="button" class="close-button" data-close-support aria-label="إغلاق">×</button>
+    </header>
+    <div class="support-body">
+      <label class="field full">اسم الطالب رباعيًا <em>*</em>
+        <input id="s-name" name="name" type="text" autocomplete="off" maxlength="120" required placeholder="كما هو في جواز السفر">
+      </label>
+      <label class="field">رقم الإقامة <em>*</em>
+        <input id="s-iqama" name="iqama" type="text" dir="ltr" inputmode="numeric" maxlength="10" required placeholder="2xxxxxxxxx">
+      </label>
+      <label class="field">الفصل
+        <select id="s-class" name="class">
+          <option value="">لا أعرف</option>
+        </select>
+      </label>
+      <label class="field full">جوال ولي الأمر <small>(اختياري · لنبلغك عند حل المشكلة)</small>
+        <input id="s-phone" name="phone" type="tel" dir="ltr" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="05xxxxxxxx">
+      </label>
+      <label class="field full">ملاحظة <small>(اختياري)</small>
+        <textarea id="s-note" name="note" rows="3" maxlength="500" placeholder="مثال: ظهرت رسالة «لا يوجد تقرير» عند كتابة الرقم"></textarea>
+      </label>
+      <p class="support-error" role="alert" hidden></p>
+    </div>
+    <footer>
+      <button type="button" class="ghost-button" data-close-support>إلغاء</button>
+      <button type="submit" class="primary-button"><span>إرسال الطلب</span></button>
+    </footer>
+  </form>
+  <div id="support-done" class="support-done" hidden>
+    <div class="done-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></div>
+    <h2>تم استلام طلبك</h2>
+    <p id="support-ref"></p>
+    <p>سنراجع الرقم ونربطه بحساب ابنك في أقرب وقت. بعدها افتح هذه الصفحة واكتب رقم الإقامة مرة أخرى.</p>
+    <button type="button" class="primary-button" data-close-support>حسنًا</button>
+  </div>
+</dialog>
 </body>
 </html>

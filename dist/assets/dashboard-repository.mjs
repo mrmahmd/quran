@@ -139,6 +139,16 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       if (error) { if (error.code === 'PGRST202') return {}; throw error; }
       return data || {};
     },
+    // Parents' support requests (parent-support-requests.sql): the platform owner's account only.
+    supportInbox: () => result(client.rpc('support_inbox')),
+    async supportOpenCount() {
+      const { data, error } = await client.rpc('support_inbox_open_count');
+      if (error) { if (error.code === 'PGRST202') return 0; throw error; }
+      return data || 0;
+    },
+    supportFindStudents: query => result(client.rpc('support_find_students', { p_query: query })),
+    supportLinkStudent: (request, student) => result(client.rpc('support_link_student', { p_request: request, p_student: student })),
+    supportSetStatus: (request, status) => result(client.rpc('support_set_status', { p_request: request, p_status: status })),
     logTeacherOpen: teacher => result(client.rpc('log_teacher_dashboard_open', { p_teacher: teacher })),
     teacherAccessLog: () => result(client.rpc('teacher_access_log', { p_limit: 30 })),
     teacherLogins: () => result(client.from('teacher_accounts').select('username,login_name').eq('active', true)),
