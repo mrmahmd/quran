@@ -53,7 +53,7 @@ async function showAccount(user) {
     // act-as-teacher.sql: only the authorized administration account may open teachers' dashboards.
     const { data: capabilities, error: capabilitiesError } = await client.rpc('my_admin_capabilities');
     if (capabilitiesError && capabilitiesError.code !== 'PGRST202') throw capabilitiesError;
-    await openDashboard({ role: 'admin', email: adminAccount.email, act_as_teacher: capabilities?.act_as_teacher === true, support_inbox: capabilities?.support_inbox === true }, user.id);
+    await openDashboard({ role: 'admin', email: adminAccount.email, act_as_teacher: capabilities?.act_as_teacher === true, support_inbox: capabilities?.support_inbox === true, student_control: capabilities?.student_control === true }, user.id);
     return;
   }
   const { data, error } = await client.from('teacher_accounts')
@@ -78,7 +78,7 @@ let currentDashboard = null;
 async function openDashboard(account, userId) {
   currentDashboard?.destroy?.(); currentDashboard = null;
   const [{ mountDashboard }, { createDashboardRepository }] = await Promise.all([
-    import('./dashboard.mjs?v=support2'), import('./dashboard-repository.mjs?v=support2'),
+    import('./dashboard.mjs?v=control1'), import('./dashboard-repository.mjs?v=control1'),
   ]);
   const previousRoot = document.querySelector('#dashboard-root');
   const root = previousRoot.cloneNode(false);
