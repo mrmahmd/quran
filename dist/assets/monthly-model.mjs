@@ -91,11 +91,20 @@ export function setMonthlyAbsent(row, absent) {
  return next;
 }
 
+// A student added to the ring after a month ended (Riyadh time) is not part of that month's report,
+// unless something was saved for him in it. month: 'YYYY-MM-01'. Mirrors quran_private.save_monthly.
+export function joinedByMonthEnd(student, month) {
+ const parts=/^(\d{4})-(\d{2})-01$/.exec(month||'');
+ if(!parts||!student?.created_at)return true;
+ const end=Date.UTC(Number(parts[1]),Number(parts[2]),1)-3*3600*1000; // first day of next month, 00:00 Riyadh (UTC+3)
+ return new Date(student.created_at).getTime()<end;
+}
+
 // historyOnly: a month recorded before the ring changed class (class-change.mjs) lists only the
 // students saved in it; the students who joined at the change have that month with their former teacher.
-export function mergeMonthlyRoster(students, entries, pending=[], {historyOnly=false}={}) {
+export function mergeMonthlyRoster(students, entries, pending=[], {historyOnly=false,month=''}={}) {
  const saved=new Map(entries.map(row=>[row.student_id,row])),drafts=new Map(pending.map(row=>[row.student_id,row]));
- return new Map(students.filter(s=>(!historyOnly&&s.active)||saved.has(s.id)).map(s=>[s.id,structuredClone(drafts.get(s.id)||saved.get(s.id)||emptyMonthly(s.id))]));
+ return new Map(students.filter(s=>(!historyOnly&&s.active&&joinedByMonthEnd(s,month))||saved.has(s.id)).map(s=>[s.id,structuredClone(drafts.get(s.id)||saved.get(s.id)||emptyMonthly(s.id))]));
 }
 
 const monthlyContent = row => JSON.stringify([row.memorization,row.revision,row.note]);

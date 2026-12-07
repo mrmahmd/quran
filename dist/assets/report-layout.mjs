@@ -1,7 +1,7 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
 import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=order1';
-import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=class-history2';
-import {mergeMonthlyRoster} from './monthly-model.mjs?v=class-history1';
+import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=joined1';
+import {mergeMonthlyRoster} from './monthly-model.mjs?v=joined1';
 import {monthHistoryOnly,weekHistoryOnly} from './class-change.mjs?v=3';
 import {buildMonthlyReadingTable} from './monthly-report-view.mjs?v=monthly-range1';
 
@@ -74,7 +74,7 @@ export function buildMonthlyReport({term,label,teachers,data,teacherUsername}) {
  const progress=summarizeMonthlyTeachers(selected,data),status={complete:'مكتمل',draft:'تقرير جزئي',missing:'لا يوجد تقرير محفوظ',empty:'بلا طلاب'};
  const summary=table(['م','المعلم','الحلقة','المكتمل / الطلاب','نسبة الاكتمال','حالة التقرير'],progress.rows.map((t,i)=>`<tr>${cell(i+1)}<th scope="row">${escapeHtml(t.full_name)}</th>${cell(t.ring_name||t.class_name)}${cell(`${t.completed} / ${t.total}`)}${cell(`${t.percent}%`,'report-total')}${cell(status[t.status],t.status==='complete'?'report-done':'report-wait')}</tr>`));
  let details='';
- if(teacherUsername){const report=data.reports.find(r=>r.teacher_username===teacherUsername),entries=data.entries.filter(e=>e.report_id===report?.id&&e.teacher_username===teacherUsername),students=data.students.filter(s=>s.teacher_username===teacherUsername),rows=mergeMonthlyRoster(students,entries,[],{historyOnly:monthHistoryOnly(data.classChanges,teacherUsername,report?.month_start||data.month)});
+ if(teacherUsername){const report=data.reports.find(r=>r.teacher_username===teacherUsername),entries=data.entries.filter(e=>e.report_id===report?.id&&e.teacher_username===teacherUsername),students=data.students.filter(s=>s.teacher_username===teacherUsername),rows=mergeMonthlyRoster(students,entries,[],{historyOnly:monthHistoryOnly(data.classChanges,teacherUsername,report?.month_start||data.month),month:report?.month_start||data.month});
   details='<section class="monthly-report-detail"><h2>مقدار الحفظ والمراجعة لكل طالب</h2>'+buildMonthlyReadingTable({students,rows,className:selected[0]?.class_name,requireRange:(data.rangeRules||[]).some(rule=>rule.teacher_username===selected[0]?.username)})+'</section>';
  }
  const ring=progress.rows[0],stats=teacherUsername?[[ring?.total||0,'طلاب الحلقة','teal'],[ring?.completed||0,'بيانات مكتملة','gold'],[(ring?.total||0)-(ring?.completed||0),'بيانات تحتاج استكمالًا','purple']]:[[`${progress.percent}%`,'إنجاز المعلمين','teal'],[progress.completed,'معلمون انتهوا','gold'],[progress.partial,'تقارير جزئية','gold'],[progress.pending,'لم يحفظوا تقريرًا','purple']];

@@ -251,7 +251,7 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
     async monthlyOverview(term,month) {
       const [reports,students]=await Promise.all([
         allRows(()=>client.from('monthly_reports').select('*').eq('term_id',term).eq('month_start',month).order('teacher_username')),
-        allRows(()=>client.from('students').select('id,full_name,source_class,teacher_username,active').order('id')),
+        allRows(()=>client.from('students').select('id,full_name,source_class,teacher_username,active,created_at').order('id')),
       ]);
       const [entries,rules]=await Promise.all([monthlyEntries(client, reports),rangeRules(client,term,month)]);
       return {reports,students,entries,rangeRules:rules};
