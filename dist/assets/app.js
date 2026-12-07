@@ -81,7 +81,10 @@ async function openDashboard(account, userId) {
     import('./dashboard.mjs?v=control1'), import('./dashboard-repository.mjs?v=control1'),
   ]);
   const previousRoot = document.querySelector('#dashboard-root');
-  const root = previousRoot.cloneNode(false);
+  // A fresh element, not a clone: opening a teacher's dashboard happens while the admin one is busy,
+  // and a clone would carry `is-busy` (buttons ignore clicks) into the teacher's dashboard.
+  const root = document.createElement('div');
+  root.id = 'dashboard-root';
   previousRoot.replaceWith(root);
   document.querySelector('.page-shell').hidden = true;
   root.hidden = false;
