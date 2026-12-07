@@ -74,3 +74,30 @@
 .support-tag.warn { background: #fde8e4; color: #9a3a2a; }
 .support-suggestion .solid-button { flex: none; padding: 7px 18px; }
 @media (max-width: 640px) { .support-suggestion { flex-wrap: wrap; } .support-suggestion .solid-button { width: 100%; } }
+
+/* Simplified card (Dec 2026): facts on one line, then numbered steps. */
+.support-tabs button span { display: inline-grid; place-items: center; min-width: 22px; margin-inline-start: 4px; padding: 0 6px; border-radius: 999px; background: #dfe8eb; font-size: .78rem; }
+.support-tabs button[aria-selected="true"] span { background: #ffe4a2; color: #72500d; }
+.support-facts-line { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 8px 12px; background: #f5f8f9; border-radius: 11px; color: #3e5565; font-weight: 600; }
+.support-facts-line > span { display: inline-flex; align-items: center; gap: 6px; }
+.support-steps { display: grid; gap: 12px; }
+.support-step-title { margin: 0 0 6px; color: #182e40; font-weight: 800; font-size: .92rem; }
+.support-step { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #f5f8f9; }
+.support-step p { margin: 0; line-height: 1.8; }
+.support-step small { color: #6a7d89; }
+.support-step-icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; font-weight: 800; background: #dfe8eb; color: #3e5565; }
+.support-step.good { background: #eaf6f0; } .support-step.good .support-step-icon { background: #2f8a6b; color: #fff; }
+.support-step.bad { background: #fdf0ec; } .support-step.bad .support-step-icon { background: #c0533e; color: #fff; }
+.support-step.bad b { color: #9a3a2a; }
+.support-class { display: grid; gap: 8px; }
+.support-roster-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.support-roster-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; background: #fff; border: 1px solid #e1e8ec; border-radius: 10px; }
+.support-roster-row.is-match { border-color: #9fd3bd; background: #f4fbf7; }
+.support-roster-name { display: grid; flex: 1; min-width: 160px; }
+.support-roster-name small { color: #6a7d89; font-size: .78rem; }
+.support-pick { padding: 4px 16px !important; }
+.support-roster { border: 1px solid #d6e7ea; border-radius: 12px; background: #f9fbfc; }
+.support-roster summary { padding: 9px 12px; cursor: pointer; font-weight: 700; color: #00566a; }
+.support-roster summary span { color: #6a7d89; font-weight: 600; }
+.support-roster[open] summary { border-bottom: 1px solid #e1e8ec; }
+.support-roster .support-roster-list { max-height: 360px; overflow: auto; padding: 8px; }

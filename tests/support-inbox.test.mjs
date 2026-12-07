@@ -51,3 +51,26 @@ test('suggestions show the class chip, the number state, and a link button only 
   assert.match(suggestionsHtml(row, [], false), /جارٍ مقارنة/);
   assert.doesNotMatch(suggestionsHtml({ ...row, class_name: null }, rankCandidates({ ...row, class_name: null }, directory)), /نفس الفصل|فصل مختلف/);
 });
+
+test('the class check says whether the written name is in the written class, with the whole class folded', async () => {
+  const { classCheckHtml, currentHtml } = await import('../dist/assets/support-inbox-view.mjs');
+  const { classRoster } = await import('../dist/assets/support-match.mjs');
+  const directory = [
+    { id: 'y', name: 'يحي سامي خالد  6B', teacher: 'ت٣', ring_class: '6B', school_class: '', linked: false },
+    { id: 'k', name: 'خالد علي', teacher: 'ت٣', ring_class: '6B', school_class: '6B', linked: true },
+    { id: 'f', name: 'فارس سامي خالد ناصر الحربي', teacher: 'ت', ring_class: '4A', school_class: '4A', linked: true },
+    { id: 'x', name: 'آدم كريم', teacher: 'ت', ring_class: '6B', school_class: '9A', linked: false },
+  ];
+  const row = { id: 9, status: 'new', student_name: 'يحيى سامي خالد ناصر الحربي', class_name: '6B', current: null };
+  const roster = classRoster(row, directory);
+  assert.deepEqual(roster.map(s => s.id), ['y', 'k'], 'only the class (school class first, not the halaqa), the match first');
+  const html = classCheckHtml(row, roster);
+  assert.match(html, /موجود<\/strong> في فصل/);
+  assert.match(html, /<details[^>]*data-support-roster/);
+  assert.match(html, /\(٢ طالبًا\)/);
+  assert.match(classCheckHtml({ ...row, student_name: 'سعد ناصر' }, classRoster({ ...row, student_name: 'سعد ناصر' }, directory)), /غير موجود/);
+  assert.match(classCheckHtml({ ...row, class_name: null }, []), /لم يكتب الفصل/);
+  assert.match(currentHtml(row), /غير مربوط/);
+  assert.match(currentHtml({ ...row, current: { id: 'f', name: 'فارس سامي خالد ناصر الحربي' } }), /اسم مختلف/);
+  assert.match(currentHtml({ ...row, current: { id: 'y', name: 'يحيى سامي خالد ناصر الحربي' } }), /نفس الاسم/);
+});

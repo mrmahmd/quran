@@ -10,6 +10,8 @@ export function normalizeName(value) {
   let text = String(value ?? '').normalize('NFKC').replace(DIACRITICS, '');
   text = text.replace(/[أإآٱىیةؤئک]/g, ch => LETTERS[ch]);
   text = text.replace(/[^ء-ي\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  // يحيى / يحيي / يحي are one name: a doubled final ي is written once.
+  text = text.replace(/يي(?= |$)/g, 'ي');
   text = text.replace(/(^| )(عبد|ابو) /g, '$1$2');
   text = text.replace(/ (الله|الرحمن|الرحيم|العزيز|الدين)(?= |$)/g, '$1');
   return text ? text.split(' ') : [];
@@ -80,4 +82,31 @@ export function rankCandidates(request, directory, limit = 5) {
     .filter(item => item.level !== 'first' || (!better && item.sameClass))
     .sort((a, b) => LEVELS[b.level] - LEVELS[a.level] || Number(b.sameClass) - Number(a.sameClass) || a.name.localeCompare(b.name, 'ar'))
     .slice(0, limit);
+}
+
+/**
+ * Every active student of the class the parent wrote, with how well each name matches the written name.
+ * Used to answer «is the student the parent named in this class?». The school class decides, not the halaqa. Matches come first, then the rest
+ * alphabetically. Returns [] when no class was written.
+ */
+export function classRoster(request, directory) {
+  const wanted = normalizeClass(request?.class_name);
+  if (!wanted) return [];
+  const words = normalizeName(request?.student_name);
+  return (directory || [])
+    // A halaqa mixes school classes, so its label is only used for students with no school class recorded.
+    .filter(student => normalizeClass(student.school_class || student.ring_class) === wanted)
+    .map(student => {
+      const level = words.length ? matchLevel(words, normalizeName(student.name)) : null;
+      const match = level && level !== 'first' ? level : null;
+      return { ...student, level: match, label: match ? LEVEL_LABELS[match] : '', firstOnly: level === 'first' };
+    })
+    .sort((a, b) => (LEVELS[b.level] || 0) - (LEVELS[a.level] || 0) || a.name.localeCompare(b.name, 'ar'));
+}
+
+// Does the student the number points to now carry the name the parent wrote?
+export function currentMatches(request, current) {
+  if (!current?.name) return null;
+  const level = matchLevel(normalizeName(request?.student_name), normalizeName(current.name));
+  return Boolean(level && level !== 'first');
 }
