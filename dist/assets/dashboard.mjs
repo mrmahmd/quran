@@ -14,14 +14,14 @@ import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
 import {mountDashboardIdentity} from './dashboard-identity.mjs?v=monthly-reading5';
 import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=monthly-range1';
 import {teacherWeeks} from './teacher-week-model.mjs?v=breaks1';
-import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=joined1';
+import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=except1';
 import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=class-history1';
 import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=class-history2';
 import { bindChartTooltips, barDotChart, columnChart, sparkline } from './comparison-charts.mjs?v=3';
-import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges } from './monthly-model.mjs?v=joined1';
+import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, rosterMonth, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges } from './monthly-model.mjs?v=except1';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=order1';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=joined1';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=except1';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
@@ -45,7 +45,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   const acting = account.acting_admin === true;
   root.classList.toggle('dashboard-read-only', readOnly);
   let terms = [], teachers = [], termId = '', teacherId = account.username || '', week = '', view = account.role === 'admin' ? 'reports' : 'home';
-  let classChanges = [], classChangesLoaded = false, teacherPhones = new Map(), context = { students: [], reviews: [], evaluations: [], honors: [] }, overview = null, weekStates = [], monthStates = [], monthlyOverview = {reports:[],entries:[],students:[]};
+  let classChanges = [], classChangesLoaded = false, rosterExceptions = [], teacherPhones = new Map(), context = { students: [], reviews: [], evaluations: [], honors: [] }, overview = null, weekStates = [], monthStates = [], monthlyOverview = {reports:[],entries:[],students:[]};
   let loadedMonthlyScope = '';
   let scores = new Map(), dirty = false, honorDirty = false, knightDirty = false, busy = false, generation = 0, monthlyDirty = false, month = '', monthlyData = { report: null, entries: [] }, monthlyRows = new Map(), champions = [], chosenKnight = '', selectedHonors = new Set(), khairkomData = { sets: [], rows: [], students: [] }, nominatedStudents = new Map(), identityNumbers = new Map(), nominationDirty = false;
   let messageTimer, editingStudent = '', rosterDirty = false, monthlyTeacherFilter = null, monthlyStudentFilter = 'pending';
@@ -314,7 +314,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       if (ticket !== generation || scope !== monthlyScope()) return;
       const monthly = teacherId && termId && month ? await repo.monthly(teacherId, termId, month) : { report: null, entries: [] };
       const monthsAccess = termId ? await repo.monthStates(termId) : [];
-      if (!classChangesLoaded) { classChanges = await repo.classChanges?.().catch(() => []) || []; classChangesLoaded = true; }
+      if (!classChangesLoaded) { [classChanges, rosterExceptions] = await Promise.all([repo.classChanges?.().catch(() => []) || [], repo.rosterExceptions?.().catch(() => []) || []]); classChangesLoaded = true; }
       if (admin && !teacherPhones.size) teacherPhones = new Map((await repo.teacherContacts().catch(() => [])).filter(row => row.phone).map(row => [row.username, row.phone]));
       const monthsOverview = monthlyReader && ['monthly','monthlyReport','monthlyProgress'].includes(view) && monthlyOverviewMode() && termId && month ? await repo.monthlyOverview(termId,month) : {reports:[],entries:[],students:[]};
       const gallery = manager && termId ? await repo.champions(termId, week) : [];
@@ -457,9 +457,9 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   // A month recorded before the ring's class change lists only its saved students: the students who
   // joined at the change have that month with their former teacher (class-change.mjs).
   const monthlyHistoryOnly = () => monthHistoryOnly(classChanges, teacherId, month);
-  const monthlyRosterOptions = () => ({ historyOnly: monthlyHistoryOnly(), month });
-  const monthlyOverviewData = () => ({ ...monthlyOverview, classChanges, month });
-  const monthlyStudents = () => context.students.filter(student => (student.active && !monthlyHistoryOnly() && joinedByMonthEnd(student, month)) || monthlyData.entries.some(row => row.student_id === student.id));
+  const monthlyRosterOptions = () => ({ historyOnly: monthlyHistoryOnly(), month: rosterMonth(rosterExceptions, teacherId, month) });
+  const monthlyOverviewData = () => ({ ...monthlyOverview, classChanges, rosterExceptions, month });
+  const monthlyStudents = () => context.students.filter(student => (student.active && !monthlyHistoryOnly() && joinedByMonthEnd(student, rosterMonth(rosterExceptions, teacherId, month))) || monthlyData.entries.some(row => row.student_id === student.id));
   const monthlyScope = () => JSON.stringify([teacherId, termId, month]);
   const monthOpen = () => monthStates.find(r=>r.month_start===month)?.is_open!==false;
   const monthlyReadonly = () => readOnly || loadedMonthlyScope !== monthlyScope() || admin || ['monthlyReport','monthlyProgress'].includes(view) || !monthOpen() || !selectedTerm()?.active || teacherId !== account.username;

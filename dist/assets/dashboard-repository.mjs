@@ -202,6 +202,12 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       if (error) { if (['42P01', 'PGRST205'].includes(error.code)) return []; throw error; }
       return data || [];
     },
+    // Months where every active student counts whatever his join date (monthly-roster-exceptions.sql).
+    async rosterExceptions() {
+      const { data, error } = await client.from('monthly_roster_exceptions').select('teacher_username,month_start');
+      if (error) { if (['42P01', 'PGRST205'].includes(error.code)) return []; throw error; }
+      return data || [];
+    },
     async monthly(teacher, term, month) {
       const reports = await result(client.from('monthly_reports').select('*').eq('teacher_username', teacher).eq('term_id', term).eq('month_start', month));
       const report = reports[0] || null;

@@ -100,6 +100,11 @@ export function joinedByMonthEnd(student, month) {
  return new Date(student.created_at).getTime()<end;
 }
 
+// The month passed to the join-date rule: none for a month listed in monthly_roster_exceptions
+// (monthly-roster-exceptions.sql), where every active student of the teacher counts.
+export const rosterMonth = (exceptions, username, month) =>
+ (exceptions||[]).some(row=>row.teacher_username===username&&row.month_start===month) ? '' : month;
+
 // historyOnly: a month recorded before the ring changed class (class-change.mjs) lists only the
 // students saved in it; the students who joined at the change have that month with their former teacher.
 export function mergeMonthlyRoster(students, entries, pending=[], {historyOnly=false,month=''}={}) {

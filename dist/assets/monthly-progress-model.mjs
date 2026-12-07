@@ -1,4 +1,4 @@
-import {mergeMonthlyRoster,monthlyProgress} from './monthly-model.mjs?v=joined1';
+import {mergeMonthlyRoster,monthlyProgress,rosterMonth} from './monthly-model.mjs?v=except1';
 import {monthHistoryOnly} from './class-change.mjs?v=3';
 // data.classChanges (optional): months before a teacher's class change count only the students saved in them.
 export function summarizeMonthlyTeachers(teachers, data) {
@@ -8,7 +8,7 @@ export function summarizeMonthlyTeachers(teachers, data) {
   const students=data.students.filter(s=>s.teacher_username===teacher.username);
   const requireRange=(data.rangeRules||[]).some(rule=>rule.teacher_username===teacher.username); // rules for the month shown
   const month=report?.month_start||data.month,historyOnly=monthHistoryOnly(data.classChanges,teacher.username,month);
-  const progress=monthlyProgress(mergeMonthlyRoster(students,entries,[],{historyOnly,month}).values(),{requireRange});
+  const progress=monthlyProgress(mergeMonthlyRoster(students,entries,[],{historyOnly,month:rosterMonth(data.rosterExceptions,teacher.username,month)}).values(),{requireRange});
   const status=!progress.total?'empty':!report?'missing':progress.complete?'complete':'draft';
   return {...teacher,...progress,status,updated_at:report?.updated_at||null};
  });
