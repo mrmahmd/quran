@@ -1,0 +1,33 @@
+/* Administration sidebar: grouped "تقارير الحفظ والمراجعة" menu. */
+.dashboard-shell .admin-sidebar .admin-nav-group { display: grid; border-radius: 16px; transition: background .25s ease; }
+.dashboard-shell .admin-sidebar .admin-nav-group.open { background: #ffffff14; box-shadow: inset 0 0 0 1px #ffffff1f; }
+.dashboard-shell .admin-sidebar nav .admin-nav-parent { width: 100%; }
+.dashboard-shell .admin-sidebar .admin-nav-caret { margin-inline-start: auto; font-style: normal; font-size: 15px; opacity: .85; transition: transform .25s ease; }
+.dashboard-shell .admin-sidebar .admin-nav-group.open .admin-nav-caret { transform: rotate(180deg); }
+.dashboard-shell .admin-sidebar .admin-nav-group.has-selected:not(.open) .admin-nav-parent { color: #194a74; background: #f3f8ff; }
+
+/* Smooth open/close. */
+.dashboard-shell .admin-sidebar .admin-nav-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+.dashboard-shell .admin-sidebar .admin-nav-group.open .admin-nav-sub { grid-template-rows: 1fr; }
+.dashboard-shell .admin-sidebar .admin-nav-sub > div { overflow: hidden; display: grid; gap: 4px; margin-inline-start: 26px; padding-inline-start: 10px; border-inline-start: 2px solid #ffffff3d; }
+.dashboard-shell .admin-sidebar .admin-nav-group.open .admin-nav-sub > div { padding-block: 4px 8px; }
+
+/* Sub-items: smaller, lighter, a gold bar on the open page. */
+.dashboard-shell .admin-sidebar nav .admin-nav-sub button { position: relative; min-height: 44px; padding: 8px 10px; font-size: 16px; font-weight: 700; line-height: 1.6; gap: 8px; color: #e3f0ff; background: transparent; border-color: transparent; }
+.dashboard-shell .admin-sidebar nav .admin-nav-sub button > span { width: 28px; height: 28px; font-size: 16px; border-radius: 8px; }
+.dashboard-shell .admin-sidebar nav .admin-nav-sub button:hover { color: #fff; background: #ffffff1f; border-color: transparent; }
+.dashboard-shell .admin-sidebar nav .admin-nav-sub button.selected { color: #fff; background: #ffffff2b; border-color: transparent; }
+.dashboard-shell .admin-sidebar nav .admin-nav-sub button.selected::before { content: ""; position: absolute; inset-inline-start: -12px; inset-block: 8px; width: 4px; border-radius: 4px; background: #f2c14e; }
+
+/* Narrow screens: the group takes the full row and its items sit side by side. */
+@media (max-width: 1150px) {
+  .dashboard-shell .admin-sidebar .admin-nav-group { grid-column: 1 / -1; }
+  .dashboard-shell .admin-sidebar .admin-nav-sub > div { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-inline-start: 0; padding-inline-start: 0; border-inline-start: 0; }
+  .dashboard-shell .admin-sidebar nav .admin-nav-sub button.selected::before { inset-inline-start: 0; }
+}
+@media (max-width: 760px) {
+  .dashboard-shell .admin-sidebar .admin-nav-sub > div { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-shell .admin-sidebar .admin-nav-sub, .dashboard-shell .admin-sidebar .admin-nav-caret { transition: none; }
+}
