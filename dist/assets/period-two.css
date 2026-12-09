@@ -1,0 +1,101 @@
+/* Second-period entry: automatic start, "reached" point, revision surahs, ring step. */
+.dashboard-shell .p2-ring { display:flex; gap:18px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:16px 0 10px; padding:18px 20px; border:1px solid #d7cdee; border-inline-start:5px solid #7655a4; border-radius:18px; background:#f7f4fd; }
+.dashboard-shell .p2-ring h3 { margin:4px 0; color:#4f347a; font-size:calc(19px * var(--ui-scale,1)); font-weight:800; }
+.dashboard-shell .p2-ring p { margin:0; max-width:62ch; color:#4d5b6f; font-size:var(--ui-small,15px); line-height:1.9; }
+.dashboard-shell .p2-ring-side { display:grid; justify-items:center; gap:4px; text-align:center; }
+.dashboard-shell .p2-ring-side strong { color:#4f347a; font-size:24px; }
+.dashboard-shell .p2-ring-side small { color:#5a6577; }
+.dashboard-shell .p2-step { display:inline-block; padding:2px 10px; border-radius:99px; background:#7655a4; color:#fff; font-size:13px; font-weight:800; }
+.dashboard-shell .p2-step-two { margin:0 0 16px; color:#35506b; font-weight:700; font-size:var(--ui-small,15px); }
+.dashboard-shell .p2-step-two .p2-step { background:#08796d; }
+
+.dashboard-shell .p2-last { margin:6px 0 10px; color:#35506b; font-size:var(--ui-small,15px); line-height:1.9; }
+.dashboard-shell .p2-last strong { color:#0b5e55; }
+.dashboard-shell .p2-start { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; padding:12px 14px; margin-bottom:12px; border-radius:12px; background:#fff; border:1px dashed #9fcfc7; }
+.dashboard-shell .p2-start.locked strong { color:#08796d; font-size:17px; }
+.dashboard-shell .p2-start.locked span { color:#5a6577; font-weight:700; }
+.dashboard-shell .p2-start small { color:#5a6577; flex-basis:100%; }
+.dashboard-shell .p2-start.manual { display:block; border-style:solid; border-color:#e2c48d; background:#fffaf0; }
+.dashboard-shell .p2-manual-head { display:flex; justify-content:space-between; gap:10px; margin-bottom:8px; color:#8a5a12; }
+.dashboard-shell .p2-note { margin:0 0 8px; color:#6b5313; }
+.dashboard-shell .p2-link { border:0; background:none; padding:0; color:#0b6f8a; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; margin-inline-start:auto; }
+.dashboard-shell .p2-point { display:grid; grid-template-columns:auto 1fr 110px; gap:10px; align-items:end; }
+.dashboard-shell .p2-point b { align-self:center; color:#193e64; min-width:68px; }
+.dashboard-shell .p2-point label { display:grid; gap:4px; font-size:14px; color:#425e77; font-weight:700; }
+.dashboard-shell .p2-point :is(select,input) { width:100%; min-height:46px; padding:8px 10px; border:1px solid #c9d8e3; border-radius:10px; background:#fff; font:inherit; }
+.dashboard-shell .p2-reached { padding:12px 14px; border-radius:12px; background:#fff; border:2px solid #08796d; }
+.dashboard-shell .p2-reason { display:grid; gap:4px; margin-top:10px; font-weight:700; color:#6b5313; }
+.dashboard-shell .p2-reason select { min-height:44px; border:1px solid #e2c48d; border-radius:10px; padding:6px 10px; font:inherit; }
+.dashboard-shell .p2-status { margin:10px 0 0; padding:9px 12px; border-radius:10px; background:#f2f5f8; color:#425e77; font-size:var(--ui-small,15px); line-height:1.9; }
+.dashboard-shell .p2-status.p2-ok { background:#e5f6f1; color:#0b5e55; font-weight:700; }
+.dashboard-shell .p2-status.p2-error { background:#fdecec; color:#a32020; font-weight:700; }
+.dashboard-shell .p2-choose { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+.dashboard-shell .p2-choose p { grid-column:1/-1; margin:0; font-weight:700; color:#193e64; }
+.dashboard-shell .p2-choice { display:grid; gap:2px; padding:12px; border:1px solid #9fcfc7; border-radius:12px; background:#fff; cursor:pointer; font:inherit; text-align:start; }
+.dashboard-shell .p2-choice:hover { border-color:#08796d; box-shadow:0 4px 14px #08796d22; }
+.dashboard-shell .p2-choice small { color:#5a6577; }
+.dashboard-shell .p2-legacy { padding:12px 14px; border-radius:12px; background:#fff7e8; border:1px solid #e9c98a; color:#6b5313; }
+.dashboard-shell .p2-legacy p { margin:6px 0; }
+.dashboard-shell .p2-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.dashboard-shell .p2-chip { padding:4px 12px; border-radius:99px; background:#fff; border:1px solid #cbbdea; color:#4f347a; font-weight:700; font-size:14px; }
+.dashboard-shell .p2-revision-empty p { margin:0 0 8px; color:#5a6577; }
+
+/* The surah picker dialog */
+.p2-picker-dialog { width:min(920px, calc(100vw - 24px)); }
+.p2-picker header span { color:#7655a4; font-weight:800; }
+.p2-picker-tools { position:sticky; top:-26px; z-index:1; display:flex; flex-wrap:wrap; gap:8px; align-items:end; padding:10px 0; background:#fff; border-bottom:1px solid #e4e9f0; }
+.p2-picker-tools :is(input,select) { min-height:42px; border:1px solid #c9d8e3; border-radius:10px; padding:6px 10px; font:inherit; }
+.p2-search { flex:1 1 220px; }
+.p2-search input { width:100%; }
+.p2-range-quick { display:grid; gap:2px; font-size:14px !important; }
+.p2-picker-body { display:grid; gap:12px; margin:12px 0; }
+.p2-juz { border:1px solid #e4e9f0; border-radius:14px; padding:8px 12px 12px; margin:0; }
+.p2-juz legend { display:flex; gap:14px; align-items:center; padding:0 6px; font-weight:800; color:#193e64; }
+.p2-juz legend .p2-link { border:0; background:none; color:#0b6f8a; text-decoration:underline; cursor:pointer; font:inherit; font-size:14px; }
+.p2-juz-surahs { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; }
+.p2-surah { display:flex; gap:8px; align-items:center; padding:7px 10px; border:1px solid #e1e7ef; border-radius:10px; cursor:pointer; font-size:15px !important; }
+.p2-surah:has(input:checked) { background:#f1ecfb; border-color:#7655a4; color:#4f347a; }
+.p2-surah input { width:18px; height:18px; accent-color:#7655a4; }
+.p2-surah small { margin-inline-start:auto; color:#8391a3 !important; font-size:12px !important; }
+.p2-overwrite { display:flex; gap:8px; align-items:center; }
+.p2-picker footer { position:sticky; bottom:-26px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 0; background:#fff; border-top:1px solid #e4e9f0; }
+.p2-picker-count { flex:1 1 260px; color:#4f347a; font-weight:700; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+@media (max-width:760px) {
+  .dashboard-shell .p2-point { grid-template-columns:1fr 96px; }
+  .dashboard-shell .p2-point b { grid-column:1/-1; }
+}
+.p2-picker header h2 { color:#193e64 !important; margin:4px 0; }
+.p2-picker header p { color:#425e77 !important; margin:0; }
+.p2-picker-count b { display:block; font-weight:600; color:#5a6577; }
+.p2-picker-count { white-space:pre-line; }
+
+/* Administration: second-period review card, flags and teacher table */
+.monthly-admin-stats:has(.rose) { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.monthly-admin-stats .rose { background:linear-gradient(130deg,#fff0f0,#f8d3d6); color:#8a2430 !important; }
+.p2-review-badge { align-self:flex-start; padding:3px 10px; border-radius:99px; background:#fde3e5; color:#8a2430; font-weight:800; font-size:13px !important; }
+.p2-review-list { margin-top:16px; padding:16px 20px; border-radius:16px; background:#fff7f7; border:1px solid #f1c7cb; }
+.p2-review-list h4 { margin:10px 0 4px; color:#8a2430; font-size:17px; }
+.p2-review-list ul { margin:0; padding-inline-start:20px; line-height:2; color:#4d3036; }
+.p2-teacher-table { margin-top:24px; }
+.p2-teacher-table h3 { color:#193e64; font-size:21px; margin:0 0 10px; }
+.p2-teacher-table .table-scroll { overflow-x:auto; border:1px solid #dce5ee; border-radius:16px; }
+.p2-teacher-table table { width:100%; border-collapse:collapse; font-size:16px; background:#fff; }
+.p2-teacher-table th { background:#4f347a; color:#fff; padding:12px; text-align:center; white-space:nowrap; }
+.p2-teacher-table td { padding:11px 12px; text-align:center; border-top:1px solid #edf1f5; }
+.p2-teacher-table td:first-child { text-align:start; }
+.p2-teacher-table tbody tr:nth-child(even) { background:#f8f6fd; }
+.p2-teacher-table .p2-link { border:0; background:none; color:#0b6f8a; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; }
+@media (max-width:1100px) { .monthly-admin-stats:has(.rose) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* First period combined report */
+.p1-table { overflow-x:auto; border:1px solid #dce5ee; border-radius:16px; margin-top:14px; }
+.p1-table table { width:100%; border-collapse:collapse; background:#fff; font-size:16px; line-height:1.9; }
+.p1-table th { background:#176a83; color:#fff; padding:12px; text-align:center; }
+.p1-table tbody th { background:none; color:#193e64; text-align:start; }
+.p1-table td, .p1-table tbody th { padding:10px 12px; border-top:1px solid #edf1f5; }
+.p1-table tbody tr:nth-child(even) { background:#f2fafb; }
+.p1-review { display:block; color:#8a2430; font-weight:700; }
+.p1-review-summary { padding:10px 14px; border-radius:12px; background:#fff3f3; color:#8a2430; font-weight:700; }
+.dashboard-shell .p2-revision-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }

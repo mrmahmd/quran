@@ -1,5 +1,21 @@
-import { monthlyAmount, compare } from './monthly-comparison-model.mjs';
-import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=monthly-save2';
+import { monthlyAmount, compare } from './monthly-comparison-model.mjs?v=periods1';
+import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods1';
+import { combinePeriodOne } from './period-one-model.mjs?v=periods1';
+import { revisionFromSurahs } from './revision-surahs.mjs?v=periods1';
+
+// The report has two parts: the first period (months 1 and 2 together) and the second period.
+// School weeks of this term without break weeks (period-one-model.mjs periodWeekCounts): the
+// two periods differ in length, so the trend compares the average ayat per week.
+const PARTS = ['الفترة الأولى', 'الفترة الثانية'];
+const PERIOD_WEEKS = [5, 8];
+function reportParts(months) {
+  const [first, second, third] = months;
+  return [
+    { memorization: combinePeriodOne(first?.memorization, second?.memorization, 'memorization'), revision: combinePeriodOne(first?.revision, second?.revision, 'revision') },
+    third || null,
+  ];
+}
+const perWeek = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 });
 import { teacherWhatsappLink } from './parent-contact.mjs?v=1';
 
 const $ = selector => document.querySelector(selector);
@@ -68,6 +84,7 @@ const preview = (() => {
     months: [
       { memorization: amount(78, 1, 30), revision: amount(80, 1, 26, 79) },
       { memorization: amount(78, 31, 46, 79), revision: amount(83, 1, 42, 80) },
+      { memorization: amount(79, 1, 46), revision: revisionFromSurahs([80, 81, 82, 83]) },
     ],
   };
 })();
@@ -103,24 +120,24 @@ function kpi({ label, accent, value, unit, note, trend }) {
 }
 
 function trendCard(result) {
-  const { state, change } = result;
-  if (state === 'unavailable') return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: 'يظهر عند تسجيل مقدار الشهرين بالأرقام' });
-  if (state === 'same') return kpi({ label: 'اتجاه الحفظ', value: 'ثابت', trend: '=', note: 'نفس عدد الآيات في الشهرين' });
-  const up = change > 0;
-  return kpi({ label: 'اتجاه الحفظ', value: up ? `+${number.format(change)}` : `−${number.format(Math.abs(change))}`, unit: 'آية', trend: up ? '↑' : '↓',
-    note: up ? 'زيادة في الشهر الثاني عن الأول' : 'انخفاض في الشهر الثاني عن الأول' });
+  const { state, weeklyChange: change } = result;
+  if (state === 'unavailable') return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: 'يظهر عند تسجيل مقدار الفترتين بالأرقام' });
+  if (state === 'same') return kpi({ label: 'اتجاه الحفظ', value: 'ثابت', trend: '=', note: 'نفس متوسط الآيات في الأسبوع في الفترتين' });
+  const up = state === 'new' || change > 0;
+  return kpi({ label: 'اتجاه الحفظ', value: perWeek.format(Math.abs(change)), unit: up ? 'آية في الأسبوع زيادة' : 'آية في الأسبوع أقل', trend: up ? '↑' : '↓',
+    note: up ? 'متوسط الفترة الثانية في الأسبوع أعلى من الأولى' : 'متوسط الفترة الثانية في الأسبوع أقل من الأولى' });
 }
 
-function deltaBadge({ state, change }) {
+function deltaBadge({ state, weeklyChange: change }) {
   if (state === 'unavailable') return element('span', 'delta', 'مقارنة غير متاحة');
-  if (state === 'same') return element('span', 'delta', 'ثابت في الشهرين');
-  if (state === 'new') return element('span', 'delta up', `+${number.format(change)} آية`);
-  return element('span', `delta ${change > 0 ? 'up' : 'down'}`, `${change > 0 ? '+' : '−'}${number.format(Math.abs(change))} آية`);
+  if (state === 'same') return element('span', 'delta', 'ثابت في الفترتين');
+  const up = state === 'new' || change > 0;
+  return element('span', `delta ${up ? 'up' : 'down'}`, `${up ? '↑ أكثر' : '↓ أقل'} ${perWeek.format(Math.abs(change))} آية في الأسبوع`);
 }
 
 function renderTrack(kind, title, icon, months) {
-  const amounts = months.map(month => monthlyAmount(month?.[kind]));
-  const result = compare(...amounts);
+  const amounts = months.map(month => month ? monthlyAmount(month[kind]) : { count: null, label: 'لم يُسجَّل بعد' });
+  const result = compare(...amounts, PERIOD_WEEKS);
   const section = element('section', `track ${kind}`);
   const head = element('div', 'track-head');
   const h3 = element('h3');
@@ -138,7 +155,7 @@ function renderTrack(kind, title, icon, months) {
       const fill = element('i');
       fill.style.setProperty('--w', `${a.count ? Math.max(4, a.count * 100 / max) : 0}%`);
       bar.append(fill);
-      row.append(element('span', null, ['الشهر الأول', 'الشهر الثاني'][index]), bar, element('b', null, a.count === null ? '—' : `${number.format(a.count)} آية`));
+      row.append(element('span', null, PARTS[index]), bar, element('b', null, a.count === null ? '—' : `${number.format(a.count)} آية`));
       bars.append(row);
     });
     section.append(bars);
@@ -148,7 +165,7 @@ function renderTrack(kind, title, icon, months) {
   amounts.forEach(({ count, label }, index) => {
     const card = element('div', 'month');
     const header = element('div', 'month-header');
-    header.append(element('strong', null, ['الشهر الأول', 'الشهر الثاني'][index]));
+    header.append(element('strong', null, PARTS[index]));
     if (count !== null) header.append(element('span', null, `${number.format(count)} آية`));
     card.append(header, element('p', `range${count === null && !label.startsWith('من') ? ' muted' : ''}`, label));
     list.append(card);
@@ -158,10 +175,10 @@ function renderTrack(kind, title, icon, months) {
 }
 
 function cheerText(firstName, { state, change }) {
-  if (state === 'up') return `ما شاء الله! زاد حفظ ${firstName} في الشهر الثاني بمقدار ${number.format(change)} آية. تشجيعكم سرّ استمراره.`;
-  if (state === 'new') return `بداية مباركة! بدأ ${firstName} الحفظ في الشهر الثاني بـ ${number.format(change)} آية.`;
-  if (state === 'same') return `ثبات جميل من ${firstName} على نفس المقدار في الشهرين، بارك الله فيه.`;
-  if (state === 'down') return `قلّ مقدار الحفظ قليلًا في الشهر الثاني؛ متابعتكم اليومية في البيت تعيد ${firstName} إلى نشاطه بإذن الله.`;
+  if (state === 'up') return `ما شاء الله! زاد متوسط حفظ ${firstName} في الأسبوع في الفترة الثانية. تشجيعكم سرّ استمراره.`;
+  if (state === 'new') return `بداية مباركة! بدأ ${firstName} الحفظ في الفترة الثانية بـ ${number.format(change)} آية.`;
+  if (state === 'same') return `ثبات جميل من ${firstName} على نفس المعدل في الفترتين، بارك الله فيه.`;
+  if (state === 'down') return `قلّ معدل الحفظ قليلًا في الفترة الثانية؛ متابعتكم اليومية في البيت تعيد ${firstName} إلى نشاطه بإذن الله.`;
   return '';
 }
 
@@ -226,14 +243,15 @@ function showReport({ name, months, teacher }) {
   studentName.textContent = cleanName;
   $('#student-initial').textContent = firstName.charAt(0);
 
-  const memorization = renderTrack('memorization', 'الحفظ', '✦', months);
-  const revision = renderTrack('revision', 'المراجعة', '↻', months);
+  const parts = reportParts(months);
+  const memorization = renderTrack('memorization', 'الحفظ', '✦', parts);
+  const revision = renderTrack('revision', 'المراجعة', '↻', parts);
   $('#tracks').replaceChildren(memorization.section, revision.section);
 
   const memTotal = totalOf(memorization.amounts), revTotal = totalOf(revision.amounts);
   $('#kpis').replaceChildren(
-    kpi({ label: 'حفظ جديد في الشهرين', accent: '#00718a', value: memTotal, unit: 'آية', note: memTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الشهر الأول والثاني' }),
-    kpi({ label: 'مراجعة في الشهرين', accent: '#a8742f', value: revTotal, unit: 'آية', note: revTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الشهر الأول والثاني' }),
+    kpi({ label: 'حفظ جديد في الفترتين', accent: '#00718a', value: memTotal, unit: 'آية', note: memTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الفترة الأولى والثانية' }),
+    kpi({ label: 'مراجعة في الفترتين', accent: '#a8742f', value: revTotal, unit: 'آية', note: revTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الفترة الأولى والثانية' }),
     trendCard(memorization.result),
   );
 
@@ -288,7 +306,7 @@ form.addEventListener('submit', async event => {
     if (response.status === 429) { setStatus('زادت محاولات البحث. انتظر دقيقة ثم حاول مرة أخرى.'); return; }
     if (!response.ok) throw new Error('Report request failed');
     const result = await response.json();
-    if (typeof result.name !== 'string' || result.months?.length !== 2) throw new Error('Invalid report');
+    if (typeof result.name !== 'string' || ![2, 3].includes(result.months?.length)) throw new Error('Invalid report');
     setStatus('');
     showReport(result);
   } catch {

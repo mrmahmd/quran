@@ -2,7 +2,7 @@
 // manages the periods and reads the school report. Data: student-levels.sql through dashboard-repository.mjs.
 import { LEVELS, levelLabel, levelProblem, mergeLevelRoster, changedLevels, levelProgress, weeklyAveragesInPeriod, suggestLevel,
   applySuggestions, summarizeLevels, followUpList, levelMovement, SUGGESTION_RULES, NOTE_MAX } from './student-levels-model.mjs?v=1';
-import { buildStudentLevelsReport } from './report-layout.mjs?v=levels1';
+import { buildStudentLevelsReport } from './report-layout.mjs?v=periods1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const dateText = day => day ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`)) : '';

@@ -1,10 +1,11 @@
 import { brandLockup } from './brand.mjs';
-import { termMonths } from './monthly-model.mjs?v=monthly-finish1';
-import { ayatByMonth, buildMonthlyComparison, comparisonKinds, hasRecordedComparison, memorizationOutlierLimit, summarizeMonthlyComparison } from './monthly-comparison-model.mjs?v=8';
+import { monthlyLabel, periodOneMonths, reportMonths } from './monthly-model.mjs?v=periods1';
+import { periodOneRows, periodWeekCounts } from './period-one-model.mjs?v=periods1';
+import { ayatByMonth, buildMonthlyComparison, comparisonKinds, hasRecordedComparison, memorizationOutlierLimit, periodOneEntries, summarizeMonthlyComparison } from './monthly-comparison-model.mjs?v=periods1';
 import { foldSection } from './fold-section.mjs?v=1';
 import { compareByClass } from './class-order.mjs?v=1';
 import { bindChartTooltips, columnChart, divergingChart, formatAyatChange, formatPercentChange, kindColors } from './comparison-charts.mjs?v=3';
-import { buildJuzReport, juzCategories } from './monthly-juz-report.mjs?v=4';
+import { buildJuzReport, juzCategories } from './monthly-juz-report.mjs?v=periods1';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -14,19 +15,30 @@ const signed = new Intl.NumberFormat('ar-EG', { signDisplay: 'exceptZero' });
 const percent = new Intl.NumberFormat('ar-EG', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 });
 const achievementPercent = new Intl.NumberFormat('ar-EG', { style: 'percent', maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const periods = ['الشهر الأول', 'الشهر الثاني'];
+// Labels of the two compared parts: the two periods (main view) or the two months of the first period (archive).
+const WORDS = {
+  periods: { names: ['الفترة الأولى', 'الفترة الثانية'], both: 'الفترتين', one: 'فترة واحدة' },
+  months: { names: ['الشهر الأول', 'الشهر الثاني'], both: 'الشهرين', one: 'شهر واحد' },
+};
+let periods = WORDS.periods.names, W = WORDS.periods;
+// «لـ» + a word starting with «ال» is written «لل» (للفترة، للشهرين).
+const lil = word => word.startsWith('ال') ? 'لل' + word.slice(2) : 'لـ' + word;
+const setWords = mode => { W = mode === 'archive' ? WORDS.months : WORDS.periods; periods = W.names; };
+const partNames = months => W === WORDS.periods ? periods.join(' · ') : months.map(monthName).join(' · ');
+const decimal = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 });
 const juzCounts = ['one', 'two', 'many', 'zero'];
 const statuses = { up: 'زاد المقدار', down: 'قلّ المقدار', same: 'دون تغيير', new: 'بدأ التسجيل', unavailable: 'بلا نسبة تغيّر' };
 const monthName = month => date.format(new Date(month + 'T00:00:00Z'));
-const calculationRules = `<details class="mc-panel mc-rules"><summary>قواعد الحساب</summary><ul>
+const calculationRules = () => `<details class="mc-panel mc-rules"><summary>قواعد الحساب</summary><ul>
   <li>العدّ يعتمد على عدد آيات كل سورة من السور الـ١١٤، ويشمل آيتي البداية والنهاية.</li>
   <li>عند الرجوع نحو أول المصحف، يُحسب باقي سورة البداية، ثم كل السور الواقعة بينهما، ثم الآيات من أول سورة الوصول حتى آية النهاية. داخل كل سورة يبقى العدّ بترتيب الآيات.</li>
   <li>يُحسب الحفظ المحفوظ حتى لو المراجعة ناقصة، وتُحسب المراجعة المحفوظة حتى لو الحفظ ناقص. «لا يوجد» يُحسب صفرًا، والمقدار الناقص أو النصي والغياب لا يدخلون في إجمالي الآيات.</li>
-  <li>لكل نوع، تُحسب نسبة التغيّر للطلاب أنفسهم ممن أمكن عدّ مقدارهم في الشهرين. إذا كان إجمالي الشهر الأول صفرًا ثم زاد المقدار، يظهر فرق الآيات فقط.</li>
+  <li>لكل نوع، تُحسب نسبة التغيّر للطلاب أنفسهم ممن أمكن عدّ مقدارهم في ${W.both}. إذا كان إجمالي ${periods[0]} صفرًا ثم زاد المقدار، يظهر فرق الآيات فقط.</li>
   <li>الطالب المسجّل غائبًا يُستبعد من نسبة اكتمال تسجيل الشهر. السجل الفارغ لطالب غير مسجّل غائبًا يُعدّ ناقصًا.</li>
-  <li>يُحتسب الجزء إذا غطّى حفظ الطالب جميع آياته على مدار الشهرين. تُحسب الآيات المكررة مرة واحدة.</li>
-  <li>«تحسّن» و«تراجع» يعدّان الطلاب الذين زاد أو قلّ مقدارهم بين الشهرين، فلا يغطي طالب بمقدار كبير على بقية الحلقة.</li>
-  <li>حفظ أكثر من ${new Intl.NumberFormat('ar-EG').format(memorizationOutlierLimit)} آية في شهر واحد يُميَّز للمراجعة؛ ويمكن استبعاده من نسبة التغيّر بالخيار الظاهر فوق النتائج.</li>
+  <li>يُحتسب الجزء إذا غطّى حفظ الطالب جميع آياته على مدار ${W.both}. تُحسب الآيات المكررة مرة واحدة.</li>
+  <li>«تحسّن» و«تراجع» يعدّان الطلاب الذين زاد أو قلّ مقدارهم بين ${W.both}، فلا يغطي طالب بمقدار كبير على بقية الحلقة.</li>
+  <li>حفظ أكثر من ${new Intl.NumberFormat('ar-EG').format(memorizationOutlierLimit)} آية في ${W.one} يُميَّز للمراجعة؛ ويمكن استبعاده من نسبة التغيّر بالخيار الظاهر فوق النتائج.</li>
+  ${W === WORDS.periods ? '<li>الفترة الأولى ٥ أسابيع والثانية ٨ أسابيع تقريبًا (تُحسب من تقويم الفصل بدون أسابيع الإجازة)؛ لذلك تُقارَن الفترتان بمتوسط الآيات في الأسبوع، ويظهر المجموع للاطلاع.</li><li>حفظ الفترة الأولى يُحسب مرة واحدة من بداية الشهر الأول إلى نهاية الشهر الثاني، والآيات المكررة بين الشهرين تُعدّ مرة واحدة.</li>' : ''}
 </ul></details>`;
 
 function delta(result) {
@@ -56,7 +68,7 @@ function table(rows, kind) {
 }
 
 function reportActions(title, months) {
-  return `<header class="mc-actions"><div><h3>${escape(title)}</h3><p>${months.map(monthName).join(' · ')}</p></div>
+  return `<header class="mc-actions"><div><h3>${escape(title)}</h3><p>${partNames(months)}</p></div>
     <button type="button" class="teal-button" data-mc-pdf>معاينة وحفظ PDF</button></header>`;
 }
 
@@ -72,23 +84,28 @@ function changeChip(change) {
 }
 
 function changeSentence(change) {
-  if (!change.compared) return 'لا يوجد طلاب أمكن عدّ مقدارهم في الشهرين.';
-  const amount = change.difference > 0 ? `${number.format(change.difference)} آية أكثر من الشهر الأول`
-    : change.difference < 0 ? `${number.format(-change.difference)} آية أقل من الشهر الأول` : 'نفس مقدار الشهر الأول';
+  if (!change.compared) return `لا يوجد طلاب أمكن عدّ مقدارهم في ${W.both}.`;
+  if (change.weekly) {
+    const diff = change.weekly.second - change.weekly.first;
+    const text = Math.abs(diff) < 0.05 ? `نفس متوسط ${periods[0]} في الأسبوع` : `${decimal.format(Math.abs(diff))} آية في الأسبوع ${diff > 0 ? 'أكثر' : 'أقل'} من ${periods[0]}`;
+    return `${text} · ${studentCount(change.compared)} في المقارنة`;
+  }
+  const amount = change.difference > 0 ? `${number.format(change.difference)} آية أكثر من ${periods[0]}`
+    : change.difference < 0 ? `${number.format(-change.difference)} آية أقل من ${periods[0]}` : `نفس مقدار ${periods[0]}`;
   return `${amount} · ${studentCount(change.compared)} في المقارنة`;
 }
 
 function notices({ summary, reports, excludeOutliers }) {
   const items = [];
-  if (!reports[0] || !reports[1]) items.push(`لا يوجد تقرير محفوظ ${!reports[0] && !reports[1] ? 'للشهرين' : !reports[0] ? 'للشهر الأول' : 'للشهر الثاني'} لهذه الحلقة؛ لذلك لا تظهر نسبة التغيّر.`);
-  else if (Object.values(summary.changes).every(change => !change.compared && change.total)) items.push('مقادير أحد الشهرين مكتوبة نصًا ولم تُحدَّد بالسور والآيات؛ تظهر النسبة بعد تحويلها من تقرير المعلم.');
+  if (!reports[0] || !reports[1]) items.push(`لا يوجد تقرير محفوظ ${lil(!reports[0] && !reports[1] ? W.both : periods[reports[0] ? 1 : 0])} لهذه الحلقة؛ لذلك لا تظهر نسبة التغيّر.`);
+  else if (Object.values(summary.changes).every(change => !change.compared && change.total)) items.push(`مقادير إحدى ${W.both} مكتوبة نصًا ولم تُحدَّد بالسور والآيات؛ تظهر النسبة بعد تحويلها من تقرير المعلم.`);
   summary.revisionCopies.forEach(({ copies, recorded }, index) => {
     if (recorded >= 3 && copies / recorded >= 0.5) items.push(`المراجعة مطابقة للحفظ حرفيًا عند ${number.format(copies)} من ${studentCount(recorded)} في ${periods[index]}؛ قد لا تعبّر أرقام المراجعة عن مراجعة فعلية.`);
   });
   const outliers = summary.changes.memorization.outliers;
   const toggle = outliers ? `<label class="mc-outlier-toggle"><input type="checkbox" data-mc-exclude-outliers ${excludeOutliers ? 'checked' : ''}>
     استبعاد ${outliers === 1 ? 'هذا الطالب' : `هؤلاء الطلاب (${number.format(outliers)})`} من نسبة التغيّر</label>` : '';
-  if (outliers) items.push(`${outliers === 1 ? 'حفظ طالب واحد' : `حفظ ${studentCount(outliers)}`} تجاوز ${number.format(memorizationOutlierLimit)} آية في شهر واحد؛ راجع المقدار — غالبًا كُتبت المراجعة في خانة الحفظ. ${toggle}`);
+  if (outliers) items.push(`${outliers === 1 ? 'حفظ طالب واحد' : `حفظ ${studentCount(outliers)}`} تجاوز ${number.format(memorizationOutlierLimit)} آية في ${W.one}؛ راجع المقدار — غالبًا كُتبت المراجعة في خانة الحفظ. ${toggle}`);
   return items.length ? `<section class="mc-notices" aria-label="تنبيهات المقارنة">${items.map(item => `<p class="mc-notice"><span aria-hidden="true">!</span><span>${item}</span></p>`).join('')}</section>` : '';
 }
 
@@ -107,19 +124,20 @@ function teacherSummary({ months, average, changes }) {
   const icons = { memorization: '✦', revision: '↻' };
   const kinds = Object.entries(changes).map(([kind, change]) => kpiTile({
     theme: kind, icon: icons[kind],
-    label: `آيات ${comparisonKinds[kind]}<small>${periods[1]}</small>`,
-    value: change.compared ? `${number.format(change.second)}<small> آية</small>` : '—',
+    label: change.weekly ? `متوسط ${comparisonKinds[kind]} في الأسبوع<small>${periods[1]}</small>` : `آيات ${comparisonKinds[kind]}<small>${periods[1]}</small>`,
+    value: !change.compared ? '—' : change.weekly ? `${decimal.format(change.weekly.second)}<small> آية/أسبوع</small>` : `${number.format(change.second)}<small> آية</small>`,
     body: `${changeChip(change)}<span class="mc-kpi-sentence">${changeSentence(change)}</span>`,
-    foot: [change.compared ? `<span>${periods[0]}: <b>${number.format(change.first)}</b> آية</span>` : '', change.excluded ? `<span class="mc-kpi-note">مستبعد ${number.format(change.excluded)} لمقدار كبير</span>` : ''].filter(Boolean).join(''),
+    foot: [change.compared && change.weekly ? `<span>${periods[0]}: <b>${decimal.format(change.weekly.first)}</b> آية/أسبوع</span><span>المجموع: ${number.format(change.first)} (${number.format(change.weeks[0])} أسابيع) ← ${number.format(change.second)} (${number.format(change.weeks[1])} أسابيع)</span>`
+      : change.compared ? `<span>${periods[0]}: <b>${number.format(change.first)}</b> آية</span>` : '', change.excluded ? `<span class="mc-kpi-note">مستبعد ${number.format(change.excluded)} لمقدار كبير</span>` : ''].filter(Boolean).join(''),
   })).join('');
   const memorization = changes.memorization;
   const improvedShare = memorization.compared ? memorization.improved / memorization.compared : 0;
   return `<div class="mc-kpis">${kinds}
-    ${kpiTile({ theme: 'students', icon: '↑', label: 'طلاب تحسّن حفظهم<small>بين الشهرين</small>',
+    ${kpiTile({ theme: 'students', icon: '↑', label: `طلاب تحسّن حفظهم<small>بين ${W.both}</small>`,
       value: memorization.compared ? `${number.format(memorization.improved)}<small> من ${studentCount(memorization.compared)}</small>` : '—',
       body: memorization.compared ? `<span class="mc-kpi-meter" aria-hidden="true"><i style="inline-size:${improvedShare * 100}%"></i></span>` : '',
       foot: memorization.compared ? `<span class="mc-up">↑ ${number.format(memorization.improved)} تحسّن</span><span class="mc-down">↓ ${number.format(memorization.declined)} تراجع</span><span class="mc-same">= ${number.format(memorization.unchanged)} ثابت</span>` : '' })}
-    ${kpiTile({ theme: 'completion', icon: '✓', label: 'متوسط اكتمال التقرير<small>للشهرين</small>',
+    ${kpiTile({ theme: 'completion', icon: '✓', label: `متوسط اكتمال التقرير<small>${lil(W.both)}</small>`,
       value: `<bdi>${rate(average)}</bdi>`,
       body: average === null ? '' : `<span class="mc-kpi-meter" aria-hidden="true"><i style="inline-size:${average * 100}%"></i></span>`,
       foot: months.map((month, i) => `<span>${periods[i]}: <b><bdi>${rate(month.rate)}</bdi></b> (${number.format(month.completed)} من ${number.format(month.total)})</span>`).join('') })}
@@ -130,22 +148,22 @@ function comparisonChart(changes) {
   const kinds = Object.keys(comparisonKinds).filter(kind => changes[kind].compared);
   if (!kinds.length) return '';
   return `<section class="mc-panel mc-chart-panel">${columnChart({
-    title: 'الشهر الأول مقابل الشهر الثاني',
-    caption: `مجموع الآيات لنفس الطلاب في الشهرين · ${kinds.map(kind => `${comparisonKinds[kind]}: ${studentCount(changes[kind].compared)}`).join(' · ')}`,
+    title: `${periods[0]} مقابل ${periods[1]}`,
+    caption: `${changes[kinds[0]].weekly ? 'متوسط الآيات في الأسبوع' : 'مجموع الآيات'} لنفس الطلاب في ${W.both} · ${kinds.map(kind => `${comparisonKinds[kind]}: ${studentCount(changes[kind].compared)}`).join(' · ')}`,
     categories: periods,
-    series: kinds.map(kind => ({ name: comparisonKinds[kind], color: kindColors[kind], values: [changes[kind].first, changes[kind].second] })),
+    series: kinds.map(kind => ({ name: comparisonKinds[kind], color: kindColors[kind], values: changes[kind].weekly ? [changes[kind].weekly.first, changes[kind].weekly.second].map(v => Math.round(v * 10) / 10) : [changes[kind].first, changes[kind].second] })),
   })}</section>`;
 }
 
-function trendChart(trend, months) {
+function trendChart(trend, months, term) {
   if (!trend) return '';
   const totals = ayatByMonth(trend.map(month => month.entries));
   const saved = trend.map(month => !!month.report);
   if (saved.filter(Boolean).length < 1) return '';
-  const labels = ['الشهر الأول', 'الشهر الثاني', 'الشهر الثالث', 'الشهر الرابع'].slice(0, months.length);
+  const labels = months.map(month => monthlyLabel(term, month));
   return `<section class="mc-panel mc-chart-panel">${columnChart({
     title: 'إجمالي آيات الحفظ والمراجعة في الحلقة',
-    caption: 'كل ما سُجّل لطلاب الحلقة في كل شهر من الفصل الدراسي؛ «—» يعني لا يوجد تقرير محفوظ لذلك الشهر.',
+    caption: 'كل ما سُجّل لطلاب الحلقة في كل تقرير من الفصل الدراسي؛ «—» يعني لا يوجد تقرير محفوظ.',
     categories: labels,
     series: Object.keys(comparisonKinds).map(kind => ({ name: comparisonKinds[kind], color: kindColors[kind],
       values: totals.map((month, index) => saved[index] ? month[kind].ayat : null) })),
@@ -161,12 +179,13 @@ function studentsChart(rows, kind, excludeOutliers) {
   const data = rows.filter(row => hasRecordedComparison(row[kind])).map(row => {
     const value = row[kind];
     const excluded = excludeOutliers && value.outlier;
-    return { label: row.name, value: excluded || value.change === null ? null : value.change,
-      note: excluded ? 'مستبعد: مقدار كبير' : value.change === null ? (value.first.legacy || value.second.legacy ? 'مقدار نصي' : 'غائب أو غير مسجّل') : `من ${number.format(value.first.count)} إلى ${number.format(value.second.count)} آية` };
+    const moved = value.weeklyChange ?? value.change;
+    return { label: row.name, value: excluded || value.change === null ? null : moved,
+      note: excluded ? 'مستبعد: مقدار كبير' : value.change === null ? (value.first.legacy || value.second.legacy ? 'مقدار نصي' : 'غائب أو غير مسجّل') : `من ${number.format(value.first.count)} إلى ${number.format(value.second.count)} آية${value.weeklyChange !== null ? ' (الفرق بمتوسط الأسبوع)' : ''}` };
   });
   return `<section class="mc-panel mc-chart-panel"><div class="mc-chart-heading">${kindSwitch(kind, 'نوع المقدار في رسم الطلاب')}</div>${divergingChart({
-    title: `تغيّر ${comparisonKinds[kind]} لكل طالب`, caption: 'فرق الآيات بين الشهر الثاني والأول، مرتب من الأكثر زيادة.',
-    rows: data, format: value => formatAyatChange(value), emptyText: 'لا يوجد طلاب أمكن عدّ مقدارهم في الشهرين.',
+    title: `تغيّر ${comparisonKinds[kind]} لكل طالب`, caption: W === WORDS.periods ? 'فرق متوسط الآيات في الأسبوع بين الفترة الثانية والأولى، مرتب من الأكثر زيادة.' : 'فرق الآيات بين الشهر الثاني والأول، مرتب من الأكثر زيادة.',
+    rows: data, format: value => formatAyatChange(value), emptyText: `لا يوجد طلاب أمكن عدّ مقدارهم في ${W.both}.`,
   })}</section>`;
 }
 
@@ -175,12 +194,12 @@ function schoolRanking(school, teachers, kind) {
     const students = school.students.filter(student => student.teacher_username === teacher.username);
     const [first, second] = school.entries.map(entries => entries.filter(entry => entry.teacher_username === teacher.username));
     if (!first.length && !second.length) return null;
-    const change = summarizeMonthlyComparison(students, first, second, buildMonthlyComparison(students, first, second)).changes[kind];
+    const change = summarizeMonthlyComparison(students, first, second, buildMonthlyComparison(students, first, second, { weeks: school.weeks }), { weeks: school.weeks }).changes[kind];
     const label = [teacher.full_name, teacher.ring_name || teacher.class_name].filter(Boolean).join(' · ');
-    return { label, value: change.rate, note: change.compared ? `${changeSentence(change)}` : !first.length || !second.length ? 'لا يوجد تقرير لأحد الشهرين' : 'مقادير نصية أو غير مكتملة' };
+    return { label, value: change.rate, note: change.compared ? `${changeSentence(change)}` : !first.length || !second.length ? `لا يوجد تقرير لإحدى ${W.both}` : 'مقادير نصية أو غير مكتملة' };
   }).filter(Boolean);
   return `<section class="mc-panel mc-chart-panel"><div class="mc-chart-heading">${kindSwitch(kind, 'نوع المقدار في ترتيب المعلمين')}</div>${divergingChart({
-    title: `ترتيب الحلقات حسب تغيّر ${comparisonKinds[kind]}`, caption: 'نسبة تغيّر مجموع الآيات لنفس الطلاب بين الشهر الأول والثاني.',
+    title: `ترتيب الحلقات حسب تغيّر ${comparisonKinds[kind]}`, caption: W === WORDS.periods ? 'نسبة تغيّر متوسط الآيات في الأسبوع لنفس الطلاب بين الفترتين.' : 'نسبة تغيّر مجموع الآيات لنفس الطلاب بين الشهر الأول والثاني.',
     rows, format: value => formatPercentChange(value), emptyText: 'لا توجد حلقات لها تقريران قابلان للمقارنة.',
   })}</section>`;
 }
@@ -202,8 +221,8 @@ function juzSummary({ buckets, measurable, total }, interactive) {
       ? `<button type="button" class="${className}" data-mc-juz-category="${key}">${contents}</button>`
       : `<div class="${className}">${contents}</div>`;
   };
-  return `<section class="mc-panel mc-juz-summary" aria-label="الأجزاء المكتملة خلال الشهرين">
-    <div class="mc-juz-heading"><div><h3>الأجزاء المكتملة خلال الشهرين</h3>
+  return `<section class="mc-panel mc-juz-summary" aria-label="الأجزاء المكتملة خلال ${W.both}">
+    <div class="mc-juz-heading"><div><h3>الأجزاء المكتملة خلال ${W.both}</h3>
       <p class="mc-method">النسب من الطلاب القابلين للحساب</p></div>
       <div class="mc-coverage"><strong>${number.format(measurable)} من ${number.format(total)}</strong><span>طلاب قابلون للحساب</span></div></div>
     <div class="mc-juz-grid">${juzCounts.map(key => metric(key, true)).join('')}</div>
@@ -225,7 +244,7 @@ function juzStudents(rows, teachers) {
 function printReport({ title, months, term, summary, juz, charts = '', notice = '' }) {
   return `<article class="report-document mc-document" lang="ar" dir="rtl">
     <header class="mc-print-header"><div class="mc-print-brand">${brandLockup()}</div>
-      <div><h1>${escape(title)}</h1><p>${escape(term.name)} · ${months.map(monthName).join(' · ')}</p></div></header>
+      <div><h1>${escape(title)}</h1><p>${escape(term.name)} · ${partNames(months)}</p></div></header>
     ${notice}
     ${summary ? teacherSummary(summary) : ''}
     ${charts}
@@ -237,20 +256,27 @@ function printReport({ title, months, term, summary, juz, charts = '', notice = 
 // classChangeNotice(username | '', months, teacherNames): a class-change notice for months recorded before
 // the ring changed class — markup for the school summary, { screen, print } for a teacher (class-change.mjs).
 export function createMonthlyComparison({ repo, openPdf, openMonthlyReport, canMessage = () => false, messageTeacher = null, classChangeNotice = () => '' }) {
-  let selected = '', excludeOutliers = false, chartKind = 'memorization';
+  let selected = '', excludeOutliers = false, chartKind = 'memorization', mode = 'periods';
 
   function show(host, term, teachers) {
-    const months = termMonths(term).slice(0, 2);
+    setWords(mode);
+    const [m0, m1, m2] = reportMonths(term);
+    // periods: the whole first period against the second; archive: the two months of the first period.
+    const months = mode === 'archive' ? periodOneMonths(term) : [m1, m2].filter(Boolean);
+    const loaded = mode === 'archive' ? months : [m0, m1, m2].filter(Boolean);
+    const weekCounts = periodWeekCounts(term), weeks = mode === 'archive' ? null : [weekCounts.one, weekCounts.two];
     const options = teachers.slice().sort(compareByClass);
     const teacherNames = new Map(options.map(teacher => [teacher.username, teacher]));
     if (!options.some(teacher => teacher.username === selected)) selected = '';
     host.innerHTML = `<section class="mc-workspace" aria-labelledby="mc-title">
-      <header class="mc-hero"><h2 id="mc-title">مقارنة الحفظ والمراجعة</h2>
-        <div class="mc-controls"><label>عرض التقرير<select data-mc-teacher aria-label="المعلم">
+      <header class="mc-hero"><h2 id="mc-title">${mode === 'archive' ? 'مقارنة شهري الفترة الأولى (أرشيف)' : 'مقارنة الفترة الأولى بالفترة الثانية'}</h2>
+        <div class="mc-controls"><label>نوع المقارنة<select data-mc-mode aria-label="نوع المقارنة">
+          <option value="periods" ${mode === 'periods' ? 'selected' : ''}>الفترة الأولى مقابل الفترة الثانية</option>
+          <option value="archive" ${mode === 'archive' ? 'selected' : ''}>مقارنة شهري الفترة الأولى (أرشيف)</option></select></label><label>عرض التقرير<select data-mc-teacher aria-label="المعلم">
           <option value="">المدرسة كلها</option>${options.map(teacher => `<option value="${escape(teacher.username)}">
             ${escape([teacher.full_name, teacher.ring_name || teacher.class_name].filter(Boolean).join(' · '))}</option>`).join('')}
         </select></label><button type="button" data-mc-refresh class="light-button" disabled>تحديث</button></div>
-      </header>${calculationRules}<p class="mc-status" role="status"></p><div class="mc-result"></div>
+      </header>${calculationRules()}<p class="mc-status" role="status"></p><div class="mc-result"></div>
       <dialog class="confirm-dialog mc-dialog" aria-labelledby="mc-student-name"><div class="mc-student-data"></div>
         <footer><button class="light-button" type="button" data-mc-close>إغلاق التفاصيل</button></footer></dialog>
     </section>`;
@@ -278,20 +304,20 @@ export function createMonthlyComparison({ repo, openPdf, openMonthlyReport, canM
       const change = classChangeNotice(teacher.username, months, teacherNames) || {};
       // Months before a class change count only the students saved in them, not the ring's current roster.
       const historyMonths = change.historyMonths || [false, false];
-      const rows = buildMonthlyComparison(data.students, data.first.entries, data.second.entries);
-      const summary = summarizeMonthlyComparison(data.students, data.first.entries, data.second.entries, rows, { excludeOutliers, historyMonths });
-      const juz = buildJuzReport(data.students, data.first.entries, data.second.entries, { historyMonths })[2];
+      const rows = buildMonthlyComparison(data.students, data.first.entries, data.second.entries, { weeks });
+      const summary = summarizeMonthlyComparison(data.students, data.first.entries, data.second.entries, rows, { excludeOutliers, historyMonths, weeks });
+      const juz = buildJuzReport(data.students, data.juzEntries?.[0] || data.first.entries, data.juzEntries?.[1] || data.second.entries, { historyMonths })[2];
       // Both months before a class change: the title names the class whose students they show.
       const title = [teacher.full_name, change.classThen ? `${change.classThen} (قبل تبديل الفصول)` : teacher.ring_name || teacher.class_name].filter(Boolean).join(' · ');
-      const charts = comparisonChart(summary.changes) + trendChart(trend, termMonths(term));
+      const charts = comparisonChart(summary.changes) + trendChart(trend, reportMonths(term), term);
       snapshot = { title, teacher, months, term, summary, juz, notice: change.print || '', charts: charts + studentsChart(rows, 'memorization', excludeOutliers) };
-      status.textContent = rows.length ? '' : 'لا توجد مقادير حفظ أو مراجعة مسجّلة لهذه الحلقة في الشهرين.';
+      status.textContent = rows.length ? '' : `لا توجد مقادير حفظ أو مراجعة مسجّلة لهذه الحلقة في ${W.both}.`;
       result.innerHTML = whatsapp + reportActions(title, months) + (change.screen || '')
         + notices({ summary, reports: [data.first.report, data.second.report], excludeOutliers })
         + teacherSummary(summary)
-        + foldSection('mc-charts', 'رسما الشهرين والأشهر الأربعة', `الحفظ: <b>${summary.changes.memorization.compared ? number.format(summary.changes.memorization.first) + ' ← ' + number.format(summary.changes.memorization.second) : '—'}</b> آية · المراجعة: <b>${summary.changes.revision.compared ? number.format(summary.changes.revision.first) + ' ← ' + number.format(summary.changes.revision.second) : '—'}</b> آية`, `<div class="mc-chart-grid">${charts}</div>`)
+        + foldSection('mc-charts', `رسما ${W.both} وكل التقارير`, `الحفظ: <b>${summary.changes.memorization.compared ? number.format(summary.changes.memorization.first) + ' ← ' + number.format(summary.changes.memorization.second) : '—'}</b> آية · المراجعة: <b>${summary.changes.revision.compared ? number.format(summary.changes.revision.first) + ' ← ' + number.format(summary.changes.revision.second) : '—'}</b> آية`, `<div class="mc-chart-grid">${charts}</div>`)
         + foldSection('mc-students', `تغيّر ${comparisonKinds[chartKind]} لكل طالب`, summary.changes[chartKind].compared ? `<span class="mc-up">↑ ${number.format(summary.changes[chartKind].improved)} زيادة</span> · <span class="mc-down">↓ ${number.format(summary.changes[chartKind].declined)} نقص</span> · = ${number.format(summary.changes[chartKind].unchanged)} ثابت` : 'لا يوجد طلاب أمكن عدّ مقدارهم', studentsChart(rows, chartKind, excludeOutliers))
-        + foldSection('mc-juz', 'الأجزاء المكتملة خلال الشهرين', `<b>${number.format(juz.measurable - juz.buckets.zero.length)}</b> من ${studentCount(juz.measurable)} أكملوا جزءًا أو أكثر`, juzSummary(juz, true));
+        + foldSection('mc-juz', `الأجزاء المكتملة خلال ${W.both}`, `<b>${number.format(juz.measurable - juz.buckets.zero.length)}</b> من ${studentCount(juz.measurable)} أكملوا جزءًا أو أكثر`, juzSummary(juz, true));
       const sourceReports = [data.first, data.second].map((value, index) => value.report
         ? `<button type="button" class="light-button" data-mc-report="${index}">فتح تقرير ${periods[index]}</button>`
         : '').join('');
@@ -313,17 +339,27 @@ export function createMonthlyComparison({ repo, openPdf, openMonthlyReport, canM
       status.textContent = 'جارٍ تحميل التقريرين…';
       try {
         if (!teacher) {
-          const school = await repo.monthlySchoolComparison(term.id, months);
+          const loadedSchool = await repo.monthlySchoolComparison(term.id, loaded);
           if (ticket !== request || !workspace.isConnected) return;
-          source = { school: true, school, juz: buildJuzReport(school.students, ...school.entries)[2] };
+          const school = mode === 'archive' ? loadedSchool
+            : { students: loadedSchool.students, weeks, entries: [periodOneEntries(loadedSchool.entries[0], loadedSchool.entries[1], periodOneRows), loadedSchool.entries[2] || []] };
+          const juzEntries = mode === 'archive' ? loadedSchool.entries : [[...loadedSchool.entries[0], ...loadedSchool.entries[1]], loadedSchool.entries[2] || []];
+          source = { school: true, school, juz: buildJuzReport(school.students, ...juzEntries)[2] };
           status.textContent = '';
           draw();
           return;
         }
-        const [data, trend] = await Promise.all([
-          repo.monthlyComparison(teacher.username, term.id, months),
-          repo.monthlyTrend ? repo.monthlyTrend(teacher.username, term.id, termMonths(term)).catch(() => null) : null,
+        const [periodOne, periodTwo, trend] = await Promise.all([
+          repo.monthlyComparison(teacher.username, term.id, [m0, m1]),
+          mode === 'archive' || !m2 ? null : repo.monthly(teacher.username, term.id, m2),
+          repo.monthlyTrend ? repo.monthlyTrend(teacher.username, term.id, reportMonths(term)).catch(() => null) : null,
         ]);
+        const data = mode === 'archive' ? periodOne : {
+          students: periodOne.students,
+          first: { report: periodOne.first.report || periodOne.second.report, entries: periodOneEntries(periodOne.first.entries, periodOne.second.entries, periodOneRows) },
+          second: { report: periodTwo?.report || null, entries: periodTwo?.entries || [] },
+          juzEntries: [[...periodOne.first.entries, ...periodOne.second.entries], periodTwo?.entries || []],
+        };
         if (ticket !== request || !workspace.isConnected) return;
         const whatsapp = messageTeacher && canMessage(teacher.username)
           ? `<div class="mc-whatsapp-bar"><div><strong>تواصل مع ${escape(teacher.full_name)}</strong><span>أرسل له ملاحظتك عن تقرير الحلقة مباشرة على واتساب.</span></div>
@@ -341,6 +377,7 @@ export function createMonthlyComparison({ repo, openPdf, openMonthlyReport, canM
 
     select.value = selected;
     select.addEventListener('change', () => { selected = select.value; load(); });
+    workspace.querySelector('[data-mc-mode]').addEventListener('change', event => { mode = event.target.value; show(host, term, teachers); });
     refresh.addEventListener('click', load);
     result.addEventListener('change', event => {
       if (!event.target.matches('[data-mc-exclude-outliers]')) return;
@@ -377,7 +414,7 @@ export function createMonthlyComparison({ repo, openPdf, openMonthlyReport, canM
       if (button.hasAttribute('data-mc-juz-category')) {
         const key = button.dataset.mcJuzCategory;
         const rows = snapshot.juz.buckets[key];
-        dialog.querySelector('.mc-student-data').innerHTML = `<h3 id="mc-student-name">${juzCategories[key]} خلال الشهرين</h3>${juzStudents(rows, teacherNames)}`;
+        dialog.querySelector('.mc-student-data').innerHTML = `<h3 id="mc-student-name">${juzCategories[key]} خلال ${W.both}</h3>${juzStudents(rows, teacherNames)}`;
         dialog.showModal();
       }
     });

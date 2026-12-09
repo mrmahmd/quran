@@ -1,4 +1,5 @@
-import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=monthly-save2';
+import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods1';
+import { isSurahRevision, surahListText, validSurahList } from './revision-surahs.mjs?v=periods1';
 
 // Tanzil Quran Metadata (CC BY), https://tanzil.net/docs/quran_metadata
 // Each pair is the opening surah and ayah of the corresponding juz.
@@ -20,6 +21,11 @@ export function recordedAyahRanges(value) {
   if (value?.absent) return null;
   const text = typeof value?.text === 'string' ? value.text.trim() : '';
   if (value?.none === true && !text) return [];
+  // A second-period revision: whole surahs (revision-surahs.mjs).
+  if (value?.none === false && isSurahRevision(value)) {
+    if (!validSurahList(value.surahs) || !value.surahs.length || text !== surahListText(value.surahs)) return null;
+    return value.surahs.map(n => [offsets[n - 1] + 1, offsets[n]]);
+  }
   const range = value?.range;
   const label = monthlyRangeText(range);
   if (value?.none !== false || !label || text !== label) return null;

@@ -1,18 +1,27 @@
 import {SURAHS} from './quran-surahs.mjs';
+import {validSurahList, isSurahRevision} from './revision-surahs.mjs?v=periods1';
+import {periodTwoMemorizationProblem} from './period-two-model.mjs?v=periods1';
 export {SURAHS};
 export const emptyMonthly = student_id => ({ student_id, memorization: { none: false, text: '', range: {from_surah:null,from_ayah:null,to_surah:null,to_ayah:null} }, revision: { none: false, text: '', range: {from_surah:null,from_ayah:null,to_surah:null,to_ayah:null} }, note: '' });
 const monthlyAmounts = [['memorization', 'الحفظ'], ['revision', 'المراجعة']];
 // A written amount saved as free text, without start and end verses.
-export const monthlyFreeText = value => value?.none === false && typeof value.text === 'string' && !!value.text.trim() && (!value.range || typeof value.range !== 'object');
+export const monthlyFreeText = value => value?.none === false && typeof value.text === 'string' && !!value.text.trim() && (!value.range || typeof value.range !== 'object') && !isSurahRevision(value);
 // requireRange: the school asked this teacher, for this month, to give start and end verses
 // instead of free text. Legacy free-written amounts then count as incomplete.
-export function monthlyProblem(row, {requireRange = false} = {}) {
+// periodTwo: the second period (report-periods.sql): memorization continues from the first period,
+// revision is a list of whole surahs. Amounts saved before that rule count as incomplete.
+export function monthlyProblem(row, {requireRange = false, periodTwo = false} = {}) {
   for (const [key, label] of monthlyAmounts) {
     const value = row?.[key];
     if (typeof value?.none !== 'boolean' || typeof value.text !== 'string' || value.text.length > 1000) return label;
     if (value.none ? value.text !== '' : !value.text.trim()) return label;
     if (!value.none && value.range && !validMonthlyRange(value.range)) return label;
+    if (!value.none && isSurahRevision(value) && (key !== 'revision' || value.range || !validSurahList(value.surahs) || !value.surahs.length)) return label;
     if (requireRange && monthlyFreeText(value)) return label;
+    if (periodTwo && !value.none && value.absent !== true) {
+      if (key === 'revision' && !isSurahRevision(value)) return label;
+      if (key === 'memorization' && (!value.range || periodTwoMemorizationProblem(value))) return label;
+    }
   }
   return typeof row.note !== 'string' || row.note.length > 500 ? 'الملاحظة' : '';
 }
@@ -24,6 +33,7 @@ export function monthlyDraftProblem(row) {
       if (value.text) return label;
       continue;
     }
+    if (isSurahRevision(value)) { if (key !== 'revision' || Object.hasOwn(value, 'range') || !validSurahList(value.surahs)) return label; continue; }
     if (!Object.hasOwn(value, 'range')) continue;
     const range = value.range;
     if (!range || typeof range !== 'object' || Array.isArray(range)) return label;
@@ -42,7 +52,12 @@ export function termMonths(term) {
   for(let i=0;i<4;i++){months.push(date.toISOString().slice(0,10));date.setUTCMonth(date.getUTCMonth()+1);}
   return months;
 }
-export const monthlyLabel = (term, month) => ['الشهر الأول','الشهر الثاني','الشهر الثالث','الشهر الرابع'][termMonths(term).indexOf(month)] || 'تقرير شهري';
+// Report periods (report-periods.sql): the first two months are the first period; the third month
+// holds the second period; the fourth month is not used.
+export const monthlyLabel = (term, month) => ['الفترة الأولى · الشهر الأول','الفترة الأولى · الشهر الثاني','الفترة الثانية','الشهر الرابع'][termMonths(term).indexOf(month)] || 'تقرير الفترة';
+export const reportMonths = term => termMonths(term).slice(0, 3);
+export const periodOneMonths = term => termMonths(term).slice(0, 2);
+export const isPeriodTwo = (term, month) => !!month && termMonths(term)[2] === month;
 export function validMonthlyRange(r) {
  const from=SURAHS.find(s=>s.number===r?.from_surah),to=SURAHS.find(s=>s.number===r?.to_surah);
  return !!from && !!to && Number.isInteger(r.from_ayah)&&r.from_ayah>=1&&r.from_ayah<=from.verses&&Number.isInteger(r.to_ayah)&&r.to_ayah>=1&&r.to_ayah<=to.verses&&(r.from_surah!==r.to_surah||r.from_ayah<=r.to_ayah);

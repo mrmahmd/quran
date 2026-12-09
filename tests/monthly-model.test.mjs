@@ -36,7 +36,7 @@ test('teacher-written amounts cannot be empty or hidden behind none', () => {
 test('four ordinal periods are independent of term length',()=>{
  const term={starts_on:'2026-12-27',ends_on:'2027-01-01'};
  assert.deepEqual(termMonths(term),['2026-12-01','2027-01-01','2027-02-01','2027-03-01']);
- assert.deepEqual(termMonths(term).map(m=>monthlyLabel(term,m)),['الشهر الأول','الشهر الثاني','الشهر الثالث','الشهر الرابع']);
+ assert.deepEqual(termMonths(term).map(m=>monthlyLabel(term,m)),['الفترة الأولى · الشهر الأول','الفترة الأولى · الشهر الثاني','الفترة الثانية','الشهر الرابع']);
 });
 test('all 114 surahs enforce ayah boundaries',()=>{
  assert.equal(SURAHS.length,114);

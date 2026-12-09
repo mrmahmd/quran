@@ -12,16 +12,20 @@ import { foldOpen, foldClose, foldSection, bindFoldMemory } from './fold-section
 import {notePlaceholder, teacherComparisonText, whatsappLink, whatsappNumber} from './whatsapp-message.mjs?v=2';
 import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
 import {mountDashboardIdentity} from './dashboard-identity.mjs?v=monthly-reading5';
-import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=monthly-range1';
+import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=periods1';
 import {teacherWeeks} from './teacher-week-model.mjs?v=breaks1';
-import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=except1';
-import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=class-history1';
+import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=periods1';
+import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=periods1';
 import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=class-history2';
 import { bindChartTooltips, barDotChart, columnChart, sparkline } from './comparison-charts.mjs?v=3';
-import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, rosterMonth, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges } from './monthly-model.mjs?v=except1';
+import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, rosterMonth, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges, reportMonths, periodOneMonths, isPeriodTwo } from './monthly-model.mjs?v=periods1';
+import { startMemorization, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods1';
+import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision-surahs.mjs?v=periods1';
+import { periodOneRows, CONTINUITY_LABELS } from './period-one-model.mjs?v=periods1';
+import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods1';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=order1';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=except1';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=periods1';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
@@ -47,6 +51,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   let terms = [], teachers = [], termId = '', teacherId = account.username || '', week = '', view = account.role === 'admin' ? 'reports' : 'home';
   let classChanges = [], classChangesLoaded = false, rosterExceptions = [], teacherPhones = new Map(), context = { students: [], reviews: [], evaluations: [], honors: [] }, overview = null, weekStates = [], monthStates = [], monthlyOverview = {reports:[],entries:[],students:[]};
   let loadedMonthlyScope = '';
+  // Second period: student id -> where memorization continues (report-periods.sql).
+  let continuations = new Map(), periodOneView = false, periodOneData = null;
   let scores = new Map(), dirty = false, honorDirty = false, knightDirty = false, busy = false, generation = 0, monthlyDirty = false, month = '', monthlyData = { report: null, entries: [] }, monthlyRows = new Map(), champions = [], chosenKnight = '', selectedHonors = new Set(), khairkomData = { sets: [], rows: [], students: [] }, nominatedStudents = new Map(), identityNumbers = new Map(), nominationDirty = false;
   let messageTimer, editingStudent = '', rosterDirty = false, monthlyTeacherFilter = null, monthlyStudentFilter = 'pending';
   let nominationSaveReceipt = null, rosterRequests = [], requestFilter = 'pending', rosterPollTimer, rosterPolling=false, dashboardClosed=false;
@@ -458,10 +464,14 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   // joined at the change have that month with their former teacher (class-change.mjs).
   const monthlyHistoryOnly = () => monthHistoryOnly(classChanges, teacherId, month);
   const monthlyRosterOptions = () => ({ historyOnly: monthlyHistoryOnly(), month: rosterMonth(rosterExceptions, teacherId, month) });
-  const monthlyOverviewData = () => ({ ...monthlyOverview, classChanges, rosterExceptions, month });
+  const monthlyOverviewData = () => ({ ...monthlyOverview, classChanges, rosterExceptions, month, periodTwo: isPeriodTwo(selectedTerm(), month) });
   const monthlyStudents = () => context.students.filter(student => (student.active && !monthlyHistoryOnly() && joinedByMonthEnd(student, rosterMonth(rosterExceptions, teacherId, month))) || monthlyData.entries.some(row => row.student_id === student.id));
   const monthlyScope = () => JSON.stringify([teacherId, termId, month]);
   const monthOpen = () => monthStates.find(r=>r.month_start===month)?.is_open!==false;
+  const inPeriodOne = () => periodOneMonths(selectedTerm()).includes(month);
+  const workflowMonths = () => inPeriodOne() ? periodOneMonths(selectedTerm()) : [month];
+  const workflowOpen = () => workflowMonths().some(value => monthStates.find(r=>r.month_start===value)?.is_open!==false);
+  const workflowLabel = () => inPeriodOne() ? 'الفترة الأولى (الشهران الأول والثاني)' : monthLabel(month);
   const monthlyReadonly = () => readOnly || loadedMonthlyScope !== monthlyScope() || admin || ['monthlyReport','monthlyProgress'].includes(view) || !monthOpen() || !selectedTerm()?.active || teacherId !== account.username;
   function loadMonthlyRows() {
     monthlyRows = mergeMonthlyRoster(context.students, monthlyData.entries, [], monthlyRosterOptions());
@@ -480,8 +490,9 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   async function refreshMonthlyRoster() {
     const targetTeacher=teacherId,targetTerm=termId,targetMonth=month,scope=monthlyScope();
     const preserve=monthlyDirty && loadedMonthlyScope===scope;
-    const [fresh,saved,access,summary]=await Promise.all([repo.context(targetTeacher,targetTerm),preserve?Promise.resolve(monthlyData):repo.monthly(targetTeacher,targetTerm,targetMonth),repo.monthStates(targetTerm),monthlyReader&&monthlyOverviewMode()?repo.monthlyOverview(targetTerm,targetMonth):Promise.resolve(null)]);
+    const [fresh,saved,access,summary,nextStarts]=await Promise.all([repo.context(targetTeacher,targetTerm),preserve?Promise.resolve(monthlyData):repo.monthly(targetTeacher,targetTerm,targetMonth),repo.monthStates(targetTerm),monthlyReader&&monthlyOverviewMode()?repo.monthlyOverview(targetTerm,targetMonth):Promise.resolve(null),fetchContinuations()]);
     if(scope!==monthlyScope())return false;
+    continuations=nextStarts;
     loadedMonthlyScope=scope;
     monthlyDirty=preserve;
     context.students=fresh.students;monthlyData=saved;monthStates=access;if(summary)monthlyOverview=summary;
@@ -490,7 +501,115 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   const monthLabel = value => monthlyLabel(selectedTerm(),value);
   // Set by the school per teacher and month (monthly_range_requirements); the database enforces it too.
-  const rangeOpt = () => ({requireRange: monthlyData.rangeRequired === true});
+  const periodTwo = () => isPeriodTwo(selectedTerm(), month);
+  const rangeOpt = () => ({requireRange: monthlyData.rangeRequired === true, periodTwo: periodTwo()});
+  const loadsContinuations = () => periodTwo() && !admin && !readOnly && teacherId === account.username && !!termId;
+  async function fetchContinuations() {
+    if (!loadsContinuations()) return new Map();
+    return new Map(Object.entries(await repo.memorizationContinuations(teacherId, termId) || {}));
+  }
+  // New second-period rows start from the student's last point (no unsaved-change flag: nothing was typed).
+  function applyPeriodTwoStarts() {
+    if (!periodTwo() || monthlyReadonly()) return;
+    for (const [id, row] of monthlyRows) {
+      const c = continuations.get(id);
+      if (!c || monthlyAbsent(row) || !needsStart(row.memorization) || c.state === 'choose') continue;
+      monthlyRows.set(id, { ...row, memorization: startMemorization(c) });
+    }
+  }
+  // The report-month picker: the first period (both months together, or each month) and the second period.
+  function periodSelect({ combined = false } = {}) {
+    const options = [
+      ...(combined ? [['period-one', 'الفترة الأولى · الشهرين معًا']] : []),
+      ...reportMonths(selectedTerm()).map(value => [value, monthLabel(value)]),
+    ];
+    const current = combined && periodOneView ? 'period-one' : month;
+    return `<label>الفترة<select id="month-select">${options.map(([value, label]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
+  }
+  const ringTargets = () => [...monthlyRows].filter(([,row]) => !monthlyAbsent(row) && !row.revision.none);
+  // One student's surahs to every present student, after the teacher confirms.
+  async function applyRevisionToAll(sourceId, revision) {
+    const scope=monthlyScope(), source=monthlyStudents().find(s=>s.id===sourceId);
+    const targets=ringTargets().filter(([id])=>id!==sourceId);
+    if(!targets.length){notify('لا يوجد طلاب آخرون حاضرون لتطبيق السور عليهم.',true);return false;}
+    const different=targets.filter(([,row])=>(row.revision.surahs||[]).length&&JSON.stringify(row.revision.surahs)!==JSON.stringify(revision.surahs)).length;
+    const message=`ستُطبَّق سور مراجعة الطالب ${source?.full_name||''} (${revision.text}) على ${targets.length} من طلاب الحلقة.${different?` منهم ${different} لهم سور مختلفة مختارة من قبل وستُستبدل.`:''} الطلاب الغائبون ومن اختير لهم «لا توجد مراجعة» لن يتغيروا. يمكنك بعدها تعديل أي طالب من بطاقته.`;
+    if(!await confirm('تطبيق السور على كل الطلاب؟',message,'نعم، طبّق على الجميع'))return false;
+    if(scope!==monthlyScope()||monthlyReadonly())return false;
+    for(const [id,row] of targets)monthlyRows.set(id,{...row,revision:structuredClone(revision)});
+    markMonthlyChanged();renderMonthly();notify(`تم تطبيق السور على ${targets.length} من الطلاب. راجع الاستثناءات ثم احفظ التقرير.`);
+    return true;
+  }
+  function markMonthlyChanged() { monthlyDirty=true; const state=root.querySelector('#monthly-save-state'); if(state)state.textContent='تغييرات لم تُحفظ بعد'; }
+  // Live update while typing an ayah number: only the status line and the finish button change.
+  function refreshPeriodTwoCard(id) {
+    const card=root.querySelector(`[data-monthly-student="${id}"]`), row=monthlyRows.get(id);
+    if(!card||!row)return;
+    const status=card.querySelector('.p2-status-wrap'); if(status)status.innerHTML=memorizationStatusMarkup(row.memorization);
+    const finish=card.querySelector('[data-finish-monthly]'); if(finish)finish.disabled=!!monthlyProblem(row,rangeOpt());
+    updateMonthlyProgress();
+  }
+  function updatePeriodTwoPoint(input, rerender) {
+    const id=input.closest('[data-monthly-student]').dataset.monthlyStudent, row=monthlyRows.get(id);
+    const side=input.dataset.p2From?'from':'to', part=input.dataset.p2From||input.dataset.p2To;
+    const memorization=structuredClone(row.memorization);
+    memorization.range||={from_surah:null,from_ayah:null,to_surah:null,to_ayah:null};
+    memorization.range[`${side}_${part}`]=input.value===''?null:Number(input.value);
+    if(part==='surah'){const max=SURAHS[memorization.range[`${side}_surah`]-1]?.verses;const ayah=memorization.range[`${side}_ayah`];if(max&&ayah>max)memorization.range[`${side}_ayah`]=null;}
+    memorization.text=monthlyRangeText(memorization.range)||'';
+    monthlyRows.set(id,{...row,memorization});markMonthlyChanged();
+    if(rerender){renderMonthly();root.querySelector(`[data-monthly-student="${id}"] [data-p2-${side}="ayah"]`)?.focus();}
+    else refreshPeriodTwoCard(id);
+  }
+  // The surah picker: one student, or the whole ring (step 1).
+  function openSurahPicker({ studentId=null } = {}) {
+    const scope=monthlyScope(), ring=!studentId, student=studentId&&monthlyStudents().find(s=>s.id===studentId);
+    const current=ring?[]:(monthlyRows.get(studentId)?.revision.surahs||[]);
+    const modal=document.createElement('dialog');
+    modal.className='monthly-bulk-dialog p2-picker-dialog';
+    modal.setAttribute('aria-label','اختيار سور المراجعة');
+    modal.innerHTML=surahPickerMarkup({title:ring?'سور مراجعة الحلقة في الفترة الثانية':student?.full_name||'', subtitle:ring?'تُطبّق على كل الطلاب الحاضرين؛ وتعدّل الاستثناءات من بطاقة كل طالب.':'اختر السور كاملة التي راجعها الطالب في الفترة الثانية.', selected:current, ring, targets:ringTargets().filter(([id])=>id!==studentId).length});
+    const boxes=[...modal.querySelectorAll('.p2-surah input')];
+    const chosen=()=>normalizeSurahs(boxes.filter(b=>b.checked).map(b=>Number(b.value)));
+    const count=()=>{modal.querySelector('.p2-picker-count').textContent=pickerCountText(chosen());modal.querySelector('.bulk-error').textContent='';};
+    modal.addEventListener('close',()=>modal.remove(),{once:true});
+    modal.addEventListener('change',count);
+    modal.addEventListener('input',event=>{
+      if(!event.target.hasAttribute('data-p2-search'))return;
+      const term=event.target.value.trim().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه');
+      modal.querySelectorAll('.p2-surah').forEach(label=>{label.hidden=!!term&&!label.dataset.name.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').includes(term);});
+      modal.querySelectorAll('.p2-juz').forEach(set=>{set.hidden=![...set.querySelectorAll('.p2-surah')].some(l=>!l.hidden);});
+    });
+    modal.addEventListener('click',event=>{
+      if(event.target.closest('[data-p2-cancel]')){modal.close();return;}
+      const juz=event.target.closest('[data-p2-juz-all]');
+      if(juz){const inputs=[...modal.querySelectorAll(`[data-p2-juz="${juz.dataset.p2JuzAll}"] input`)];const all=inputs.every(i=>i.checked);inputs.forEach(i=>i.checked=!all);count();return;}
+      if(event.target.closest('[data-p2-clear]')){boxes.forEach(b=>b.checked=false);count();return;}
+      if(event.target.closest('[data-p2-quick-apply]')){
+        const from=Number(modal.querySelector('[data-p2-quick="from"]').value),to=Number(modal.querySelector('[data-p2-quick="to"]').value);
+        if(!from||!to){modal.querySelector('.bulk-error').textContent='اختر سورة البداية وسورة النهاية.';return;}
+        const [a,b]=[Math.min(from,to),Math.max(from,to)];boxes.forEach(box=>{const n=Number(box.value);if(n>=a&&n<=b)box.checked=true;});count();
+      }
+    });
+    modal.querySelector('form').addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(scope!==monthlyScope()||monthlyReadonly()){modal.close();return;}
+      const list=chosen();
+      if(!list.length){modal.querySelector('.bulk-error').textContent=ring?'اختر سورة واحدة على الأقل.':'اختر سورة واحدة على الأقل، أو أغلق النافذة واختر «لا توجد مراجعة».';return;}
+      const revision=revisionFromSurahs(list);
+      if(ring){
+        const overwrite=modal.querySelector('[data-p2-overwrite]')?.checked;let applied=0;
+        for(const [id,row] of ringTargets()){if(!overwrite&&(row.revision.surahs||[]).length)continue;monthlyRows.set(id,{...row,revision:structuredClone(revision)});applied++;}
+        modal.close();markMonthlyChanged();renderMonthly();
+        notify(applied?`تم تطبيق سور الحلقة على ${applied} من الطلاب. عدّل الاستثناءات ثم احفظ التقرير.`:'لم يتغير شيء: كل الطلاب لهم سور مختارة. فعّل «استبدال» لتغييرها.');
+      } else {
+        const toAll=modal.querySelector('[data-p2-apply-all-check]')?.checked;
+        monthlyRows.set(studentId,{...monthlyRows.get(studentId),revision});modal.close();markMonthlyChanged();renderMonthly();
+        if(toAll)await applyRevisionToAll(studentId,revision);
+      }
+    });
+    document.body.append(modal);count();modal.showModal();modal.querySelector('[data-p2-search]')?.focus();
+  }
   const monthlyRangeNotice = () => `<section class="monthly-range-required" role="note"><strong>مطلوب في ${monthLabel(month)}: تحديد الآيات</strong><p>اكتب حفظ ومراجعة كل طالب بتحديد سورة وآية البداية وسورة وآية النهاية. المقدار المكتوب نصًا حرًا لا يُحتسب مكتملًا؛ اضغط «تحديد السور والآيات» تحته لتحويله ثم احفظ.</p></section>`;
   function monthlyRangeFields(range, fieldAttribute) {
     const fields = [['from','البداية'],['to','النهاية']].map(([side,title]) => {
@@ -502,6 +621,12 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   function monthlySection(student, kind, label) {
     const row=monthlyRows.get(student.id)[kind];
+    if (periodTwo()) {
+      const readonlyNow=monthlyReadonly();
+      const body=kind==='memorization'?memorizationBlock({value:row,continuation:continuations.get(student.id),readonly:readonlyNow}):revisionBlock({value:row,readonly:readonlyNow});
+      const noneLabel=kind==='memorization'?'لم يحفظ جديدًا في الفترة الثانية':'لا توجد مراجعة في الفترة الثانية';
+      return `<section class="monthly-section ${kind} p2-section" data-monthly-section="${kind}"><h4>${kind==='memorization'?'الحفظ الجديد':'سور المراجعة'}</h4><label class="none-choice"><input type="checkbox" data-monthly-none="${kind}" ${row.none?'checked':''} ${readonlyNow?'disabled':''}>${noneLabel}</label>${body}</section>`;
+    }
     let amount;
     if (row.none) amount='<p class="zero-report">لا يوجد مقدار مسجّل لهذا الشهر.</p>';
     else if (rangeOpt().requireRange && monthlyFreeText(row)) amount=`<div class="monthly-copy-summary monthly-legacy-required"><strong>مقدار مكتوب نصًا — يحتاج تحديد الآيات</strong><p>${esc(row.text)}</p></div><button type="button" class="monthly-copy-button" data-monthly-convert="${kind}">تحديد السور والآيات</button>`;
@@ -557,7 +682,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   function renderMonthlyProgress() {
     if (loadedMonthlyScope !== monthlyScope()) { renderMonthlyLoadError(); return; }
-    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">متابعة الشهر</p><h2>إنجاز التقارير الشهرية</h2><p>متابعة اكتمال التقارير وفتح الشهر أو إغلاقه. لقراءة مقادير الحفظ والمراجعة افتح تقارير الحفظ الشهرية.</p></div><button class="teal-button" data-view="${admin?'monthly':'monthlyReport'}">▤ عرض تقارير الحفظ</button></div><div class="monthly-toolbar"><label>الشهر<select id="month-select">${termMonths(selectedTerm()).map(value=>`<option value="${value}" ${month===value?'selected':''}>${monthLabel(value)}</option>`).join('')}</select></label><button class="light-button" id="refresh-monthly-roster">↻ تحديث الإنجاز</button></div>${monthWorkflow()}${monthlyAdminSummary()}`;
+    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">متابعة الفترات</p><h2>إنجاز تقارير الحفظ والمراجعة</h2><p>متابعة اكتمال التقارير وفتح الفترة أو إغلاقها. لقراءة مقادير الحفظ والمراجعة افتح تقارير الحفظ الشهرية.</p></div><button class="teal-button" data-view="${admin?'monthly':'monthlyReport'}">▤ عرض تقارير الحفظ</button></div><div class="monthly-toolbar">${periodSelect()}<button class="light-button" id="refresh-monthly-roster">↻ تحديث الإنجاز</button></div>${monthWorkflow()}${monthlyAdminSummary()}`;
   }
   function openWhatsappMessage(username, months = []) {
     const row = teachers.find(t => t.username === username);
@@ -596,10 +721,11 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       { key: 'all', color: 'aqua', title: 'نسبة إنجاز المعلمين', value: `${p.percent}%`, detail: `${p.completed} من ${p.total} معلمًا لديهم طلاب` },
       { key: 'complete', color: 'mint', title: 'معلمون انتهوا', value: p.completed, detail: 'تقارير مكتملة ومحفوظة' },
       { key: 'draft', color: 'amber', title: 'تقارير جزئية', value: p.partial, detail: 'تقارير محفوظة تحتاج استكمالًا' },
-      { key: 'missing', color: 'lilac', title: 'لم يحفظوا تقريرًا', value: p.pending, detail: 'لا يوجد تقرير محفوظ لهذا الشهر' },
+      { key: 'missing', color: 'lilac', title: 'لم يحفظوا تقريرًا', value: p.pending, detail: 'لا يوجد تقرير محفوظ لهذه الفترة' },
+      ...(periodTwo() ? [{ key: 'review', color: 'rose', title: 'تحتاج مراجعة', value: p.review, detail: 'بداية حفظ مغيّرة أو مقدار كبير جدًا' }] : []),
     ];
     const active = categories.find(category => category.key === monthlyTeacherFilter);
-    const visible = active ? p.rows.filter(t => active.key === 'all' ? t.status !== 'empty' : t.status === active.key) : [];
+    const visible = active ? p.rows.filter(t => active.key === 'all' ? t.status !== 'empty' : active.key === 'review' ? t.period?.review.length : t.status === active.key) : [];
     const heading = active?.key === 'all' ? 'المعلمون الذين لديهم طلاب' : active?.title;
     return `<section class="monthly-admin-summary">
       <div class="monthly-admin-hero"><div><span>متابعة إنجاز المعلمين</span><h2>${monthLabel(month)}</h2>
@@ -621,12 +747,25 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
           <small>${esc(t.ring_name || t.class_name)}</small>
           <strong>${t.percent}%</strong><progress max="100" value="${t.percent}" aria-label="نسبة اكتمال تقرير ${esc(t.full_name)}"></progress>
           <span>${t.completed} من ${nStudents(t.total)} · عرض تفاصيل الحلقة ←</span>
-        </button>`).join('')}</div>` : active ? '<p class="monthly-empty-group">لا يوجد معلمون في هذه الحالة للشهر المختار.</p>' : ''}
+          ${t.period?.review.length ? `<span class="p2-review-badge">⚑ ${t.period.review.length} تحتاج مراجعة</span>` : ''}
+        </button>`).join('')}</div>` : active ? '<p class="monthly-empty-group">لا يوجد معلمون في هذه الحالة للفترة المختارة.</p>' : ''}
+        ${active?.key === 'review' ? periodTwoReviewList(visible) : ''}
       </section>
+      ${periodTwo() ? periodTwoTeacherTable(p.rows.filter(t => t.status !== 'empty')) : ''}
     </section>`;
   }
+  function periodTwoReviewList(rows) {
+    return `<div class="p2-review-list">${rows.map(t => `<h4>${esc(t.full_name)}</h4><ul>${t.period.review.map(r => `<li><b>${esc(r.name)}</b>: ${r.flags.map(esc).join('، ')}</li>`).join('')}</ul>`).join('')}</div>`;
+  }
+  function periodTwoTeacherTable(rows) {
+    const n = value => new Intl.NumberFormat('ar-EG').format(value);
+    return `<section class="p2-teacher-table" aria-labelledby="p2-table-title"><h3 id="p2-table-title">ملخص الفترة الثانية لكل معلم</h3>
+      <div class="table-scroll"><table><thead><tr><th>المعلم</th><th>الحلقة</th><th>الإنجاز</th><th>آيات الحفظ الجديد</th><th>آيات المراجعة</th><th>تحتاج مراجعة</th></tr></thead>
+      <tbody>${rows.map(t => `<tr><td><button type="button" class="p2-link" data-monthly-teacher="${esc(t.username)}">${esc(t.full_name)}</button></td><td>${esc(t.ring_name || t.class_name)}</td><td>${t.completed} / ${t.total}</td><td>${n(t.period?.memorization || 0)}</td><td>${n(t.period?.revision || 0)}</td><td>${t.period?.review.length ? `⚑ ${t.period.review.length}` : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
+  }
   function monthWorkflow() {
-    return `<section class="month-workflow ${monthOpen()?'':'closed'}"><div><strong>${monthLabel(month)} · ${monthOpen()?'مفتوح أمام المعلمين':'مغلق من الإدارة'}</strong><p>${monthOpen()?'يمكن للمعلمين إدخال التقارير وحفظها وتعديلها.':'التقارير المحفوظة متاحة للعرض؛ الإدخال والحفظ متوقفان حتى إعادة فتح الشهر.'}</p></div>${admin?`<button type="button" class="week-toggle ${monthOpen()?'':'closed'}" id="toggle-month-workflow" role="switch" aria-checked="${monthOpen()}" aria-label="${monthOpen()?'إغلاق':'فتح'} الشهر أمام جميع المعلمين" ${selectedTerm()?.active?'':'disabled'}><span class="week-toggle-track"><i></i></span><b>${monthOpen()?'مفتوح':'مغلق'}</b></button>`:''}</section>`;
+    const open=admin?workflowOpen():monthOpen();
+    return `<section class="month-workflow ${open?'':'closed'}"><div><strong>${workflowLabel()} · ${open?'مفتوحة أمام المعلمين':'مغلقة من الإدارة'}</strong><p>${open?'يمكن للمعلمين إدخال التقارير وحفظها وتعديلها.':'التقارير المحفوظة متاحة للعرض؛ الإدخال والحفظ متوقفان حتى إعادة فتح الفترة.'}${admin&&inPeriodOne()?' مفتاح واحد يفتح الشهرين معًا أو يغلقهما.':''}</p></div>${admin?`<button type="button" class="week-toggle ${open?'':'closed'}" id="toggle-month-workflow" role="switch" aria-checked="${open}" aria-label="${open?'إغلاق':'فتح'} ${workflowLabel()} أمام جميع المعلمين" ${selectedTerm()?.active?'':'disabled'}><span class="week-toggle-track"><i></i></span><b>${open?'مفتوحة':'مغلقة'}</b></button>`:''}</section>`;
   }
   const monthlyFinished = id => monthlySavedComplete(monthlyRows.get(id),monthlyData.entries.find(row=>row.student_id===id),rangeOpt());
   const savedMonthlyProgress = () => monthlyProgress(mergeMonthlyRoster(context.students,monthlyData.entries,[],monthlyRosterOptions()).values(),rangeOpt());
@@ -635,12 +774,51 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     const total=monthlyStudents().length,done=monthlyStudents().filter(s=>monthlyFinished(s.id)).length;
     return `<div class="monthly-student-filters" role="group" aria-label="عرض طلاب التقرير"><button type="button" data-monthly-filter="pending" aria-pressed="${monthlyStudentFilter==='pending'}">بانتظار الاستكمال أو الحفظ <b>${total-done}</b></button><button type="button" data-monthly-filter="complete" aria-pressed="${monthlyStudentFilter==='complete'}">مكتمل ومحفوظ <b>${done}</b></button><button type="button" data-monthly-filter="all" aria-pressed="${monthlyStudentFilter==='all'}">جميع الطلاب <b>${total}</b></button></div><p class="monthly-finish-hint">احفظ بيانات طالب واحد من بطاقته، أو اضغط زر حفظ التقرير لحفظ كل المدخلات دفعة واحدة.</p>`;
   }
-  function renderMonthly() { renderMonthlyPage(); injectClassChangeNotice(); }
+  function renderMonthly() { applyPeriodTwoStarts(); renderMonthlyPage(); injectClassChangeNotice(); }
+  // The first period as one report: each student from the start of month 1 to the end of month 2.
+  async function loadPeriodOne() {
+    const [a, b] = periodOneMonths(selectedTerm()), scope = JSON.stringify([teacherId, termId]);
+    const [first, second, fresh] = await Promise.all([repo.monthly(teacherId, termId, a), repo.monthly(teacherId, termId, b), repo.context(teacherId, termId)]);
+    if (scope !== JSON.stringify([teacherId, termId]) || !periodOneView) return;
+    context.students = fresh.students;
+    periodOneData = { scope, rows: periodOneRows(first.entries, second.entries), saved: [!!first.report, !!second.report] };
+    render();
+  }
+  function periodOneCell(value) {
+    if (value.state === 'absent') return { text: 'غائب', count: '—' };
+    if (value.state === 'none') return { text: 'لا يوجد', count: '٠' };
+    if (value.state === 'missing') return { text: 'لم يُسجّل', count: '—' };
+    return { text: value.label, count: value.count === null ? 'مكتوب نصًا' : new Intl.NumberFormat('ar-EG').format(value.count) };
+  }
+  function renderPeriodOnePage() {
+    if (periodOneData?.scope !== JSON.stringify([teacherId, termId])) {
+      content.innerHTML = '<div class="empty-state"><h2>جارٍ تحميل الفترة الأولى…</h2></div>';
+      // Another load is running: try again when it ends instead of staying on the loading message.
+      if (busy) setTimeout(() => { if (periodOneView && periodOneData?.scope !== JSON.stringify([teacherId, termId])) render(); }, 600);
+      else action(loadPeriodOne, '');
+      return;
+    }
+    const students = context.students.filter(s => periodOneData.rows.has(s.id)).sort((x, y) => x.full_name.localeCompare(y.full_name, 'ar'));
+    const reviewer = admin;
+    const rows = students.map((s, i) => {
+      const r = periodOneData.rows.get(s.id), m = periodOneCell(r.memorization), v = periodOneCell(r.revision);
+      const note = reviewer && r.memorization.needsReview ? `<small class="p1-review">⚑ ${esc(CONTINUITY_LABELS[r.memorization.continuity] || 'تحتاج تأكيدًا')}</small>` : '';
+      return `<tr><td>${i + 1}</td><th scope="row">${esc(s.full_name)}</th><td>${esc(m.text)}${note}</td><td>${m.count}</td><td>${esc(v.text)}</td><td>${v.count}</td></tr>`;
+    }).join('');
+    const review = reviewer ? students.filter(s => periodOneData.rows.get(s.id).memorization.needsReview).length : 0;
+    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">تقرير الفترة الأولى</p><h2>الفترة الأولى · الشهران معًا</h2><p>لكل طالب: من أين بدأ في الشهر الأول وإلى أين وصل في نهاية الشهر الثاني، وعدد الآيات بدون تكرار.</p></div></div>
+      <div class="monthly-toolbar">${periodSelect({combined:true})}${monthlyOverviewMode()&&!admin?monthlyReaderPicker():''}<button class="light-button" type="button" id="print-period-one">▤ طباعة التقرير</button><span>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</span></div>
+      <div class="print-heading"><h2>تقرير الفترة الأولى</h2><p>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</p></div>
+      ${periodOneData.saved.some(Boolean) ? `${review ? `<p class="p1-review-summary">⚑ ${review} من الطلاب يحتاج حفظهم تأكيدًا بين الشهرين (يظهر للإدارة فقط).</p>` : ''}
+      <div class="table-scroll p1-table"><table><thead><tr><th>#</th><th>الطالب</th><th>الحفظ في الفترة الأولى</th><th>آيات الحفظ</th><th>المراجعة في الفترة الأولى</th><th>آيات المراجعة</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : empty('لا توجد تقارير محفوظة للفترة الأولى', 'لم يُحفظ تقرير للشهر الأول أو الثاني لهذه الحلقة.')}`;
+  }
   function renderMonthlyPage() {
+    if (periodOneView) { renderPeriodOnePage(); return; }
     savePlace();
     if (loadedMonthlyScope !== monthlyScope()) { renderMonthlyLoadError(); return; }
     const savedComplete = monthlyData.report && savedMonthlyProgress().complete;
-    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">التقرير الشهري</p><h2>${monthlyOverviewMode()?'تقارير الحفظ والمراجعة الشهرية':'رحلة الحفظ والمراجعة'}</h2><p>${monthlyOverviewMode()?'اختر الشهر والمعلم لعرض مقدار حفظ ومراجعة كل طالب مباشرة، ثم اطبع تقرير الحلقة.':'اختر سورة البداية والنهاية وأرقام الآيات لكل طالب، أو اختر «لا يوجد». يمكنك تعديل التقرير بعد حفظه؛ وتظهر آخر نسخة محفوظة عند الإدارة.'}</p></div><span class="status-pill teal-status">${monthlyData.report ? savedComplete ? '✓ تقرير مكتمل ومحفوظ' : '◷ مسودة محفوظة · غير مكتملة' : monthlyOverviewMode()?'لم يُرسل تقرير':'تقرير جديد'}</span></div><div class="monthly-toolbar"><label>الشهر<select id="month-select">${termMonths(selectedTerm()).map(value => `<option value="${value}" ${month === value ? 'selected' : ''}>${monthLabel(value)}</option>`).join('')}</select></label>${monthlyOverviewMode()&&!admin?monthlyReaderPicker():''}${!monthlyReadonly() ? '<button class="teal-button" type="button" id="bulk-monthly" '+(!monthlyRows.size?'disabled':'')+'>⇄ تطبيق مقدار على عدة طلاب</button>' : ''}<button type="button" class="light-button" id="refresh-monthly-roster">↻ تحديث قائمة الطلاب</button><button class="light-button" id="print-monthly">▤ طباعة التقرير</button><span>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</span></div><div class="print-heading"><h2>التقرير الشهري — ${monthLabel(month)}</h2><p>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</p></div>${!monthlyOverviewMode()?monthWorkflow():''}${!monthlyOverviewMode()&&rangeOpt().requireRange?monthlyRangeNotice():''}${monthlyOverviewMode()?monthlyReadingHeading({teacher:teacher(),label:monthLabel(month)}):''}${!monthlyOverviewMode()?monthlyProgressCard():''}${monthlyReadonly() ? monthlyData.report ? monthlyReadingSection() : empty('لم يُرسل تقرير هذا الشهر بعد', monthlyOverviewMode()?'لا يوجد تقرير محفوظ لهذه الحلقة في الشهر المختار.':monthOpen()?'سيظهر تقرير الحلقة هنا بعد حفظه بواسطة المعلم.':'هذا الشهر مغلق. يمكنك إعداد التقرير بعد أن تفتحه الإدارة.') : ` ${monthlyStudentFilters()}<div class="monthly-grid">${monthlyFilteredStudents().map(student => `<article class="monthly-card" data-monthly-student="${student.id}"><header><span class="student-avatar">${esc(student.full_name.slice(0, 1))}</span><h3>${esc(student.full_name)}</h3>${student.active ? '' : '<small>مؤرشف · تقرير محفوظ</small>'}</header><label class="monthly-absence"><input type="checkbox" data-monthly-absent ${monthlyAbsent(monthlyRows.get(student.id))?'checked':''}><span>غائب — لم يحضر</span></label>${monthlyAbsent(monthlyRows.get(student.id)) ? '<div class="monthly-absence-info">الطالب غائب؛ لا يُطلب له حفظ أو مراجعة، ولا يمنع اكتمال التقرير.</div>' : `${monthlySection(student, 'memorization', 'حفظ')}<button type="button" class="monthly-copy-button monthly-copy-revision" data-copy-revision="${student.id}">↓ نسخ الحفظ إلى المراجعة</button>${monthlySection(student, 'revision', 'مراجعة')}<label class="monthly-note">ملاحظة اختيارية<textarea data-monthly-note maxlength="500" rows="2" ${monthlyReadonly() ? 'disabled' : ''}>${esc(monthlyRows.get(student.id).note)}</textarea></label><button type="button" class="monthly-copy-button" data-copy-monthly="${student.id}">⇄ نسخ المقدار لطلاب آخرين</button>`}<button type="button" class="monthly-finish-button" data-finish-monthly="${student.id}" ${monthlyProblem(monthlyRows.get(student.id),rangeOpt())?'disabled':''}>✓ تم الانتهاء من الطالب</button></article>`).join('') || (monthlyRows.size?empty(monthlyStudentFilter==='pending'?'اكتمل تقرير الشهر لجميع الطلاب 🎉':'لا يوجد طلاب مكتملون محفوظون بعد',monthlyStudentFilter==='pending'?'يمكنك عرض المكتملين والرجوع لتعديلهم ما دام الشهر مفتوحًا.':'أكمل بيانات الطالب واضغط «تم الانتهاء من الطالب» لحفظه.') : empty('لا توجد أسماء في الحلقة', 'أضف الطلاب قبل إعداد التقرير الشهري.'))}</div><div class="print-only">${monthlyTable()}</div>`}<div class="save-bar"><span id="monthly-save-state">${monthlyReadonly() ? 'اطلاع فقط · آخر نسخة محفوظة لدى المعلم' : monthlyDirty ? 'تغييرات لم تُحفظ بعد' : 'حفظ واحد لجميع طلاب الحلقة'}</span>${!monthlyReadonly() ? `<button class="teal-button" id="save-monthly" ${!monthlyRows.size ? 'disabled' : ''}>${monthlyData.report ? '✓ حفظ التعديلات' : '✓ حفظ التقرير الشهري'}</button>` : '<span>عرض تقرير الحلقة المحفوظ</span>'}</div>`;
+    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">التقرير الشهري</p><h2>${monthlyOverviewMode()?'تقارير الحفظ والمراجعة الشهرية':'رحلة الحفظ والمراجعة'}</h2><p>${monthlyOverviewMode()?'اختر الشهر والمعلم لعرض مقدار حفظ ومراجعة كل طالب مباشرة، ثم اطبع تقرير الحلقة.':'اختر سورة البداية والنهاية وأرقام الآيات لكل طالب، أو اختر «لا يوجد». يمكنك تعديل التقرير بعد حفظه؛ وتظهر آخر نسخة محفوظة عند الإدارة.'}</p></div><span class="status-pill teal-status">${monthlyData.report ? savedComplete ? '✓ تقرير مكتمل ومحفوظ' : '◷ مسودة محفوظة · غير مكتملة' : monthlyOverviewMode()?'لم يُرسل تقرير':'تقرير جديد'}</span></div><div class="monthly-toolbar">${periodSelect({combined:true})}${monthlyOverviewMode()&&!admin?monthlyReaderPicker():''}${!monthlyReadonly() && !periodTwo() ? '<button class="teal-button" type="button" id="bulk-monthly" '+(!monthlyRows.size?'disabled':'')+'>⇄ تطبيق مقدار على عدة طلاب</button>' : ''}<button type="button" class="light-button" id="refresh-monthly-roster">↻ تحديث قائمة الطلاب</button><button class="light-button" id="print-monthly">▤ طباعة التقرير</button><span>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</span></div><div class="print-heading"><h2>التقرير الشهري — ${monthLabel(month)}</h2><p>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</p></div>${!monthlyOverviewMode()?monthWorkflow():''}${!monthlyOverviewMode()&&rangeOpt().requireRange?monthlyRangeNotice():''}${monthlyOverviewMode()?monthlyReadingHeading({teacher:teacher(),label:monthLabel(month)}):''}${!monthlyOverviewMode()?monthlyProgressCard():''}${periodTwo()&&!monthlyReadonly()?periodTwoHint():''}${monthlyReadonly() ? monthlyData.report ? monthlyReadingSection() : empty('لم يُرسل تقرير هذا الشهر بعد', monthlyOverviewMode()?'لا يوجد تقرير محفوظ لهذه الحلقة في الشهر المختار.':monthOpen()?'سيظهر تقرير الحلقة هنا بعد حفظه بواسطة المعلم.':'هذا الشهر مغلق. يمكنك إعداد التقرير بعد أن تفتحه الإدارة.') : ` ${monthlyStudentFilters()}<div class="monthly-grid">${monthlyFilteredStudents().map(student => `<article class="monthly-card" data-monthly-student="${student.id}"><header><span class="student-avatar">${esc(student.full_name.slice(0, 1))}</span><h3>${esc(student.full_name)}</h3>${student.active ? '' : '<small>مؤرشف · تقرير محفوظ</small>'}</header><label class="monthly-absence"><input type="checkbox" data-monthly-absent ${monthlyAbsent(monthlyRows.get(student.id))?'checked':''}><span>غائب — لم يحضر</span></label>${monthlyAbsent(monthlyRows.get(student.id)) ? '<div class="monthly-absence-info">الطالب غائب؛ لا يُطلب له حفظ أو مراجعة، ولا يمنع اكتمال التقرير.</div>' : `${monthlySection(student, 'memorization', 'حفظ')}${periodTwo()?'':`<button type="button" class="monthly-copy-button monthly-copy-revision" data-copy-revision="${student.id}">↓ نسخ الحفظ إلى المراجعة</button>`}${monthlySection(student, 'revision', 'مراجعة')}<label class="monthly-note">ملاحظة اختيارية<textarea data-monthly-note maxlength="500" rows="2" ${monthlyReadonly() ? 'disabled' : ''}>${esc(monthlyRows.get(student.id).note)}</textarea></label>${periodTwo()?'':`<button type="button" class="monthly-copy-button" data-copy-monthly="${student.id}">⇄ نسخ المقدار لطلاب آخرين</button>`}`}<button type="button" class="monthly-finish-button" data-finish-monthly="${student.id}" ${monthlyProblem(monthlyRows.get(student.id),rangeOpt())?'disabled':''}>✓ تم الانتهاء من الطالب</button></article>`).join('') || (monthlyRows.size?empty(monthlyStudentFilter==='pending'?'اكتمل تقرير الشهر لجميع الطلاب 🎉':'لا يوجد طلاب مكتملون محفوظون بعد',monthlyStudentFilter==='pending'?'يمكنك عرض المكتملين والرجوع لتعديلهم ما دام الشهر مفتوحًا.':'أكمل بيانات الطالب واضغط «تم الانتهاء من الطالب» لحفظه.') : empty('لا توجد أسماء في الحلقة', 'أضف الطلاب قبل إعداد التقرير الشهري.'))}</div><div class="print-only">${monthlyTable()}</div>`}<div class="save-bar"><span id="monthly-save-state">${monthlyReadonly() ? 'اطلاع فقط · آخر نسخة محفوظة لدى المعلم' : monthlyDirty ? 'تغييرات لم تُحفظ بعد' : 'حفظ واحد لجميع طلاب الحلقة'}</span>${!monthlyReadonly() ? `<button class="teal-button" id="save-monthly" ${!monthlyRows.size ? 'disabled' : ''}>${monthlyData.report ? '✓ حفظ التعديلات' : '✓ حفظ التقرير الشهري'}</button>` : '<span>عرض تقرير الحلقة المحفوظ</span>'}</div>`;
   }
   function monthlyProgressCard(){
     const p=savedMonthlyProgress();
@@ -1018,6 +1196,22 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     }
     const monthlyFilter=event.target.closest('[data-monthly-filter]');
     if(monthlyFilter&&!busy){monthlyStudentFilter=monthlyFilter.dataset.monthlyFilter;renderMonthly();return;}
+    const p2Card=event.target.closest('[data-monthly-student]');
+    if(p2Card&&periodTwo()&&!busy&&!monthlyReadonly()){
+      const id=p2Card.dataset.monthlyStudent,row=monthlyRows.get(id),c=continuations.get(id);
+      if(event.target.closest('[data-p2-pick-revision]')){openSurahPicker({studentId:id});return;}
+      if(event.target.closest('[data-p2-apply-all]')){if((row.revision.surahs||[]).length)await applyRevisionToAll(id,row.revision);return;}
+      const choose=event.target.closest('[data-p2-choose]');
+      if(choose){monthlyRows.set(id,{...row,memorization:startMemorization(c,choose.dataset.p2Choose)});markMonthlyChanged();renderMonthly();root.querySelector(`[data-monthly-student="${id}"] [data-p2-to="surah"]`)?.focus();return;}
+      if(event.target.closest('[data-p2-change-start]')){
+        const memorization=structuredClone(row.memorization);memorization.continuation={...memorization.continuation,source:'manual',reason:''};
+        monthlyRows.set(id,{...row,memorization});markMonthlyChanged();renderMonthly();root.querySelector(`[data-monthly-student="${id}"] [data-p2-reason]`)?.focus();return;
+      }
+      if(event.target.closest('[data-p2-auto-start],[data-p2-restart]')){
+        if(event.target.closest('[data-p2-restart]')&&!await confirm('إعادة إدخال الحفظ؟','سيُستبدل الحفظ المكتوب سابقًا ببداية تلقائية من آخر نقطة في الفترة الأولى، ثم تكتب ما وصل إليه.','نعم، أعد الإدخال'))return;
+        monthlyRows.set(id,{...row,memorization:c&&c.state!=='choose'?startMemorization(c):emptyMonthly(id).memorization});markMonthlyChanged();renderMonthly();return;
+      }
+    }
     const finishMonthly=event.target.closest('[data-finish-monthly]');
     if(finishMonthly&&!busy&&!monthlyReadonly()){
       const id=finishMonthly.dataset.finishMonthly;
@@ -1044,8 +1238,11 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       return;
     }
     if(event.target.closest('#toggle-month-workflow')&&admin&&!busy){
-      const opening=!monthOpen();if(!await confirm(opening?'فتح الشهر لجميع المعلمين؟':'إغلاق الشهر لجميع المعلمين؟',opening?'سيتمكن جميع المعلمين من إدخال التقارير الشهرية وحفظها وتعديلها.':'سيتوقف حفظ وتعديل تقارير هذا الشهر لجميع المعلمين، وتبقى البيانات المحفوظة متاحة للعرض.',opening?'نعم، فتح الشهر':'نعم، إغلاق الشهر'))return;
-      await action(async()=>{await repo.setMonthOpen(termId,month,opening);await refreshMonthlyRoster();},opening?'تم فتح الشهر لجميع المعلمين.':'تم إغلاق الشهر لجميع المعلمين.');return;
+      const opening=!workflowOpen(),label=workflowLabel(),months=workflowMonths();
+      let warning='';
+      if(!opening&&monthlyOverviewMode()){const p=summarizeMonthlyTeachers(teachers,monthlyOverviewData());if(p.remaining)warning=` تنبيه: ${p.remaining} من ${p.total} معلمًا لم يكملوا تقرير ${monthLabel(month)} بعد (${p.partial} تقرير جزئي، ${p.pending} بلا تقرير).`;}
+      if(!await confirm(opening?`فتح ${label} لجميع المعلمين؟`:`إغلاق ${label} لجميع المعلمين؟`,(opening?'سيتمكن جميع المعلمين من إدخال التقارير وحفظها وتعديلها.':'سيتوقف حفظ وتعديل التقارير لجميع المعلمين، وتبقى البيانات المحفوظة متاحة للعرض.')+warning,opening?'نعم، فتح الفترة':warning?'نعم، أغلق رغم ذلك':'نعم، إغلاق الفترة'))return;
+      await action(async()=>{for(const value of months)await repo.setMonthOpen(termId,value,opening);await refreshMonthlyRoster();},opening?`تم فتح ${label} لجميع المعلمين.`:`تم إغلاق ${label} لجميع المعلمين.`);return;
     }
     const monthlyTeacher=event.target.closest('[data-monthly-teacher]');
     if(monthlyTeacher&&monthlyReader&&!busy){teacherId=monthlyTeacher.dataset.monthlyTeacher;view=admin?'monthly':'monthlyReport';updateSelectors();await action(refreshMonthlyRoster,'');root.querySelector('.monthly-detail-title')?.scrollIntoView({block:'start',behavior:'smooth'});return;}
@@ -1273,6 +1470,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
         finally {if(saveButton.isConnected){saveButton.disabled=false;saveButton.textContent=originalLabel;}}
       },'تم حفظ الترشيحات وظهرت في تقرير الإدارة.'); return;
     }
+    if (event.target.closest('#print-period-one')) { window.print(); return; }
     if (event.target.closest('#print-monthly')) {
       if(monthlyReader&&monthlyOverviewMode()){await action(async()=>{await refreshMonthlyRoster();openReport('monthly',true);},'');return;}
       const printable = root.querySelector('.print-only');
@@ -1469,9 +1667,15 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       nominationDirty=true;root.querySelector('.khairkom-status').textContent=`${nominatedStudents.size} مرشح`;root.querySelector('#khairkom-save-state').textContent='تغييرات لم تُحفظ';return;
     }
     if (event.target.id === 'month-select') {
-      if (busy) { event.target.value = month; return; }
+      if (busy) { event.target.value = periodOneView ? 'period-one' : month; return; }
       const next = event.target.value;
-      if (next === month || !termMonths(selectedTerm()).includes(next)) return;
+      if (next === 'period-one') {
+        if (!await mayLeave()) { event.target.value = month; return; }
+        periodOneView = true; periodOneData = null; monthlyDirty = false; month = periodOneMonths(selectedTerm())[1] || month; loadedMonthlyScope = '';
+        render(); return;
+      }
+      if (periodOneView) { periodOneView = false; periodOneData = null; if (next === month) { await action(refreshMonthlyRoster, ''); return; } }
+      if (next === month || !reportMonths(selectedTerm()).includes(next)) return;
       if (!await mayLeave()) { event.target.value = month; return; }
       if (busy || !event.target.isConnected) return;
       await action(async () => {
@@ -1491,6 +1695,11 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       monthlyRows.set(id,setMonthlyAbsent(monthlyRows.get(id),event.target.checked));monthlyDirty=true;renderMonthly();return;
     }
     if(event.target.dataset.monthlyRange && !monthlyReadonly() && !busy){updateMonthlyRange(event.target);return;}
+    if((event.target.dataset.p2From||event.target.dataset.p2To)&&!monthlyReadonly()&&!busy){updatePeriodTwoPoint(event.target,event.target.tagName==='SELECT');return;}
+    if(event.target.hasAttribute('data-p2-reason')&&!monthlyReadonly()&&!busy){
+      const id=event.target.closest('[data-monthly-student]').dataset.monthlyStudent,row=monthlyRows.get(id),memorization=structuredClone(row.memorization);
+      memorization.continuation={...memorization.continuation,reason:event.target.value};monthlyRows.set(id,{...row,memorization});markMonthlyChanged();refreshPeriodTwoCard(id);return;
+    }
     if (event.target.dataset.monthlyNone && !monthlyReadonly() && !busy) {
       const row = monthlyRows.get(event.target.closest('[data-monthly-student]').dataset.monthlyStudent), kind = event.target.dataset.monthlyNone;
       row[kind] = {none:event.target.checked,text:''};
@@ -1526,6 +1735,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       return;
     }
     if(event.target.dataset.monthlyRange && !monthlyReadonly() && !busy){updateMonthlyRange(event.target);return;}
+    if(event.target.tagName==='INPUT'&&(event.target.dataset.p2From||event.target.dataset.p2To)&&!monthlyReadonly()&&!busy){updatePeriodTwoPoint(event.target,false);return;}
     const card = event.target.closest('[data-monthly-student]');
     if (card && !monthlyReadonly() && !busy) {
       const row = monthlyRows.get(card.dataset.monthlyStudent);
