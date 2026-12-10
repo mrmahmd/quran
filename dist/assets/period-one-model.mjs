@@ -1,7 +1,7 @@
 // The first period read as one report: where each student started in the first month and where he
 // reached in the second. Nothing is saved: the two monthly reports stay exactly as they are.
-import { recordedAyahRanges } from './quran-juz.mjs?v=periods3';
-import { SURAHS, validMonthlyRange } from './monthly-model.mjs?v=periods3';
+import { recordedAyahRanges } from './quran-juz.mjs?v=periods3c';
+import { SURAHS, validMonthlyRange } from './monthly-model.mjs?v=periods3c';
 import { termWeeks } from './evaluation-model.mjs?v=breaks1';
 
 const amountState = value => value?.absent === true ? 'absent' : value?.none === true ? 'none'

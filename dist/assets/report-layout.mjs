@@ -1,9 +1,9 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
 import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=order1';
-import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=periods3';
-import {mergeMonthlyRoster,rosterMonth} from './monthly-model.mjs?v=periods3';
+import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=periods3c';
+import {mergeMonthlyRoster,rosterMonth} from './monthly-model.mjs?v=periods3c';
 import {monthHistoryOnly,weekHistoryOnly} from './class-change.mjs?v=3';
-import {buildMonthlyReadingTable} from './monthly-report-view.mjs?v=periods3';
+import {buildMonthlyReadingTable} from './monthly-report-view.mjs?v=periods3c';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]);
 const dateText = value => value ? new Intl.DateTimeFormat('ar-EG', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'}).format(new Date(`${value}T00:00:00Z`)) : '—';

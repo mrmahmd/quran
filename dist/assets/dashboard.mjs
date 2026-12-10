@@ -12,19 +12,19 @@ import { foldOpen, foldClose, foldSection, bindFoldMemory } from './fold-section
 import {notePlaceholder, teacherComparisonText, whatsappLink, whatsappNumber} from './whatsapp-message.mjs?v=2';
 import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
 import {mountDashboardIdentity} from './dashboard-identity.mjs?v=monthly-reading5';
-import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=periods3';
+import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=periods3c';
 import {teacherWeeks} from './teacher-week-model.mjs?v=breaks1';
-import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=periods3';
-import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=periods3b';
+import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=periods3c';
+import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=periods3c';
 import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=class-history2';
 import { bindChartTooltips, barDotChart, columnChart, sparkline } from './comparison-charts.mjs?v=3';
-import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, rosterMonth, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges, reportMonths, isPeriodTwo } from './monthly-model.mjs?v=periods3';
-import { startMemorization, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods3';
-import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision-surahs.mjs?v=periods3';
-import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods3';
+import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, rosterMonth, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges, reportMonths, isPeriodTwo } from './monthly-model.mjs?v=periods3c';
+import { startMemorization, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods3c';
+import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision-surahs.mjs?v=periods3c';
+import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods3c';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=order1';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=periods3';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=periods3c';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
@@ -753,11 +753,11 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       ${p.empty ? `<p class="monthly-empty-rings">${p.empty} حلقة بلا طلاب خارج حساب الإنجاز.</p>` : ''}
       <section id="monthly-teacher-cards" ${active ? '' : 'hidden'} aria-labelledby="monthly-teacher-heading">
         <div class="monthly-cards-toolbar"><h3 id="monthly-teacher-heading">${heading || ''}</h3><span>${visible.length} معلمًا</span></div>
-        ${visible.length ? `<div class="monthly-teacher-grid">${visible.map(t => `<button type="button" class="monthly-teacher-status ${t.status} ${t.username === teacherId ? 'selected' : ''}" data-monthly-teacher="${esc(t.username)}">
+        ${visible.length ? `<div class="monthly-teacher-grid">${visible.map(t => `<button type="button" class="monthly-teacher-status ${t.status} ${t.username === teacherId ? 'selected' : ''}" data-monthly-teacher="${esc(t.username)}" title="عرض تفاصيل الحلقة">
           <span class="monthly-teacher-state">${statuses[t.status]}</span><h3>${esc(t.full_name)}</h3>
           <small>${esc(t.ring_name || t.class_name)}</small>
           <strong>${t.percent}%</strong><progress max="100" value="${t.percent}" aria-label="نسبة اكتمال تقرير ${esc(t.full_name)}"></progress>
-          <span>${t.completed} من ${nStudents(t.total)} · عرض تفاصيل الحلقة ←</span>
+          <span>${t.completed} من ${nStudents(t.total)}</span>
           ${t.period?.review.length ? `<span class="p2-review-badge">⚑ ${t.period.review.length} تحتاج مراجعة</span>` : ''}
         </button>`).join('')}</div>` : active ? '<p class="monthly-empty-group">لا يوجد معلمون في هذه الحالة للفترة المختارة.</p>' : ''}
         ${active?.key === 'review' ? periodTwoReviewList(visible) : ''}

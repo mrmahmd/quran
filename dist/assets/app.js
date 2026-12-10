@@ -78,7 +78,7 @@ let currentDashboard = null;
 async function openDashboard(account, userId) {
   currentDashboard?.destroy?.(); currentDashboard = null;
   const [{ mountDashboard }, { createDashboardRepository }] = await Promise.all([
-    import('./dashboard.mjs?v=periods3b'), import('./dashboard-repository.mjs?v=periods3'),
+    import('./dashboard.mjs?v=periods3d'), import('./dashboard-repository.mjs?v=periods3c'),
   ]);
   const previousRoot = document.querySelector('#dashboard-root');
   // A fresh element, not a clone: opening a teacher's dashboard happens while the admin one is busy,

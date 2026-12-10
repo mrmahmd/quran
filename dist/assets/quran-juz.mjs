@@ -1,5 +1,5 @@
-import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3';
-import { isSurahRevision, surahListText, validSurahList } from './revision-surahs.mjs?v=periods3';
+import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3c';
+import { isSurahRevision, surahListText, validSurahList } from './revision-surahs.mjs?v=periods3c';
 
 // Tanzil Quran Metadata (CC BY), https://tanzil.net/docs/quran_metadata
 // Each pair is the opening surah and ayah of the corresponding juz.
@@ -31,13 +31,30 @@ export function recordedAyahRanges(value) {
   if (value?.none !== false || !label || text !== label) return null;
 
   const { from_surah: from, to_surah: to, from_ayah: first, to_ayah: last } = range;
-  if (from <= to) return [[verseIndex(from, first), verseIndex(to, last)]];
-  // A descending selection still reads the ayat of each surah forward.
-  return [
-    [verseIndex(to, 1), verseIndex(to, last)],
-    [offsets[to] + 1, offsets[from - 1]],
-    [verseIndex(from, first), offsets[from]],
-  ].filter(([start, end]) => start <= end);
+  const ranges = from <= to ? [[verseIndex(from, first), verseIndex(to, last)]]
+    // A descending selection still reads the ayat of each surah forward.
+    : [
+      [verseIndex(to, 1), verseIndex(to, last)],
+      [offsets[to] + 1, offsets[from - 1]],
+      [verseIndex(from, first), offsets[from]],
+    ].filter(([start, end]) => start <= end);
+  return relearnClip(ranges, value.continuation);
+}
+
+// «إعادة حفظ مقطع سابق»: the teacher started the student again before his last recorded point.
+// Only the ayat past that point count as new memorization; the part he memorized again does not.
+function relearnClip(ranges, continuation) {
+  const previous = continuation?.previous;
+  if (continuation?.source !== 'manual' || continuation.reason !== 'relearn' || !previous) return ranges;
+  const surah = SURAHS[previous.surah - 1];
+  if (!surah || !Number.isInteger(previous.ayah) || previous.ayah < 1 || previous.ayah > surah.verses) return ranges;
+  const after = verseIndex(previous.surah, previous.ayah) + 1;
+  // The ayat that come after the last point in the student's direction.
+  const fresh = continuation.direction === 'asc' ? [[after, offsets.at(-1)]]
+    : continuation.direction === 'desc' ? [[after, offsets[previous.surah]], [1, offsets[previous.surah - 1]]]
+    : null;
+  if (!fresh) return ranges;
+  return ranges.flatMap(([a, b]) => fresh.map(([c, d]) => [Math.max(a, c), Math.min(b, d)])).filter(([a, b]) => a <= b);
 }
 
 export function completedJuz(ranges) {

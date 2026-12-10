@@ -1,9 +1,9 @@
 // Second-period entry (markup only). The dashboard wires the data-p2-* controls.
 import { SURAHS } from './quran-surahs.mjs';
-import { surahGroups, surahAyat, surahListText, isSurahRevision } from './revision-surahs.mjs?v=periods3';
-import { START_REASONS, DIRECTION_LABELS, pointText, reachedSurahOrder, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods3';
-import { recordedAyahRanges } from './quran-juz.mjs?v=periods3';
-import { monthlyRangeText, validMonthlyRange } from './monthly-model.mjs?v=periods3';
+import { surahGroups, surahAyat, surahListText, isSurahRevision } from './revision-surahs.mjs?v=periods3c';
+import { START_REASONS, DIRECTION_LABELS, pointText, reachedSurahOrder, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods3c';
+import { recordedAyahRanges } from './quran-juz.mjs?v=periods3c';
+import { monthlyRangeText, validMonthlyRange } from './monthly-model.mjs?v=periods3c';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ar = value => new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(value);
@@ -75,7 +75,11 @@ export function memorizationStatusMarkup(value) {
   if (!r.to_surah && !r.to_ayah && !problem.includes('سبب') && value?.continuation?.source === 'auto') return '<p class="p2-status">اختر السورة والآية التي وصل إليها الطالب.</p>';
   if (problem) return `<p class="p2-status p2-error" role="alert">✗ ${esc(problem)}</p>`;
   const count = validMonthlyRange(r) ? memorizationCount(value) : null;
-  return `<p class="p2-status p2-ok">✓ ${esc(monthlyRangeText(r))}${count !== null ? `<br><b>عدد الآيات: ${ar(count)}</b>` : ''}</p>`;
+  const relearn = value?.continuation?.source === 'manual' && value.continuation.reason === 'relearn' && value.continuation.previous;
+  const amount = count === null ? '' : relearn
+    ? `<br><b>آيات الحفظ الجديد: ${ar(count)}</b><br><small>إعادة الحفظ حتى ${esc(pointText(value.continuation.previous))} لا تُحسب حفظًا جديدًا.</small>`
+    : `<br><b>عدد الآيات: ${ar(count)}</b>`;
+  return `<p class="p2-status p2-ok">✓ ${esc(monthlyRangeText(r))}${amount}</p>`;
 }
 
 // The revision block: chosen surahs as chips, and the picker button.

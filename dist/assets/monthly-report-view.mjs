@@ -1,4 +1,4 @@
-import {SURAHS, monthlyAbsent, monthlyProblem, monthlyRangeText, validMonthlyRange} from './monthly-model.mjs?v=periods3';
+import {SURAHS, monthlyAbsent, monthlyProblem, monthlyRangeText, validMonthlyRange} from './monthly-model.mjs?v=periods3c';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arabicNumber=value=>new Intl.NumberFormat('ar-EG',{useGrouping:false}).format(value);

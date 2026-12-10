@@ -115,3 +115,13 @@
 .parent-visibility strong { font-size: 18px; }
 .parent-visibility p { font-size: 15px; line-height: 1.8; margin: 6px 0 0; }
 @media (max-width: 600px) { .parent-visibility { flex-wrap: wrap; padding: 14px 16px; } }
+
+/* Compact teacher cards on the completion page: name and percent on one line, class and state under them. */
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name pct" "cls state" "bar bar" "count badge"; align-items: center; gap: 4px 12px; padding: 14px 16px; border-radius: 16px; }
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status h3 { grid-area: name; font-size: 18px; line-height: 1.5; }
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status > small { grid-area: cls; font-size: 14px; line-height: 1.5; }
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status strong { grid-area: pct; font-size: 22px; line-height: 1.3; }
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status .monthly-teacher-state { grid-area: state; justify-self: end; font-size: 13px; padding: 2px 9px; line-height: 1.6; }
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status progress { grid-area: bar; height: 7px; margin: 4px 0; }
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status > span:not(.monthly-teacher-state):not(.p2-review-badge) { grid-area: count; font-size: 14px; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashboard-shell .monthly-teacher-grid .monthly-teacher-status .p2-review-badge { grid-area: badge; justify-self: end; align-self: center; }

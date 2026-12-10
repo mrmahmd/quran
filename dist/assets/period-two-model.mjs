@@ -108,7 +108,10 @@ export function reachedSurahOrder(range, direction) {
 export function periodTwoFlags(row, { ayatCount } = {}) {
   const flags = [];
   const c = row?.memorization?.continuation;
-  if (row?.memorization?.none === false && c?.source === 'manual') flags.push(`بداية الحفظ غُيّرت: ${START_REASONS[c.reason] || 'بدون سبب'}`);
+  if (row?.memorization?.none === false && c?.source === 'manual') {
+    const fresh = c.reason === 'relearn' && c.previous && Number.isFinite(ayatCount) ? ` (يُحسب الجديد فقط: ${new Intl.NumberFormat('ar-EG').format(ayatCount)} آية)` : '';
+    flags.push(`بداية الحفظ غُيّرت: ${START_REASONS[c.reason] || 'بدون سبب'}${fresh}`);
+  }
   if (Number.isFinite(ayatCount) && ayatCount > 1000) flags.push('مقدار حفظ كبير جدًا — تأكد أنه ليس مراجعة');
   return flags;
 }

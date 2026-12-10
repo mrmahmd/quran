@@ -1,6 +1,6 @@
-import { monthlyAmount, compare } from './monthly-comparison-model.mjs?v=periods3';
-import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3';
-import { revisionFromSurahs } from './revision-surahs.mjs?v=periods3';
+import { monthlyAmount, compare } from './monthly-comparison-model.mjs?v=periods3c';
+import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3c';
+import { revisionFromSurahs } from './revision-surahs.mjs?v=periods3c';
 
 // The report shows the periods the administration made visible (parent_report_lookup returns null for
 // the others). Hidden or unwritten periods at the end are left out; an earlier visible period with no

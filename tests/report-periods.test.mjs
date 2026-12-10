@@ -164,3 +164,25 @@ test('first period: one month, absence and none', () => {
   assert.equal(rows.get('a').memorization.count, 7);
   assert.equal(rows.get('a').revision.state, 'none');
 });
+
+test('relearning a previous part: only the ayat past the last point count as new memorization', () => {
+  const count = ranges => ranges.reduce((n, [a, b]) => n + b - a + 1, 0);
+  const amount = (from_surah, from_ayah, to_surah, to_ayah, continuation) => {
+    const range = { from_surah, from_ayah, to_surah, to_ayah };
+    return { none: false, text: monthlyRangeText(range), range, continuation };
+  };
+  const relearn = (surah, ayah, direction = 'desc') => ({ source: 'manual', reason: 'relearn', direction, previous: { surah, ayah, month: '2026-10-01' } });
+  // Last point: end of البلد. Again from البلد 9, new: الفجر, الغاشية, الأعلى 1–11.
+  assert.equal(count(recordedAyahRanges(amount(90, 9, 87, 11))), 79);
+  assert.equal(count(recordedAyahRanges(amount(90, 9, 87, 11, relearn(90, 20)))), 67);
+  // Last point in the middle of a surah (desc): the rest of that surah is new.
+  assert.equal(count(recordedAyahRanges(amount(90, 1, 89, 5, relearn(90, 10)))), 15);
+  // Nothing past the last point: no new ayat.
+  assert.equal(count(recordedAyahRanges(amount(90, 1, 90, 20, relearn(90, 20)))), 0);
+  // From the start of the mushaf to its end (asc).
+  assert.equal(count(recordedAyahRanges(amount(2, 1, 2, 30, relearn(2, 20, 'asc')))), 10);
+  // Other reasons for a changed start are counted as before.
+  assert.equal(count(recordedAyahRanges(amount(90, 9, 87, 11, { ...relearn(90, 20), reason: 'moved' }))), 79);
+  const flags = periodTwoFlags({ memorization: amount(90, 9, 87, 11, relearn(90, 20)) }, { ayatCount: 67 });
+  assert.equal(flags[0], 'بداية الحفظ غُيّرت: إعادة حفظ مقطع سابق (يُحسب الجديد فقط: ٦٧ آية)');
+});

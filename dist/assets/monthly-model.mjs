@@ -1,6 +1,6 @@
 import {SURAHS} from './quran-surahs.mjs';
-import {validSurahList, isSurahRevision} from './revision-surahs.mjs?v=periods3';
-import {periodTwoMemorizationProblem} from './period-two-model.mjs?v=periods3';
+import {validSurahList, isSurahRevision} from './revision-surahs.mjs?v=periods3c';
+import {periodTwoMemorizationProblem} from './period-two-model.mjs?v=periods3c';
 export {SURAHS};
 export const emptyMonthly = student_id => ({ student_id, memorization: { none: false, text: '', range: {from_surah:null,from_ayah:null,to_surah:null,to_ayah:null} }, revision: { none: false, text: '', range: {from_surah:null,from_ayah:null,to_surah:null,to_ayah:null} }, note: '' });
 const monthlyAmounts = [['memorization', 'الحفظ'], ['revision', 'المراجعة']];

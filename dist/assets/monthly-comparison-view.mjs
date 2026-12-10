@@ -1,11 +1,11 @@
 import { brandLockup } from './brand.mjs';
-import { monthlyLabel, reportMonths } from './monthly-model.mjs?v=periods3';
-import { periodWeeks } from './period-one-model.mjs?v=periods3';
-import { ayatByMonth, buildMonthlyComparison, comparisonKinds, hasRecordedComparison, memorizationOutlierLimit, summarizeMonthlyComparison } from './monthly-comparison-model.mjs?v=periods3';
+import { monthlyLabel, reportMonths } from './monthly-model.mjs?v=periods3c';
+import { periodWeeks } from './period-one-model.mjs?v=periods3c';
+import { ayatByMonth, buildMonthlyComparison, comparisonKinds, hasRecordedComparison, memorizationOutlierLimit, summarizeMonthlyComparison } from './monthly-comparison-model.mjs?v=periods3c';
 import { foldSection } from './fold-section.mjs?v=1';
 import { compareByClass } from './class-order.mjs?v=1';
 import { bindChartTooltips, columnChart, divergingChart, formatAyatChange, formatPercentChange, kindColors } from './comparison-charts.mjs?v=3';
-import { buildJuzReport, juzCategories } from './monthly-juz-report.mjs?v=periods3';
+import { buildJuzReport, juzCategories } from './monthly-juz-report.mjs?v=periods3c';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',

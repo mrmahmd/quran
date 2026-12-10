@@ -1,7 +1,7 @@
-import {mergeMonthlyRoster,monthlyProgress,rosterMonth} from './monthly-model.mjs?v=periods3';
+import {mergeMonthlyRoster,monthlyProgress,rosterMonth} from './monthly-model.mjs?v=periods3c';
 import {monthHistoryOnly} from './class-change.mjs?v=3';
-import {recordedAyahRanges} from './quran-juz.mjs?v=periods3';
-import {periodTwoFlags} from './period-two-model.mjs?v=periods3';
+import {recordedAyahRanges} from './quran-juz.mjs?v=periods3c';
+import {periodTwoFlags} from './period-two-model.mjs?v=periods3c';
 
 const ayat = value => { const r = value && !value.none ? recordedAyahRanges(value) : null; return r ? r.reduce((n,[a,b])=>n+b-a+1,0) : 0; };
 // data.classChanges (optional): months before a teacher's class change count only the students saved in them.
