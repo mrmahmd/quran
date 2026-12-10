@@ -1,14 +1,14 @@
 // Second-period entry (markup only). The dashboard wires the data-p2-* controls.
 import { SURAHS } from './quran-surahs.mjs';
-import { surahGroups, surahAyat, surahListText, isSurahRevision } from './revision-surahs.mjs?v=periods1';
-import { START_REASONS, DIRECTION_LABELS, pointText, reachedSurahOrder, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods1';
-import { recordedAyahRanges } from './quran-juz.mjs?v=periods1';
-import { monthlyRangeText, validMonthlyRange } from './monthly-model.mjs?v=periods1';
+import { surahGroups, surahAyat, surahListText, isSurahRevision } from './revision-surahs.mjs?v=periods3';
+import { START_REASONS, DIRECTION_LABELS, pointText, reachedSurahOrder, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods3';
+import { recordedAyahRanges } from './quran-juz.mjs?v=periods3';
+import { monthlyRangeText, validMonthlyRange } from './monthly-model.mjs?v=periods3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ar = value => new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(value);
 const surahName = n => SURAHS[n - 1]?.name || '';
-const monthWord = month => month ? (month.slice(5, 7) === '09' ? 'الشهر الأول' : month.slice(5, 7) === '10' ? 'الشهر الثاني' : '') : '';
+const monthWord = month => month ? (month.slice(5, 7) === '09' ? 'الفترة الأولى' : month.slice(5, 7) === '10' ? 'الفترة الثانية' : '') : '';
 
 const isUntouched = value => value?.none === false && !value.text && !value.continuation && !isSurahRevision(value) &&
   !Object.values(value.range || {}).some(v => v !== null && v !== undefined && v !== '');
@@ -34,15 +34,15 @@ function pointFields(prefix, range, side, { surahs = SURAHS.map(s => s.number), 
 
 // The memorization block of one student in the second period.
 export function memorizationBlock({ value, continuation, readonly }) {
-  if (value.none) return '<p class="zero-report">لم يحفظ جديدًا في الفترة الثانية.</p>';
+  if (value.none) return '<p class="zero-report">لم يحفظ جديدًا في الفترة الثالثة.</p>';
   if (legacyMemorization(value)) {
-    return `<div class="p2-legacy"><strong>حفظ مسجّل قبل نظام الفترة الثانية</strong><p>${esc(value.text)}</p>
-      <p>أعد إدخاله: تبدأ المنصة من آخر نقطة للطالب في الفترة الأولى، واكتب أنت ما وصل إليه.</p>
-      ${readonly ? '' : '<button type="button" class="monthly-copy-button" data-p2-restart>↻ البدء من آخر نقطة في الفترة الأولى</button>'}</div>`;
+    return `<div class="p2-legacy"><strong>حفظ مسجّل قبل نظام الفترة الثالثة</strong><p>${esc(value.text)}</p>
+      <p>أعد إدخاله: تبدأ المنصة من آخر نقطة مسجّلة للطالب، واكتب أنت ما وصل إليه.</p>
+      ${readonly ? '' : '<button type="button" class="monthly-copy-button" data-p2-restart>↻ البدء من آخر نقطة مسجّلة</button>'}</div>`;
   }
   const c = value.continuation || {};
   const previous = c.previous || continuation?.last;
-  const lastLine = previous ? `<p class="p2-last">آخر حفظ في الفترة الأولى: <strong>${esc(pointText(previous))}</strong>${monthWord(previous.month) ? ` <small>(${monthWord(previous.month)})</small>` : ''}</p>` : '';
+  const lastLine = previous ? `<p class="p2-last">آخر حفظ مسجّل: <strong>${esc(pointText(previous))}</strong>${monthWord(previous.month) ? ` <small>(${monthWord(previous.month)})</small>` : ''}</p>` : '';
   // Direction unknown (a single surah finished): the teacher picks the next surah.
   if (!c.source && continuation?.state === 'choose') {
     return `${lastLine}<div class="p2-choose"><p>أتم الطالب سورة ${esc(surahName(continuation.last.surah))}. من أين يبدأ حفظه الآن؟</p>
@@ -60,7 +60,7 @@ export function memorizationBlock({ value, continuation, readonly }) {
       <label class="p2-reason">سبب تغيير البداية<select data-p2-reason><option value="">اختر السبب…</option>${Object.entries(START_REASONS).map(([k, t]) => `<option value="${k}" ${c.reason === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <small>يظهر هذا التغيير للإدارة للمراجعة.</small></div>`;
   } else {
-    startMarkup = `<div class="p2-start manual"><p class="p2-note">${continuation?.state === 'complete' ? 'وصل الطالب إلى نهاية المصحف في اتجاه حفظه.' : 'لا يوجد حفظ مسجّل للطالب في الفترة الأولى.'} اكتب بداية حفظه مرة واحدة.</p>
+    startMarkup = `<div class="p2-start manual"><p class="p2-note">${continuation?.state === 'complete' ? 'وصل الطالب إلى نهاية المصحف في اتجاه حفظه.' : 'لا يوجد حفظ مسجّل للطالب في الفترات السابقة.'} اكتب بداية حفظه مرة واحدة.</p>
       ${pointFields('p2-from', r, 'from', { label: 'يبدأ من' })}</div>`;
   }
   const direction = c.source === 'auto' ? c.direction : null;
@@ -80,9 +80,9 @@ export function memorizationStatusMarkup(value) {
 
 // The revision block: chosen surahs as chips, and the picker button.
 export function revisionBlock({ value, readonly }) {
-  if (value.none) return '<p class="zero-report">لا توجد مراجعة خلال الفترة الثانية.</p>';
+  if (value.none) return '<p class="zero-report">لا توجد مراجعة خلال الفترة الثالثة.</p>';
   if (legacyRevision(value)) {
-    return `<div class="p2-legacy"><strong>مراجعة مسجّلة بالآيات قبل نظام الفترة الثانية</strong><p>${esc(value.text)}</p>
+    return `<div class="p2-legacy"><strong>مراجعة مسجّلة بالآيات قبل نظام الفترة الثالثة</strong><p>${esc(value.text)}</p>
       ${readonly ? '' : '<button type="button" class="monthly-copy-button" data-p2-pick-revision>اختيار سور المراجعة</button>'}</div>`;
   }
   const list = value.surahs || [];
@@ -116,5 +116,5 @@ ${surahListText(list)}` : 'لم تُختر سور بعد';
 
 // A short hint at the top of the second-period page.
 export function periodTwoHint() {
-  return `<p class="p2-step-two">لكل طالب: اكتب ما وصل إليه في الحفظ (البداية تضعها المنصة من آخر نقطة في الفترة الأولى)، ثم اختر سور مراجعته. إذا كانت السور واحدة للجميع فاختر سور أول طالب واضغط «تطبيق هذه السور على كل الطلاب».</p>`;
+  return `<p class="p2-step-two">لكل طالب: اكتب ما وصل إليه في الحفظ (البداية تضعها المنصة من آخر نقطة مسجّلة)، ثم اختر سور مراجعته. إذا كانت السور واحدة للجميع فاختر سور أول طالب واضغط «تطبيق هذه السور على كل الطلاب».</p>`;
 }

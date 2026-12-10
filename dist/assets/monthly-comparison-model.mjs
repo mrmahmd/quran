@@ -1,5 +1,5 @@
-import { monthlyAbsent, monthlyProblem, monthlyRangeText } from './monthly-model.mjs?v=periods1';
-import { recordedAyahRanges } from './quran-juz.mjs?v=periods1';
+import { monthlyAbsent, monthlyProblem, monthlyRangeText } from './monthly-model.mjs?v=periods3';
+import { recordedAyahRanges } from './quran-juz.mjs?v=periods3';
 
 export const comparisonKinds = { memorization: 'الحفظ', revision: 'المراجعة' };
 // A month's memorization above this many ayat (about a sixth of the Quran) is flagged for review:

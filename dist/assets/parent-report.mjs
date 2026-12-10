@@ -1,20 +1,22 @@
-import { monthlyAmount, compare } from './monthly-comparison-model.mjs?v=periods1';
-import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods1';
-import { combinePeriodOne } from './period-one-model.mjs?v=periods1';
-import { revisionFromSurahs } from './revision-surahs.mjs?v=periods1';
+import { monthlyAmount, compare } from './monthly-comparison-model.mjs?v=periods3';
+import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3';
+import { revisionFromSurahs } from './revision-surahs.mjs?v=periods3';
 
-// The report has two parts: the first period (months 1 and 2 together) and the second period.
-// School weeks of this term without break weeks (period-one-model.mjs periodWeekCounts): the
-// two periods differ in length, so the trend compares the average ayat per week.
-const PARTS = ['الفترة الأولى', 'الفترة الثانية'];
-const PERIOD_WEEKS = [5, 8];
+// The report shows the periods the administration made visible (parent_report_lookup returns null for
+// the others). Hidden or unwritten periods at the end are left out; an earlier visible period with no
+// record shows «لم يُسجَّل».
+const PARTS = ['الفترة الأولى', 'الفترة الثانية', 'الفترة الثالثة'];
+// School weeks of the second and third periods this term (period-one-model.mjs periodWeeks: 1, 4, 8).
+// The first period is compared by totals, as in the administration's comparison; later periods by the
+// average ayat per week, because they differ in length.
+const PERIOD_WEEKS = [null, 4, 8];
 function reportParts(months) {
-  const [first, second, third] = months;
-  return [
-    { memorization: combinePeriodOne(first?.memorization, second?.memorization, 'memorization'), revision: combinePeriodOne(first?.revision, second?.revision, 'revision') },
-    third || null,
-  ];
+  let last = months.length - 1;
+  while (last >= 0 && !months[last]) last -= 1;
+  return months.slice(0, last + 1).map((month, index) => ({ month, name: PARTS[index], index }));
 }
+const pairWeeks = parts => parts.length >= 2 && PERIOD_WEEKS[parts.at(-2).index] ? [PERIOD_WEEKS[parts.at(-2).index], PERIOD_WEEKS[parts.at(-1).index]] : null;
+const both = parts => parts.length === 1 ? parts[0].name : parts.length === 2 ? 'الفترتين' : 'الفترات الثلاث';
 const perWeek = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 });
 import { teacherWhatsappLink } from './parent-contact.mjs?v=1';
 
@@ -84,7 +86,7 @@ const preview = (() => {
     months: [
       { memorization: amount(78, 1, 30), revision: amount(80, 1, 26, 79) },
       { memorization: amount(78, 31, 46, 79), revision: amount(83, 1, 42, 80) },
-      { memorization: amount(79, 1, 46), revision: revisionFromSurahs([80, 81, 82, 83]) },
+      null, // the third period: hidden from parents until the administration shows it
     ],
   };
 })();
@@ -119,30 +121,36 @@ function kpi({ label, accent, value, unit, note, trend }) {
   return card;
 }
 
-function trendCard(result) {
-  const { state, weeklyChange: change } = result;
-  if (state === 'unavailable') return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: 'يظهر عند تسجيل مقدار الفترتين بالأرقام' });
-  if (state === 'same') return kpi({ label: 'اتجاه الحفظ', value: 'ثابت', trend: '=', note: 'نفس متوسط الآيات في الأسبوع في الفترتين' });
-  const up = state === 'new' || change > 0;
-  return kpi({ label: 'اتجاه الحفظ', value: perWeek.format(Math.abs(change)), unit: up ? 'آية في الأسبوع زيادة' : 'آية في الأسبوع أقل', trend: up ? '↑' : '↓',
-    note: up ? 'متوسط الفترة الثانية في الأسبوع أعلى من الأولى' : 'متوسط الفترة الثانية في الأسبوع أقل من الأولى' });
+// How much the latest period moved: ayat per week when the periods are compared by weeks, otherwise ayat.
+const moved = result => result.weeklyChange ?? result.change;
+const unit = (result, up) => result.weeklyChange !== null ? (up ? 'آية في الأسبوع زيادة' : 'آية في الأسبوع أقل') : (up ? 'آية زيادة' : 'آية أقل');
+
+function trendCard(result, parts) {
+  const { state } = result;
+  if (parts.length < 2) return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: 'يظهر عند إضافة فترة ثانية للتقرير' });
+  const [a, b] = parts.slice(-2).map(part => part.name);
+  if (state === 'unavailable') return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: `يظهر عند تسجيل مقدار ${a} و${b} بالأرقام` });
+  if (state === 'same') return kpi({ label: 'اتجاه الحفظ', value: 'ثابت', trend: '=', note: `نفس المقدار في ${a} و${b}` });
+  const up = state === 'new' || moved(result) > 0;
+  return kpi({ label: 'اتجاه الحفظ', value: perWeek.format(Math.abs(moved(result))), unit: unit(result, up), trend: up ? '↑' : '↓',
+    note: `${b} مقارنة ب${a}${result.weeklyChange !== null ? ' (متوسط الأسبوع)' : ''}` });
 }
 
-function deltaBadge({ state, weeklyChange: change }) {
-  if (state === 'unavailable') return element('span', 'delta', 'مقارنة غير متاحة');
-  if (state === 'same') return element('span', 'delta', 'ثابت في الفترتين');
-  const up = state === 'new' || change > 0;
-  return element('span', `delta ${up ? 'up' : 'down'}`, `${up ? '↑ أكثر' : '↓ أقل'} ${perWeek.format(Math.abs(change))} آية في الأسبوع`);
+function deltaBadge(result, parts) {
+  if (parts.length < 2 || result.state === 'unavailable') return element('span', 'delta', 'مقارنة غير متاحة');
+  if (result.state === 'same') return element('span', 'delta', 'ثابت');
+  const up = result.state === 'new' || moved(result) > 0;
+  return element('span', `delta ${up ? 'up' : 'down'}`, `${up ? '↑ أكثر' : '↓ أقل'} ${perWeek.format(Math.abs(moved(result)))} ${result.weeklyChange !== null ? 'آية في الأسبوع' : 'آية'}`);
 }
 
-function renderTrack(kind, title, icon, months) {
-  const amounts = months.map(month => month ? monthlyAmount(month[kind]) : { count: null, label: 'لم يُسجَّل بعد' });
-  const result = compare(...amounts, PERIOD_WEEKS);
+function renderTrack(kind, title, icon, parts) {
+  const amounts = parts.map(({ month }) => month ? monthlyAmount(month[kind]) : { count: null, label: 'لم يُسجَّل' });
+  const result = parts.length >= 2 ? compare(amounts.at(-2), amounts.at(-1), pairWeeks(parts)) : { state: 'unavailable', change: null, weeklyChange: null };
   const section = element('section', `track ${kind}`);
   const head = element('div', 'track-head');
   const h3 = element('h3');
   h3.append(element('span', null, icon), title);
-  head.append(h3, deltaBadge(result));
+  head.append(h3, deltaBadge(result, parts));
   section.append(head);
 
   const max = Math.max(1, ...amounts.map(a => a.count ?? 0));
@@ -155,7 +163,7 @@ function renderTrack(kind, title, icon, months) {
       const fill = element('i');
       fill.style.setProperty('--w', `${a.count ? Math.max(4, a.count * 100 / max) : 0}%`);
       bar.append(fill);
-      row.append(element('span', null, PARTS[index]), bar, element('b', null, a.count === null ? '—' : `${number.format(a.count)} آية`));
+      row.append(element('span', null, parts[index].name), bar, element('b', null, a.count === null ? '—' : `${number.format(a.count)} آية`));
       bars.append(row);
     });
     section.append(bars);
@@ -165,7 +173,7 @@ function renderTrack(kind, title, icon, months) {
   amounts.forEach(({ count, label }, index) => {
     const card = element('div', 'month');
     const header = element('div', 'month-header');
-    header.append(element('strong', null, PARTS[index]));
+    header.append(element('strong', null, parts[index].name));
     if (count !== null) header.append(element('span', null, `${number.format(count)} آية`));
     card.append(header, element('p', `range${count === null && !label.startsWith('من') ? ' muted' : ''}`, label));
     list.append(card);
@@ -174,11 +182,13 @@ function renderTrack(kind, title, icon, months) {
   return { section, amounts, result };
 }
 
-function cheerText(firstName, { state, change }) {
-  if (state === 'up') return `ما شاء الله! زاد متوسط حفظ ${firstName} في الأسبوع في الفترة الثانية. تشجيعكم سرّ استمراره.`;
-  if (state === 'new') return `بداية مباركة! بدأ ${firstName} الحفظ في الفترة الثانية بـ ${number.format(change)} آية.`;
-  if (state === 'same') return `ثبات جميل من ${firstName} على نفس المعدل في الفترتين، بارك الله فيه.`;
-  if (state === 'down') return `قلّ معدل الحفظ قليلًا في الفترة الثانية؛ متابعتكم اليومية في البيت تعيد ${firstName} إلى نشاطه بإذن الله.`;
+function cheerText(firstName, result, parts) {
+  if (parts.length < 2) return '';
+  const latest = parts.at(-1).name, { state } = result;
+  if (state === 'up') return `ما شاء الله! زاد حفظ ${firstName} في ${latest}. تشجيعكم سرّ استمراره.`;
+  if (state === 'new') return `بداية مباركة! بدأ ${firstName} الحفظ في ${latest} بـ ${number.format(result.change)} آية.`;
+  if (state === 'same') return `ثبات جميل من ${firstName} على نفس المعدل، بارك الله فيه.`;
+  if (state === 'down') return `قلّ معدل الحفظ قليلًا في ${latest}؛ متابعتكم اليومية في البيت تعيد ${firstName} إلى نشاطه بإذن الله.`;
   return '';
 }
 
@@ -250,12 +260,12 @@ function showReport({ name, months, teacher }) {
 
   const memTotal = totalOf(memorization.amounts), revTotal = totalOf(revision.amounts);
   $('#kpis').replaceChildren(
-    kpi({ label: 'حفظ جديد في الفترتين', accent: '#00718a', value: memTotal, unit: 'آية', note: memTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الفترة الأولى والثانية' }),
-    kpi({ label: 'مراجعة في الفترتين', accent: '#a8742f', value: revTotal, unit: 'آية', note: revTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع الفترة الأولى والثانية' }),
-    trendCard(memorization.result),
+    kpi({ label: `حفظ جديد في ${both(parts)}`, accent: '#00718a', value: memTotal, unit: 'آية', note: memTotal === null ? 'لم يُسجَّل بالأرقام' : `مجموع ${parts.map(part => part.name).join(' و')}` }),
+    kpi({ label: `مراجعة في ${both(parts)}`, accent: '#a8742f', value: revTotal, unit: 'آية', note: revTotal === null ? 'لم يُسجَّل بالأرقام' : `مجموع ${parts.map(part => part.name).join(' و')}` }),
+    trendCard(memorization.result, parts),
   );
 
-  const cheer = cheerText(firstName, memorization.result);
+  const cheer = cheerText(firstName, memorization.result, parts);
   $('#cheer').textContent = cheer;
   $('#cheer').hidden = !cheer;
   renderTeacher(teacher, cleanName, firstName);

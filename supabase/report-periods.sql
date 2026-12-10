@@ -1,4 +1,4 @@
--- Report periods (December 2026). Applied 2026-12-09 (empty-draft fix 2026-12-10).
+-- Report periods (December 2026). Since 2026-12-10 the new period is called «الفترة الثالثة» (each month is a period). Applied 2026-12-09 (empty-draft fix 2026-12-10).
 --
 -- The first two months of a term are "الفترة الأولى" (their saved reports stay exactly as they are).
 -- The third month is stored as "الفترة الثانية"; the fourth month is no longer used.
@@ -167,7 +167,7 @@ begin
  if rev is distinct from old_rev and coalesce(rev->>'absent','')<>'true' and rev->>'none'='false'
   and (jsonb_typeof(rev->'surahs')='array' or quran_private.amount_has_content(rev)) then
   if jsonb_typeof(rev->'surahs') is distinct from 'array' or not quran_private.valid_surah_list(rev->'surahs') then
-   raise exception 'في الفترة الثانية تُسجَّل المراجعة باختيار السور كاملة. راجع مراجعة الطالب: %',nm;
+   raise exception 'في الفترة الثالثة تُسجَّل المراجعة باختيار السور كاملة. راجع مراجعة الطالب: %',nm;
   end if;
   if length(btrim(rev->>'text'))>0 and jsonb_array_length(rev->'surahs')=0 then
    raise exception 'اختر سور المراجعة للطالب: %',nm;
@@ -178,7 +178,7 @@ begin
   and (mem ? 'continuation' or quran_private.amount_has_content(mem)) then
   r:=mem->'range'; cont:=mem->'continuation'; src:=cont->>'source';
   if jsonb_typeof(cont) is distinct from 'object' or src is null then
-   raise exception 'بداية الحفظ في الفترة الثانية تبدأ من آخر نقطة في الفترة الأولى. حدّث الصفحة وأعد إدخال حفظ الطالب: %',nm;
+   raise exception 'بداية الحفظ في الفترة الثالثة تبدأ من آخر نقطة مسجّلة للطالب. حدّث الصفحة وأعد إدخال حفظ الطالب: %',nm;
   end if;
   fs:=nullif(r->>'from_surah','')::integer; fa:=nullif(r->>'from_ayah','')::integer;
   ts:=nullif(r->>'to_surah','')::integer; ta:=nullif(r->>'to_ayah','')::integer;
@@ -193,16 +193,16 @@ begin
     end loop;
    end if;
    if not coalesce(matched,false) then
-    raise exception 'بداية الحفظ لا تطابق آخر نقطة للطالب في الفترة الأولى. حدّث الصفحة، أو اختر «البداية مختلفة» مع السبب: %',nm;
+    raise exception 'بداية الحفظ لا تطابق آخر نقطة مسجّلة للطالب. حدّث الصفحة، أو اختر «البداية مختلفة» مع السبب: %',nm;
    end if;
    if dir is not null and ts is not null and ta is not null and not (
     (dir='asc' and (ts>fs or (ts=fs and ta>=fa))) or (dir='desc' and (ts<fs or (ts=fs and ta>=fa)))) then
-    raise exception 'الطالب % يبدأ حفظه في الفترة الثانية من سورة % آية % (%)، وسورة % آية % تسبق هذه البداية. اختر ما وصل إليه بعد نقطة البداية.',
+    raise exception 'الطالب % يبدأ حفظه في الفترة الثالثة من سورة % آية % (%)، وسورة % آية % تسبق هذه البداية. اختر ما وصل إليه بعد نقطة البداية.',
      nm,quran_private.surah_name(fs),fa,case dir when 'desc' then 'من آخر المصحف إلى أوله' else 'من أول المصحف إلى آخره' end,quran_private.surah_name(ts),ta;
    end if;
   elsif src='first' then
    if coalesce(c->>'state','first') not in ('first','complete') then
-    raise exception 'للطالب نقطة حفظ في الفترة الأولى؛ ابدأ منها أو اختر سبب تغيير البداية: %',nm;
+    raise exception 'للطالب نقطة حفظ مسجّلة؛ ابدأ منها أو اختر سبب تغيير البداية: %',nm;
    end if;
   elsif src='manual' then
    if coalesce(cont->>'reason','') not in ('relearn','moved','correction') then

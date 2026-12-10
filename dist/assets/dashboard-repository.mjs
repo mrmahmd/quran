@@ -254,7 +254,9 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
     },
     // Second period: where each active student's memorization continues (report-periods.sql).
     memorizationContinuations: (teacher, term) => result(client.rpc('memorization_continuations', { p_teacher: teacher, p_term: term })),
-    monthStates: term => result(client.from('monthly_workflow_access').select('month_start,is_open,updated_at').eq('term_id',term).order('month_start')),
+    monthStates: term => result(client.from('monthly_workflow_access').select('month_start,is_open,parent_visible,updated_at').eq('term_id',term).order('month_start')),
+    // The administration shows or hides a period on the parent report page (parent-visibility.sql).
+    setMonthParentVisible: (term,month,visible) => result(client.rpc('set_month_parent_visible',{p_term:term,p_month:month,p_visible:visible})),
     setMonthOpen: (term,month,open) => result(client.rpc('set_month_workflow_open',{p_term:term,p_month:month,p_open:open})),
     async monthlyOverview(term,month) {
       const [reports,students]=await Promise.all([

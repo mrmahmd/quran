@@ -1,4 +1,4 @@
-import { completedJuz, recordedAyahRanges } from './quran-juz.mjs?v=periods1';
+import { completedJuz, recordedAyahRanges } from './quran-juz.mjs?v=periods3';
 
 export const juzCategories = {
   one: 'جزء واحد بالضبط',

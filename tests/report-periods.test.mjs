@@ -4,7 +4,7 @@ import { surahJuz, surahListText, revisionFromSurahs, validSurahList, surahAyat,
 import { startMemorization, reachedProblem, periodTwoMemorizationProblem, reachedSurahOrder, continuationStart, periodTwoFlags } from '../dist/assets/period-two-model.mjs';
 import { monthlyProblem, monthlyDraftProblem, monthlyFreeText, monthlyRangeText, emptyMonthly, reportMonths, isPeriodTwo, monthlyLabel } from '../dist/assets/monthly-model.mjs';
 import { recordedAyahRanges } from '../dist/assets/quran-juz.mjs';
-import { combinePeriodOne, periodOneRows, periodWeekCounts } from '../dist/assets/period-one-model.mjs';
+import { combinePeriodOne, periodOneRows, periodWeekCounts, periodWeeks } from '../dist/assets/period-one-model.mjs';
 
 const amount = (from_surah, from_ayah, to_surah, to_ayah) => {
   const range = { from_surah, from_ayah, to_surah, to_ayah };
@@ -16,11 +16,14 @@ test('report months: two months of the first period, then the second period', ()
   assert.deepEqual(reportMonths(term), ['2026-09-01', '2026-10-01', '2026-11-01']);
   assert.equal(isPeriodTwo(term, '2026-11-01'), true);
   assert.equal(isPeriodTwo(term, '2026-10-01'), false);
-  assert.equal(monthlyLabel(term, '2026-11-01'), 'الفترة الثانية');
+  assert.equal(monthlyLabel(term, '2026-11-01'), 'الفترة الثالثة');
 });
 
 test('school weeks of each period leave the break week out', () => {
   assert.deepEqual(periodWeekCounts(term), { one: 5, two: 8 });
+  const three = periodWeeks(term);
+  assert.deepEqual(three, [1, 4, 8]);
+  assert.equal(three[2], 8);
 });
 
 test('surah list: juz of each surah, ordered unique numbers, readable runs and ayat', () => {
@@ -75,7 +78,7 @@ test('the same surah: an ayah before the start, or the last point again, is refu
   value.range.to_surah = 77; value.range.to_ayah = 20;
   assert.match(reachedProblem(value.range, value.continuation), /الآية 20 قبل آية البداية 31/);
   value.range.to_ayah = 30;
-  assert.match(reachedProblem(value.range, value.continuation), /آخر ما حفظه الطالب في الفترة الأولى/);
+  assert.match(reachedProblem(value.range, value.continuation), /آخر ما حفظه الطالب في الفترات السابقة/);
   value.range.to_ayah = 31;
   assert.equal(reachedProblem(value.range, value.continuation), '');
 });
@@ -105,7 +108,7 @@ test('a changed start needs a reason and is shown to the school', () => {
   assert.equal(periodTwoMemorizationProblem(value), '');
   assert.deepEqual(periodTwoFlags({ memorization: value }), ['بداية الحفظ غُيّرت: إعادة حفظ مقطع سابق']);
   const auto = { ...amount(50, 1, 50, 20), continuation: { source: 'auto', direction: 'desc' } };
-  assert.equal(periodTwoMemorizationProblem({ ...auto, continuation: undefined }), 'حدّد بداية الحفظ من آخر نقطة في الفترة الأولى.');
+  assert.equal(periodTwoMemorizationProblem({ ...auto, continuation: undefined }), 'حدّد بداية الحفظ من آخر نقطة مسجّلة للطالب.');
 });
 
 test('second-period completeness: surah revision and continued memorization', () => {

@@ -2,7 +2,7 @@
 // manages the periods and reads the school report. Data: student-levels.sql through dashboard-repository.mjs.
 import { LEVELS, levelLabel, levelProblem, mergeLevelRoster, changedLevels, levelProgress, weeklyAveragesInPeriod, suggestLevel,
   applySuggestions, summarizeLevels, followUpList, levelMovement, SUGGESTION_RULES, NOTE_MAX } from './student-levels-model.mjs?v=1';
-import { buildStudentLevelsReport } from './report-layout.mjs?v=periods1';
+import { buildStudentLevelsReport } from './report-layout.mjs?v=periods3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const dateText = day => day ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`)) : '';
@@ -171,7 +171,7 @@ export function createStudentLevels({ repo, admin = false, readOnly = false, con
     return `<details class="levels-periods"${periods.length ? '' : ' open'}><summary>إدارة الفترات <small>${periods.length} فترة</small></summary>
       <div class="levels-table-wrap"><table class="levels-table"><thead><tr><th>الفترة</th><th>من</th><th>إلى</th><th>الحالة</th><th></th></tr></thead><tbody>${periods.map(row => `<tr><th scope="row">${esc(row.name)}</th><td>${dateText(row.starts_on)}</td><td>${dateText(row.ends_on)}</td><td>${row.is_open ? '<span class="level-pill tone-excellent">مفتوحة للمعلمين</span>' : '<span class="level-pill">مغلقة</span>'}</td><td><button type="button" class="light-button" data-levels-toggle="${esc(row.id)}">${row.is_open ? 'إغلاق' : 'فتح'}</button> <button type="button" class="light-button" data-levels-edit="${esc(row.id)}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="5">لا توجد فترات بعد.</td></tr>'}</tbody></table></div>
       <form class="levels-period-form" data-levels-form><input type="hidden" name="id">
-        <label>اسم الفترة<input name="name" required maxlength="60" placeholder="مثال: الفترة الأولى · سبتمبر وأكتوبر"></label>
+        <label>اسم الفترة<input name="name" required maxlength="60" placeholder="مثال: الفترة الأولى"></label>
         <label>من<input name="starts_on" type="date" required value="${esc(term?.starts_on || '')}"></label>
         <label>إلى<input name="ends_on" type="date" required></label>
         <label class="levels-open"><input name="is_open" type="checkbox" checked> مفتوحة للمعلمين</label>

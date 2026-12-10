@@ -1,5 +1,5 @@
-import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods1';
-import { isSurahRevision, surahListText, validSurahList } from './revision-surahs.mjs?v=periods1';
+import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3';
+import { isSurahRevision, surahListText, validSurahList } from './revision-surahs.mjs?v=periods3';
 
 // Tanzil Quran Metadata (CC BY), https://tanzil.net/docs/quran_metadata
 // Each pair is the opening surah and ayah of the corresponding juz.

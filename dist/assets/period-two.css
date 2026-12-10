@@ -108,3 +108,10 @@
 .dashboard-shell .monthly-admin-stats button > small { grid-column: 1 / -1; font-size: 14px; line-height: 1.7; }
 .dashboard-shell .monthly-admin-stats button > progress { grid-column: 1 / -1; height: 6px; margin: 4px 0 0; width: 100%; }
 .dashboard-shell .monthly-admin-stats .monthly-card-cta { padding-top: 4px; font-size: 14px; }
+
+/* Administration: show or hide a period on the parent report page. */
+.parent-visibility { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 16px 24px; margin: -8px 0 20px; border: 1px dashed #c9b27a; border-radius: 18px; background: #fffaf0; color: #7a5a17; }
+.parent-visibility.shown { border-style: solid; border-color: #9fd7c3; background: #effaf5; color: #146e5a; }
+.parent-visibility strong { font-size: 18px; }
+.parent-visibility p { font-size: 15px; line-height: 1.8; margin: 6px 0 0; }
+@media (max-width: 600px) { .parent-visibility { flex-wrap: wrap; padding: 14px 16px; } }

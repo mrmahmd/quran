@@ -1,7 +1,7 @@
 // The first period read as one report: where each student started in the first month and where he
 // reached in the second. Nothing is saved: the two monthly reports stay exactly as they are.
-import { recordedAyahRanges } from './quran-juz.mjs?v=periods1';
-import { SURAHS, validMonthlyRange } from './monthly-model.mjs?v=periods1';
+import { recordedAyahRanges } from './quran-juz.mjs?v=periods3';
+import { SURAHS, validMonthlyRange } from './monthly-model.mjs?v=periods3';
 import { termWeeks } from './evaluation-model.mjs?v=breaks1';
 
 const amountState = value => value?.absent === true ? 'absent' : value?.none === true ? 'none'
@@ -98,4 +98,13 @@ export function periodWeekCounts(term) {
     one: weeks.filter(w => w < months[2]).length,
     two: weeks.filter(w => w >= months[2]).length, // the second period runs to the end of the term
   };
+}
+
+// School weeks in each of the three periods: the first month, the second month, then the rest of the term.
+export function periodWeeks(term) {
+  const months = [];
+  const date = new Date(`${term.starts_on.slice(0, 7)}-01T00:00:00Z`);
+  for (let i = 0; i < 3; i++) { months.push(date.toISOString().slice(0, 10)); date.setUTCMonth(date.getUTCMonth() + 1); }
+  const weeks = termWeeks(term);
+  return [weeks.filter(w => w < months[1]).length, weeks.filter(w => w >= months[1] && w < months[2]).length, weeks.filter(w => w >= months[2]).length];
 }

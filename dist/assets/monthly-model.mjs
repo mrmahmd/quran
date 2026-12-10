@@ -1,6 +1,6 @@
 import {SURAHS} from './quran-surahs.mjs';
-import {validSurahList, isSurahRevision} from './revision-surahs.mjs?v=periods1';
-import {periodTwoMemorizationProblem} from './period-two-model.mjs?v=periods1';
+import {validSurahList, isSurahRevision} from './revision-surahs.mjs?v=periods3';
+import {periodTwoMemorizationProblem} from './period-two-model.mjs?v=periods3';
 export {SURAHS};
 export const emptyMonthly = student_id => ({ student_id, memorization: { none: false, text: '', range: {from_surah:null,from_ayah:null,to_surah:null,to_ayah:null} }, revision: { none: false, text: '', range: {from_surah:null,from_ayah:null,to_surah:null,to_ayah:null} }, note: '' });
 const monthlyAmounts = [['memorization', 'الحفظ'], ['revision', 'المراجعة']];
@@ -54,7 +54,7 @@ export function termMonths(term) {
 }
 // Report periods (report-periods.sql): the first two months are the first period; the third month
 // holds the second period; the fourth month is not used.
-export const monthlyLabel = (term, month) => ['الفترة الأولى · الشهر الأول','الفترة الأولى · الشهر الثاني','الفترة الثانية','الشهر الرابع'][termMonths(term).indexOf(month)] || 'تقرير الفترة';
+export const monthlyLabel = (term, month) => ['الفترة الأولى','الفترة الثانية','الفترة الثالثة','الشهر الرابع'][termMonths(term).indexOf(month)] || 'تقرير الفترة';
 export const reportMonths = term => termMonths(term).slice(0, 3);
 export const periodOneMonths = term => termMonths(term).slice(0, 2);
 export const isPeriodTwo = (term, month) => !!month && termMonths(term)[2] === month;

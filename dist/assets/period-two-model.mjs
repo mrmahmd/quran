@@ -6,7 +6,7 @@ import { SURAHS } from './quran-surahs.mjs';
 export const START_REASONS = {
   relearn: 'إعادة حفظ مقطع سابق',
   moved: 'انتقل إلى موضع آخر في المصحف',
-  correction: 'خطأ في تقرير الفترة الأولى',
+  correction: 'خطأ في تقرير فترة سابقة',
 };
 export const DIRECTION_LABELS = { desc: 'من آخر المصحف إلى أوله', asc: 'من أول المصحف إلى آخره' };
 
@@ -62,7 +62,7 @@ export function reachedInDirection(range, direction) {
 export function periodTwoMemorizationProblem(value) {
   if (!value || value.absent === true || value.none === true) return '';
   const c = value.continuation;
-  if (!c || !['auto', 'first', 'manual'].includes(c.source)) return 'حدّد بداية الحفظ من آخر نقطة في الفترة الأولى.';
+  if (!c || !['auto', 'first', 'manual'].includes(c.source)) return 'حدّد بداية الحفظ من آخر نقطة مسجّلة للطالب.';
   if (c.source === 'manual' && !START_REASONS[c.reason]) return 'اختر سبب تغيير بداية الحفظ.';
   const r = value.range || {};
   const start = pointProblem(r.from_surah, r.from_ayah, 'from');
@@ -79,14 +79,14 @@ export function reachedProblem(range, continuation) {
   const previous = continuation?.previous;
   if (ts === fs && ta < fa) {
     if (previous && previous.surah === ts && previous.ayah === ta) {
-      return `${pointText({ surah: ts, ayah: ta })} هي آخر ما حفظه الطالب في الفترة الأولى. إذا لم يحفظ جديدًا فاختر «لم يحفظ جديدًا».`;
+      return `${pointText({ surah: ts, ayah: ta })} هي آخر ما حفظه الطالب في الفترات السابقة. إذا لم يحفظ جديدًا فاختر «لم يحفظ جديدًا».`;
     }
     return `في سورة ${surahName(ts)}: الآية ${ta} قبل آية البداية ${fa}. اكتب آية من ${fa} إلى ${SURAHS[ts - 1].verses}.`;
   }
   const direction = continuation?.source === 'auto' ? continuation.direction : null;
   if (!reachedInDirection(range, direction)) {
     const after = direction === 'desc' ? 'وما قبلها في ترتيب المصحف' : 'وما بعدها في ترتيب المصحف';
-    const since = previous ? `الطالب وصل في الفترة الأولى إلى ${pointText(previous)}، ويحفظ ${DIRECTION_LABELS[direction]}؛ فالحفظ الجديد يبدأ من ${pointText({ surah: fs, ayah: fa })}.`
+    const since = previous ? `الطالب وصل سابقًا إلى ${pointText(previous)}، ويحفظ ${DIRECTION_LABELS[direction]}؛ فالحفظ الجديد يبدأ من ${pointText({ surah: fs, ayah: fa })}.`
       : `الحفظ الجديد يبدأ من ${pointText({ surah: fs, ayah: fa })} ويسير ${DIRECTION_LABELS[direction]}.`;
     return `${since} سورة ${surahName(ts)} تسبق نقطة البداية، فلا يمكن أن تكون ما وصل إليه. اختر سورة ${surahName(fs)} ${after}.`;
   }
