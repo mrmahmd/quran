@@ -5,8 +5,14 @@ export async function reviewRosterRequests(requests, approve, decide, onProgress
   const result = { succeeded: [], failed: [], remaining: [], uncertain: false };
   for (let index = 0; index < pending.length; index++) {
     const request = pending[index];
+    // "Moved to another ring" needs the administrator's choice of ring (or "archive only") before approval.
+    if (approve && request.kind === 'archive' && request.reason === 'other_ring' && !request.transferTo && !request.archiveOnly) {
+      result.failed.push({ id: request.id, name: request.student_name, error: { code: '23514', message: 'اختر الحلقة الجديدة أولًا من بطاقة الطلب' } });
+      onProgress(index + 1, pending.length);
+      continue;
+    }
     try {
-      const saved = await decide(request.id, approve, request.note || '');
+      const saved = await decide(request.id, approve, request.note || '', approve ? request : {});
       if (saved?.id !== request.id || saved.status !== (approve ? 'approved' : 'rejected')) {
         throw new Error('تعذر تأكيد حفظ القرار. حدّث القائمة قبل إعادة المحاولة.');
       }

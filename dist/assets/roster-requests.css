@@ -42,3 +42,21 @@
 .roster-bulk-result{white-space:pre-line;padding:16px 20px;margin:16px 0;border:1px solid #bbd9e9;border-radius:14px;background:#eff7fc;color:#254e6c;font-size:16px;line-height:1.9;overflow-wrap:anywhere}
 .roster-bulk-result[hidden]{display:none}
 @media(max-width:760px){.roster-bulk-toolbar{padding:16px}.roster-bulk-buttons{display:grid;grid-template-columns:1fr 1fr}.roster-bulk-buttons [data-roster-bulk=approve-all]{grid-column:1/-1}.roster-bulk-buttons button{font-size:15px;padding:12px 9px}}
+/* Reasons for removal requests and the new-ring picker (roster-request-reasons.mjs) */
+.roster-request-card .roster-reason{background:#fff3e6;border:1px solid #f0d3ae;color:#7a4a12;padding:10px 14px;border-radius:12px}
+.roster-request-card .roster-reason b{color:#8a3d0c}
+.roster-request-card .roster-reason-missing{background:#f3f6f9;border-color:#dbe5ee;color:#5a6f82;font-size:15px}
+.roster-request-card .roster-transfer-done{background:#e6f6f1;border:1px solid #b7e2d4;color:#0b6656;padding:10px 14px;border-radius:12px}
+.roster-request-card .roster-transfer-pick{background:#eef6fb;border:1px solid #c9deec;border-radius:14px;padding:12px 14px;color:#1d4f72;font-weight:700}
+.roster-request-card .roster-transfer-pick select{font:inherit;font-size:16px;width:100%;min-width:0;padding:10px;border:1px solid #b7cede;border-radius:11px;background:#fff;color:#244963}
+.roster-reason-dialog{width:min(560px,calc(100% - 24px))}
+.roster-reason-dialog form>div{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.roster-reason-options{border:1px solid #d3e2ec;border-radius:14px;padding:10px 14px;margin:12px 0;display:grid;gap:4px}
+.roster-reason-options legend{font-weight:800;color:#193e64;padding:0 6px}
+.roster-reason-options label{display:flex;align-items:center;gap:10px;cursor:pointer;padding:6px 4px;border-radius:10px}
+.roster-reason-options label:has(input:checked){background:#e7f5f2;color:#0b6656}
+.roster-reason-dialog .roster-reason-options input[type=radio]{width:20px;height:20px;min-width:20px;padding:0;margin:0;border:0;accent-color:#087e75;flex:0 0 20px}
+.roster-reason-dialog .roster-reason-options label{font-size:17px}
+.roster-reason-note{display:grid;gap:6px}
+.roster-reason-note textarea{font:inherit;width:100%;box-sizing:border-box;border:1px solid #b7cede;border-radius:12px;padding:10px;resize:vertical}
+.roster-reason-error{color:#a3261b!important;background:#fdecea;border-radius:10px;padding:8px 12px}

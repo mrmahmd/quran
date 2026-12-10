@@ -5,7 +5,8 @@ import { createStudentLevels } from './student-levels-view.mjs?v=1';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=1';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
 import { createStudentControl } from './student-control-view.mjs?v=1';
-import {reviewRosterRequests} from './roster-request-bulk.mjs?v=bulk-requests1';
+import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
+import {askRemovalReason,reasonBlock,transferDecision} from './roster-request-reasons.mjs?v=reasons1';
 import {mountMyAccount, renderMyAccountPage} from './my-account.mjs?v=page1';
 import { arabicDigits } from './dashboard-numerals.mjs?v=1';
 import { foldOpen, foldClose, foldSection, bindFoldMemory } from './fold-section.mjs?v=1';
@@ -55,7 +56,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   let scores = new Map(), dirty = false, honorDirty = false, knightDirty = false, busy = false, generation = 0, monthlyDirty = false, month = '', monthlyData = { report: null, entries: [] }, monthlyRows = new Map(), champions = [], chosenKnight = '', selectedHonors = new Set(), khairkomData = { sets: [], rows: [], students: [] }, nominatedStudents = new Map(), identityNumbers = new Map(), nominationDirty = false;
   let messageTimer, editingStudent = '', rosterDirty = false, monthlyTeacherFilter = null, monthlyStudentFilter = 'pending';
   let nominationSaveReceipt = null, rosterRequests = [], requestFilter = 'pending', rosterPollTimer, rosterPolling=false, dashboardClosed=false;
-  const selectedRequestIds = new Set(), requestNotes = new Map();
+  const selectedRequestIds = new Set(), requestNotes = new Map(), requestTransfers = new Map();
   let rosterBatchReport = '', nominationPeriod;
   let roundAccess = {2:false,3:undefined};
   const nominationTypes = new Map();
@@ -1025,7 +1026,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   function requestCard(req,decide=false){
     const owner=teachers.find(t=>t.username===req.teacher_username);
     const date=new Date(req.created_at),when=Number.isFinite(date.getTime())?new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Asia/Riyadh'}).format(date):'';
-    return `<article class="roster-request-card request-${esc(req.status)}" data-roster-request="${esc(req.id)}"><header>${decide&&req.status==='pending'?`<label class="roster-request-select"><input type="checkbox" data-select-request="${esc(req.id)}" ${selectedRequestIds.has(req.id)?'checked':''} aria-label="تحديد طلب ${esc(req.student_name)}"> تحديد الطلب</label>`:''}<span class="roster-kind kind-${esc(req.kind)}">${requestKind[req.kind]||'طلب طالب'}</span><strong>${requestStatus[req.status]||''}</strong></header><h3>${esc(req.student_name)}</h3><p>${esc(owner?.full_name||req.teacher_username)} · <bdi dir="auto">${esc(req.source_class||owner?.class_name||'')}</bdi></p><small>أُرسل ${esc(when)}</small>${req.admin_note?`<p class="roster-admin-note">ملاحظة الإدارة: ${esc(req.admin_note)}</p>`:''}${decide&&req.status==='pending'?`<label>ملاحظة الإدارة (اختياري)<textarea data-roster-note maxlength="500" rows="2" placeholder="تظهر الملاحظة للمعلم">${esc(requestNotes.get(req.id)||'')}</textarea></label><div class="roster-decision-actions"><button type="button" class="teal-button" data-roster-decision="approve" data-request-id="${esc(req.id)}">✓ موافقة وتنفيذ</button><button type="button" class="roster-archive-button" data-roster-decision="reject" data-request-id="${esc(req.id)}">× رفض الطلب</button></div>`:''}</article>`;
+    return `<article class="roster-request-card request-${esc(req.status)}" data-roster-request="${esc(req.id)}"><header>${decide&&req.status==='pending'?`<label class="roster-request-select"><input type="checkbox" data-select-request="${esc(req.id)}" ${selectedRequestIds.has(req.id)?'checked':''} aria-label="تحديد طلب ${esc(req.student_name)}"> تحديد الطلب</label>`:''}<span class="roster-kind kind-${esc(req.kind)}">${requestKind[req.kind]||'طلب طالب'}</span><strong>${requestStatus[req.status]||''}</strong></header><h3>${esc(req.student_name)}</h3><p>${esc(owner?.full_name||req.teacher_username)} · <bdi dir="auto">${esc(req.source_class||owner?.class_name||'')}</bdi></p><small>أُرسل ${esc(when)}</small>${reasonBlock(req,{teachers,decide,choice:requestTransfers.get(req.id)||''})}${req.admin_note?`<p class="roster-admin-note">ملاحظة الإدارة: ${esc(req.admin_note)}</p>`:''}${decide&&req.status==='pending'?`<label>ملاحظة الإدارة (اختياري)<textarea data-roster-note maxlength="500" rows="2" placeholder="تظهر الملاحظة للمعلم">${esc(requestNotes.get(req.id)||'')}</textarea></label><div class="roster-decision-actions"><button type="button" class="teal-button" data-roster-decision="approve" data-request-id="${esc(req.id)}">✓ موافقة وتنفيذ</button><button type="button" class="roster-archive-button" data-roster-decision="reject" data-request-id="${esc(req.id)}">× رفض الطلب</button></div>`:''}</article>`;
   }
   function teacherRequestHistory(){
     const pending=rosterRequests.filter(r=>r.status==='pending'),history=rosterRequests.filter(r=>r.status!=='pending');
@@ -1034,6 +1035,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   function captureRequestNotes(){
     if(!admin)return;
     root.querySelectorAll('[data-roster-note]').forEach(node=>requestNotes.set(node.closest('[data-roster-request]').dataset.rosterRequest,node.value));
+    root.querySelectorAll('[data-roster-transfer]').forEach(node=>requestTransfers.set(node.closest('[data-roster-request]').dataset.rosterRequest,node.value));
   }
   function updateRosterBulkControls(){
     const pending=rosterRequests.filter(r=>r.status==='pending'),visible=pending.filter(r=>requestFilter==='all'||requestFilter==='pending');
@@ -1043,13 +1045,14 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     const all=root.querySelector('[data-select-visible-requests]');
     if(all){const checked=visible.filter(r=>selectedRequestIds.has(r.id)).length;all.checked=visible.length>0&&checked===visible.length;all.indeterminate=checked>0&&checked<visible.length;all.disabled=busy||!visible.length;}
     root.querySelectorAll('[data-select-request]').forEach(box=>{box.disabled=busy;box.checked=selectedRequestIds.has(box.dataset.selectRequest);box.closest('article').classList.toggle('request-selected',box.checked);});
-    root.querySelectorAll('[data-roster-note]').forEach(node=>node.disabled=busy);
+    root.querySelectorAll('[data-roster-note],[data-roster-transfer]').forEach(node=>node.disabled=busy);
   }
   function renderRosterRequests(){
     captureRequestNotes();
     const pendingIds=new Set(rosterRequests.filter(r=>r.status==='pending').map(r=>r.id));
     for(const id of selectedRequestIds)if(!pendingIds.has(id))selectedRequestIds.delete(id);
     for(const id of requestNotes.keys())if(!pendingIds.has(id))requestNotes.delete(id);
+    for(const id of requestTransfers.keys())if(!pendingIds.has(id))requestTransfers.delete(id);
     const counts={pending:0,approved:0,rejected:0};for(const req of rosterRequests)counts[req.status]++;
     const labels={pending:'بانتظار المراجعة',approved:'تمت الموافقة',rejected:'مرفوضة',all:'جميع الطلبات'};
     const rows=rosterRequests.filter(r=>requestFilter==='all'||r.status===requestFilter);
@@ -1140,17 +1143,17 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if(bulkDecision&&admin&&!busy&&!dialog.open){
       captureRequestNotes();
       const all=bulkDecision.dataset.rosterBulk==='approve-all',approve=bulkDecision.dataset.rosterBulk!=='reject-selected';
-      const requests=rosterRequests.filter(r=>r.status==='pending'&&(all||selectedRequestIds.has(r.id))).map(r=>({...r,note:(requestNotes.get(r.id)||'').trim()}));
+      const requests=rosterRequests.filter(r=>r.status==='pending'&&(all||selectedRequestIds.has(r.id))).map(r=>({...r,note:(requestNotes.get(r.id)||'').trim(),...transferDecision(r,requestTransfers.get(r.id)||'')}));
       if(!requests.length)return;
       const kinds=requests.reduce((counts,r)=>(counts[r.kind]=(counts[r.kind]||0)+1,counts),{});
       const summary=Object.entries(kinds).map(([kind,count])=>`${requestKind[kind]}: ${count}`).join('، ');
       if(!await confirm(approve?'الموافقة على الطلبات دفعة واحدة':'رفض الطلبات دفعة واحدة',`${approve?'ستتم الموافقة وتنفيذ':'سيتم رفض'} ${requests.length} طلبًا (${summary}). ${approve?'تُنفّذ الإضافة والحذف والاستعادة مع حفظ السجلات السابقة.':'لن تتغير قوائم الطلاب.'}`,approve?`الموافقة على ${requests.length} طلبًا`:`رفض ${requests.length} طلبًا`))return;
       await action(async()=>{
         updateRosterBulkControls();
-        const outcome=await reviewRosterRequests(requests,approve,(id,decision,note)=>repo.decideRosterRequest(id,decision,note),(done,total)=>{
+        const outcome=await reviewRosterRequests(requests,approve,(id,decision,note,choice)=>repo.decideRosterRequest(id,decision,note,choice),(done,total)=>{
           const status=root.querySelector('.roster-bulk-result');if(status){status.hidden=false;status.textContent=`جارٍ مراجعة الطلبات: ${done} من ${total}…`;}
         });
-        for(const id of outcome.succeeded){selectedRequestIds.delete(id);requestNotes.delete(id);}
+        for(const id of outcome.succeeded){selectedRequestIds.delete(id);requestNotes.delete(id);requestTransfers.delete(id);}
         rosterBatchReport=`${approve?'تمت الموافقة على':'تم رفض'} ${outcome.succeeded.length} طلبًا.`;
         if(outcome.failed.length)rosterBatchReport+=` تعذّر تأكيد ${outcome.failed.length} طلب: `+outcome.failed.map(f=>`${f.name}: ${/[\u0600-\u06ff]/.test(f.error?.message||'')?f.error.message:errorText(f.error)}`).join('؛ ');
         if(outcome.uncertain)rosterBatchReport+=' توقفت الدفعة؛ راجع أحدث حالة للطلبات قبل إعادة المحاولة.';
@@ -1165,9 +1168,13 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if(requestDecision&&admin&&!busy){
       const id=requestDecision.dataset.requestId,req=rosterRequests.find(r=>r.id===id),approve=requestDecision.dataset.rosterDecision==='approve';
       if(!req||req.status!=='pending')return;
-      const note=requestDecision.closest('[data-roster-request]').querySelector('[data-roster-note]').value.trim();
-      if(!await confirm(approve?'الموافقة وتنفيذ الطلب':'رفض الطلب',approve?`سيُنفّذ طلب ${requestKind[req.kind]} للطالب ${req.student_name} الآن، مع الحفاظ على التقارير السابقة.`:`سيُرفض طلب الطالب ${req.student_name} دون تغيير قائمة الحلقة.`))return;
-      await action(async()=>{const saved=await repo.decideRosterRequest(id,approve,note);if(saved?.id!==id||saved.status!==(approve?'approved':'rejected'))throw new Error('تعذر تأكيد القرار. حدّث قائمة الطلبات للمراجعة.');await loadContext();},approve?'تمت الموافقة وتنفيذ الطلب في قائمة الحلقة.':'تم رفض الطلب وإظهار القرار للمعلم.');return;
+      const card=requestDecision.closest('[data-roster-request]'),note=card.querySelector('[data-roster-note]').value.trim();
+      const choice=approve?transferDecision(req,card.querySelector('[data-roster-transfer]')?.value||''):{};
+      if(choice.missing){notify('اختر الحلقة الجديدة للطالب '+req.student_name+'، أو اختر «حذف فقط بدون نقل».',true);card.querySelector('[data-roster-transfer]')?.focus();return;}
+      const target=choice.transferTo?teachers.find(t=>t.username===choice.transferTo):null;
+      const approveText=target?`سيُنقل الطالب ${req.student_name} إلى حلقة ${target.full_name} (${target.class_name||''}). يبقى إنجازه السابق محفوظًا عند معلمه الحالي، ويعرض تقريره رحلته كاملة.`:`سيُنفّذ طلب ${requestKind[req.kind]} للطالب ${req.student_name} الآن، مع الحفاظ على التقارير السابقة.`;
+      if(!await confirm(approve?(target?'الموافقة ونقل الطالب':'الموافقة وتنفيذ الطلب'):'رفض الطلب',approve?approveText:`سيُرفض طلب الطالب ${req.student_name} دون تغيير قائمة الحلقة.`))return;
+      await action(async()=>{const saved=await repo.decideRosterRequest(id,approve,note,choice);if(saved?.id!==id||saved.status!==(approve?'approved':'rejected'))throw new Error('تعذر تأكيد القرار. حدّث قائمة الطلبات للمراجعة.');await loadContext();},approve?(choice.transferTo?'تمت الموافقة ونقل الطالب إلى الحلقة الجديدة.':'تمت الموافقة وتنفيذ الطلب في قائمة الحلقة.'):'تم رفض الطلب وإظهار القرار للمعلم.');return;
     }
     const monthlyFilter=event.target.closest('[data-monthly-filter]');
     if(monthlyFilter&&!busy){monthlyStudentFilter=monthlyFilter.dataset.monthlyFilter;renderMonthly();return;}
@@ -1507,10 +1514,12 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       if(rosterDirty&&!await mayLeave())return;
       const student=context.students.find(row=>row.id===archive.dataset.archiveStudent);
       if (!student) return;
-      if (!await confirm(admin?(student.active?'أرشفة الطالب':'استعادة الطالب'):(student.active?'إرسال طلب حذف':'إرسال طلب استعادة'),admin?'ستُحدّث قائمة الطلاب مع الحفاظ على التقارير السابقة.':'لن تتغير حالة الطالب الآن. يُنفّذ الطلب بعد موافقة الإدارة فقط.')) return;
+      let why=null;
+      if (!admin && student.active) { why=await askRemovalReason(root,student.full_name); if(!why) return; }
+      else if (!await confirm(admin?(student.active?'أرشفة الطالب':'استعادة الطالب'):'إرسال طلب استعادة',admin?'ستُحدّث قائمة الطلاب مع الحفاظ على التقارير السابقة.':'لن تتغير حالة الطالب الآن. يُنفّذ الطلب بعد موافقة الإدارة فقط.')) return;
       await action(async()=>{
         if(admin) await writeStudent(student,student.full_name,!student.active);
-        else {const req=await repo.requestRosterStatus(student.id,!student.active);if(!req?.id||req.status!=='pending'||req.student_id!==student.id)throw new Error('تعذر تأكيد إرسال الطلب. حدّث القائمة للمراجعة.');}
+        else {const req=await repo.requestRosterStatus(student.id,!student.active,why?.reason||null,why?.note||'');if(!req?.id||req.status!=='pending'||req.student_id!==student.id)throw new Error('تعذر تأكيد إرسال الطلب. حدّث القائمة للمراجعة.');}
         editingStudent='';await loadContext();
       },admin?'تم تحديث قائمة الطلاب.':'تم إرسال الطلب للإدارة. الطالب باقٍ في حالته الحالية حتى الموافقة.');return;
     }
