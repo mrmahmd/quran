@@ -14,14 +14,14 @@ import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
 import {mountDashboardIdentity} from './dashboard-identity.mjs?v=monthly-reading5';
 import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=periods1';
 import {teacherWeeks} from './teacher-week-model.mjs?v=breaks1';
-import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=periods1';
+import { summarizeMonthlyTeachers, combinePeriodSummaries } from './monthly-progress-model.mjs?v=p1simple';
 import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=periods1';
 import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=class-history2';
 import { bindChartTooltips, barDotChart, columnChart, sparkline } from './comparison-charts.mjs?v=3';
 import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, rosterMonth, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges, reportMonths, periodOneMonths, isPeriodTwo } from './monthly-model.mjs?v=periods1';
 import { startMemorization, periodTwoMemorizationProblem } from './period-two-model.mjs?v=periods1';
 import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision-surahs.mjs?v=periods1';
-import { periodOneRows, CONTINUITY_LABELS } from './period-one-model.mjs?v=periods1';
+import { periodOneRows } from './period-one-model.mjs?v=periods1';
 import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods1';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=order1';
@@ -52,7 +52,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   let classChanges = [], classChangesLoaded = false, rosterExceptions = [], teacherPhones = new Map(), context = { students: [], reviews: [], evaluations: [], honors: [] }, overview = null, weekStates = [], monthStates = [], monthlyOverview = {reports:[],entries:[],students:[]};
   let loadedMonthlyScope = '';
   // Second period: student id -> where memorization continues (report-periods.sql).
-  let continuations = new Map(), periodOneView = false, periodOneData = null;
+  let continuations = new Map(), periodOneView = false, periodOneData = null, otherOverview = null;
   let scores = new Map(), dirty = false, honorDirty = false, knightDirty = false, busy = false, generation = 0, monthlyDirty = false, month = '', monthlyData = { report: null, entries: [] }, monthlyRows = new Map(), champions = [], chosenKnight = '', selectedHonors = new Set(), khairkomData = { sets: [], rows: [], students: [] }, nominatedStudents = new Map(), identityNumbers = new Map(), nominationDirty = false;
   let messageTimer, editingStudent = '', rosterDirty = false, monthlyTeacherFilter = null, monthlyStudentFilter = 'pending';
   let nominationSaveReceipt = null, rosterRequests = [], requestFilter = 'pending', rosterPollTimer, rosterPolling=false, dashboardClosed=false;
@@ -339,7 +339,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       const monthsAccess = termId ? await repo.monthStates(termId) : [];
       if (!classChangesLoaded) { [classChanges, rosterExceptions] = await Promise.all([repo.classChanges?.().catch(() => []) || [], repo.rosterExceptions?.().catch(() => []) || []]); classChangesLoaded = true; }
       if (admin && !teacherPhones.size) teacherPhones = new Map((await repo.teacherContacts().catch(() => [])).filter(row => row.phone).map(row => [row.username, row.phone]));
-      const monthsOverview = monthlyReader && ['monthly','monthlyReport','monthlyProgress'].includes(view) && monthlyOverviewMode() && termId && month ? await repo.monthlyOverview(termId,month) : {reports:[],entries:[],students:[]};
+      const monthsOverview = monthlyReader && ['monthly','monthlyReport','monthlyProgress'].includes(view) && monthlyOverviewMode() && termId && month ? await fetchOverview(termId,month) : {reports:[],entries:[],students:[]};
       const gallery = manager && termId ? await repo.champions(termId, week) : [];
       if (ticket !== generation || scope !== monthlyScope()) return;
       roundAccess = rounds;
@@ -487,6 +487,22 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   const monthlyScope = () => JSON.stringify([teacherId, termId, month]);
   const monthOpen = () => monthStates.find(r=>r.month_start===month)?.is_open!==false;
   const inPeriodOne = () => periodOneMonths(selectedTerm()).includes(month);
+  // Administration sees the first period as one unit: it also needs the other first-period month's overview.
+  const showPeriodOne = () => periodOneView || (admin && inPeriodOne());
+  const periodSelectValue = () => showPeriodOne() ? 'period-one' : month;
+  async function fetchOverview(term, value) {
+    const months = periodOneMonths(selectedTerm()), other = admin && months.includes(value) ? months.find(m => m !== value) : null;
+    const [main, second] = await Promise.all([repo.monthlyOverview(term, value), other ? repo.monthlyOverview(term, other) : null]);
+    otherOverview = second ? { ...second, month: other } : null;
+    return main;
+  }
+  function adminProgressSummary() {
+    const current = summarizeMonthlyTeachers(teachers, monthlyOverviewData());
+    if (!admin || !inPeriodOne()) return current;
+    const other = periodOneMonths(selectedTerm()).find(m => m !== month);
+    if (!other || otherOverview?.month !== other) return current;
+    return combinePeriodSummaries(current, summarizeMonthlyTeachers(teachers, { ...otherOverview, classChanges, rosterExceptions, periodTwo: false }));
+  }
   const workflowMonths = () => inPeriodOne() ? periodOneMonths(selectedTerm()) : [month];
   const workflowOpen = () => workflowMonths().some(value => monthStates.find(r=>r.month_start===value)?.is_open!==false);
   const workflowLabel = () => inPeriodOne() ? 'الفترة الأولى (الشهران الأول والثاني)' : monthLabel(month);
@@ -508,7 +524,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   async function refreshMonthlyRoster() {
     const targetTeacher=teacherId,targetTerm=termId,targetMonth=month,scope=monthlyScope();
     const preserve=monthlyDirty && loadedMonthlyScope===scope;
-    const [fresh,saved,access,summary,nextStarts]=await Promise.all([repo.context(targetTeacher,targetTerm),preserve?Promise.resolve(monthlyData):repo.monthly(targetTeacher,targetTerm,targetMonth),repo.monthStates(targetTerm),monthlyReader&&monthlyOverviewMode()?repo.monthlyOverview(targetTerm,targetMonth):Promise.resolve(null),fetchContinuations()]);
+    const [fresh,saved,access,summary,nextStarts]=await Promise.all([repo.context(targetTeacher,targetTerm),preserve?Promise.resolve(monthlyData):repo.monthly(targetTeacher,targetTerm,targetMonth),repo.monthStates(targetTerm),monthlyReader&&monthlyOverviewMode()?fetchOverview(targetTerm,targetMonth):Promise.resolve(null),fetchContinuations()]);
     if(scope!==monthlyScope())return false;
     continuations=nextStarts;
     loadedMonthlyScope=scope;
@@ -537,6 +553,11 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   // The report-month picker: the first period (both months together, or each month) and the second period.
   function periodSelect({ combined = false } = {}) {
+    if (admin) {
+      const second = reportMonths(selectedTerm()).filter(value => !periodOneMonths(selectedTerm()).includes(value));
+      const choices = [['period-one', 'الفترة الأولى'], ...second.map(value => [value, monthLabel(value)])];
+      return `<label>الفترة<select id="month-select">${choices.map(([value, label]) => `<option value="${value}" ${periodSelectValue() === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
+    }
     const options = [
       ...(combined ? [['period-one', 'الفترة الأولى · الشهرين معًا']] : []),
       ...reportMonths(selectedTerm()).map(value => [value, monthLabel(value)]),
@@ -733,21 +754,21 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (at >= 0) text.setSelectionRange(at, at + notePlaceholder.length);
   }
   function monthlyAdminSummary() {
-    const p = summarizeMonthlyTeachers(teachers, monthlyOverviewData());
+    const p = adminProgressSummary();
     const statuses = { complete: '✓ مكتمل', draft: '◷ تقرير جزئي', missing: '○ لا يوجد تقرير محفوظ' };
     const categories = [
-      { key: 'all', color: 'aqua', title: 'نسبة إنجاز المعلمين', value: `${p.percent}%`, detail: `${p.completed} من ${p.total} معلمًا لديهم طلاب` },
-      { key: 'complete', color: 'mint', title: 'معلمون انتهوا', value: p.completed, detail: 'تقارير مكتملة ومحفوظة' },
-      { key: 'draft', color: 'amber', title: 'تقارير جزئية', value: p.partial, detail: 'تقارير محفوظة تحتاج استكمالًا' },
-      { key: 'missing', color: 'lilac', title: 'لم يحفظوا تقريرًا', value: p.pending, detail: 'لا يوجد تقرير محفوظ لهذه الفترة' },
-      ...(periodTwo() ? [{ key: 'review', color: 'rose', title: 'تحتاج مراجعة', value: p.review, detail: 'بداية حفظ مغيّرة أو مقدار كبير جدًا' }] : []),
+      { key: 'all', color: 'aqua', title: 'نسبة الإنجاز', value: `${p.percent}%`, detail: `${p.completed} من ${p.total} معلمًا` },
+      { key: 'complete', color: 'mint', title: 'معلمون انتهوا', value: p.completed, detail: 'تقارير مكتملة' },
+      { key: 'draft', color: 'amber', title: 'تقارير جزئية', value: p.partial, detail: 'تحتاج استكمالًا' },
+      { key: 'missing', color: 'lilac', title: 'لم يحفظوا تقريرًا', value: p.pending, detail: 'لا يوجد تقرير محفوظ' },
+      ...(periodTwo() ? [{ key: 'review', color: 'rose', title: 'تحتاج مراجعة', value: p.review, detail: 'بداية مغيّرة أو مقدار كبير' }] : []),
     ];
     const active = categories.find(category => category.key === monthlyTeacherFilter);
     const visible = active ? p.rows.filter(t => active.key === 'all' ? t.status !== 'empty' : active.key === 'review' ? t.period?.review.length : t.status === active.key) : [];
     const heading = active?.key === 'all' ? 'المعلمون الذين لديهم طلاب' : active?.title;
     return `<section class="monthly-admin-summary">
-      <div class="monthly-admin-hero"><div><span>متابعة إنجاز المعلمين</span><h2>${monthLabel(month)}</h2>
-      <p>يكتمل التقرير بعد حفظ بيانات جميع طلاب الحلقة. الطالب المسجّل غائبًا لا يمنع الاكتمال.</p></div>
+      <div class="monthly-admin-hero"><div><span>متابعة إنجاز المعلمين</span><h2>${admin && inPeriodOne() ? 'الفترة الأولى' : monthLabel(month)}</h2>
+      <p>يكتمل التقرير بعد حفظ بيانات جميع طلاب الحلقة. الطالب المسجّل غائبًا لا يمنع الاكتمال.${admin && inPeriodOne() ? ' في الفترة الأولى ينتهي المعلم عندما يكتمل تقرير الشهرين.' : ''}</p></div>
       <button class="teal-button" id="print-monthly-overview">▤ تقرير جميع المعلمين</button></div>
       <div class="monthly-admin-stats" role="group" aria-label="تصفية المعلمين حسب حالة التقرير">
         ${categories.map(({ key, color, title, value, detail }) => `<button type="button" class="${color}" data-monthly-progress-filter="${key}"
@@ -797,7 +818,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   async function loadPeriodOne() {
     const [a, b] = periodOneMonths(selectedTerm()), scope = JSON.stringify([teacherId, termId]);
     const [first, second, fresh] = await Promise.all([repo.monthly(teacherId, termId, a), repo.monthly(teacherId, termId, b), repo.context(teacherId, termId)]);
-    if (scope !== JSON.stringify([teacherId, termId]) || !periodOneView) return;
+    if (scope !== JSON.stringify([teacherId, termId]) || !showPeriodOne()) return;
     context.students = fresh.students;
     periodOneData = { scope, rows: periodOneRows(first.entries, second.entries), saved: [!!first.report, !!second.report] };
     render();
@@ -812,27 +833,23 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (periodOneData?.scope !== JSON.stringify([teacherId, termId])) {
       content.innerHTML = '<div class="empty-state"><h2>جارٍ تحميل الفترة الأولى…</h2></div>';
       // Another load is running: try again when it ends instead of staying on the loading message.
-      if (busy) setTimeout(() => { if (periodOneView && periodOneData?.scope !== JSON.stringify([teacherId, termId])) render(); }, 600);
+      if (busy) setTimeout(() => { if (showPeriodOne() && periodOneData?.scope !== JSON.stringify([teacherId, termId])) render(); }, 600);
       else action(loadPeriodOne, '');
       return;
     }
     const students = context.students.filter(s => periodOneData.rows.has(s.id)).sort((x, y) => x.full_name.localeCompare(y.full_name, 'ar'));
-    const reviewer = admin;
     const rows = students.map((s, i) => {
       const r = periodOneData.rows.get(s.id), m = periodOneCell(r.memorization), v = periodOneCell(r.revision);
-      const note = reviewer && r.memorization.needsReview ? `<small class="p1-review">⚑ ${esc(CONTINUITY_LABELS[r.memorization.continuity] || 'تحتاج تأكيدًا')}</small>` : '';
-      return `<tr><td>${i + 1}</td><th scope="row">${esc(s.full_name)}</th><td>${esc(m.text)}${note}</td><td>${m.count}</td><td>${esc(v.text)}</td><td>${v.count}</td></tr>`;
+      return `<tr><td>${i + 1}</td><th scope="row">${esc(s.full_name)}</th><td>${esc(m.text)}</td><td>${m.count}</td><td>${esc(v.text)}</td><td>${v.count}</td></tr>`;
     }).join('');
-    const review = reviewer ? students.filter(s => periodOneData.rows.get(s.id).memorization.needsReview).length : 0;
-    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">تقرير الفترة الأولى</p><h2>الفترة الأولى · الشهران معًا</h2><p>لكل طالب: من أين بدأ في الشهر الأول وإلى أين وصل في نهاية الشهر الثاني، وعدد الآيات بدون تكرار.</p></div></div>
+    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">تقرير الفترة الأولى</p><h2>الفترة الأولى</h2><p>لكل طالب: من أين بدأ في الشهر الأول وإلى أين وصل في نهاية الشهر الثاني، وعدد الآيات بدون تكرار.</p></div></div>
       <div class="monthly-toolbar">${periodSelect({combined:true})}${monthlyOverviewMode()&&!admin?monthlyReaderPicker():''}<button class="light-button" type="button" id="print-period-one">▤ طباعة التقرير</button><span>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</span></div>
       <div class="print-heading"><h2>تقرير الفترة الأولى</h2><p>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</p></div>
-      ${periodOneData.saved.some(Boolean) ? `${review ? `<p class="p1-review-summary">⚑ ${review} من الطلاب يحتاج حفظهم تأكيدًا بين الشهرين (يظهر للإدارة فقط).</p>` : ''}
-      <div class="table-scroll p1-table"><table><thead><tr><th>#</th><th>الطالب</th><th>الحفظ في الفترة الأولى</th><th>آيات الحفظ</th><th>المراجعة في الفترة الأولى</th><th>آيات المراجعة</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ${periodOneData.saved.some(Boolean) ? `<div class="table-scroll p1-table"><table><thead><tr><th>#</th><th>الطالب</th><th>الحفظ في الفترة الأولى</th><th>آيات الحفظ</th><th>المراجعة في الفترة الأولى</th><th>آيات المراجعة</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : empty('لا توجد تقارير محفوظة للفترة الأولى', 'لم يُحفظ تقرير للشهر الأول أو الثاني لهذه الحلقة.')}`;
   }
   function renderMonthlyPage() {
-    if (periodOneView) { renderPeriodOnePage(); return; }
+    if (showPeriodOne()) { renderPeriodOnePage(); return; }
     savePlace();
     if (loadedMonthlyScope !== monthlyScope()) { renderMonthlyLoadError(); return; }
     const savedComplete = monthlyData.report && savedMonthlyProgress().complete;
@@ -1258,7 +1275,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if(event.target.closest('#toggle-month-workflow')&&admin&&!busy){
       const opening=!workflowOpen(),label=workflowLabel(),months=workflowMonths();
       let warning='';
-      if(!opening&&monthlyOverviewMode()){const p=summarizeMonthlyTeachers(teachers,monthlyOverviewData());if(p.remaining)warning=` تنبيه: ${p.remaining} من ${p.total} معلمًا لم يكملوا تقرير ${monthLabel(month)} بعد (${p.partial} تقرير جزئي، ${p.pending} بلا تقرير).`;}
+      if(!opening&&monthlyOverviewMode()){const p=adminProgressSummary();if(p.remaining)warning=` تنبيه: ${p.remaining} من ${p.total} معلمًا لم يكملوا تقرير ${monthLabel(month)} بعد (${p.partial} تقرير جزئي، ${p.pending} بلا تقرير).`;}
       if(!await confirm(opening?`فتح ${label} لجميع المعلمين؟`:`إغلاق ${label} لجميع المعلمين؟`,(opening?'سيتمكن جميع المعلمين من إدخال التقارير وحفظها وتعديلها.':'سيتوقف حفظ وتعديل التقارير لجميع المعلمين، وتبقى البيانات المحفوظة متاحة للعرض.')+warning,opening?'نعم، فتح الفترة':warning?'نعم، أغلق رغم ذلك':'نعم، إغلاق الفترة'))return;
       await action(async()=>{for(const value of months)await repo.setMonthOpen(termId,value,opening);await refreshMonthlyRoster();},opening?`تم فتح ${label} لجميع المعلمين.`:`تم إغلاق ${label} لجميع المعلمين.`);return;
     }
@@ -1685,11 +1702,15 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       nominationDirty=true;root.querySelector('.khairkom-status').textContent=`${nominatedStudents.size} مرشح`;root.querySelector('#khairkom-save-state').textContent='تغييرات لم تُحفظ';return;
     }
     if (event.target.id === 'month-select') {
-      if (busy) { event.target.value = periodOneView ? 'period-one' : month; return; }
+      if (busy) { event.target.value = periodSelectValue(); return; }
       const next = event.target.value;
       if (next === 'period-one') {
         if (!await mayLeave()) { event.target.value = month; return; }
         periodOneView = true; periodOneData = null; monthlyDirty = false; month = periodOneMonths(selectedTerm())[1] || month; loadedMonthlyScope = '';
+        if (view === 'monthlyProgress') {
+          await action(async () => { content.innerHTML = '<div class="empty-state"><h2>جارٍ تحميل الفترة الأولى…</h2></div>'; try { await refreshMonthlyRoster(); } catch (error) { renderMonthlyLoadError(); throw error; } });
+          return;
+        }
         render(); return;
       }
       if (periodOneView) { periodOneView = false; periodOneData = null; if (next === month) { await action(refreshMonthlyRoster, ''); return; } }

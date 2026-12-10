@@ -33,3 +33,20 @@ export function summarizeMonthlyTeachers(teachers, data) {
   review:assigned.filter(r=>r.period?.review.length).length,
   percent:assigned.length?Math.floor(completed*100/assigned.length):0};
 }
+
+// The first period as one unit: a teacher is done when every month that has students is complete.
+export function combinePeriodSummaries(first, second) {
+ const other=new Map(second.rows.map(r=>[r.username,r]));
+ const rows=first.rows.map(a=>{
+  const parts=[a,other.get(a.username)].filter(r=>r&&r.status!=='empty');
+  if(!parts.length)return {...a,status:'empty',period:null};
+  const completed=parts.reduce((n,r)=>n+r.completed,0),total=parts.reduce((n,r)=>n+r.total,0);
+  const status=parts.every(r=>r.status==='complete')?'complete':parts.every(r=>r.status==='missing')?'missing':'draft';
+  return {...a,status,completed,total,remaining:total-completed,complete:status==='complete',percent:total?Math.floor(completed*100/total):0,period:null};
+ });
+ const assigned=rows.filter(r=>r.status!=='empty'),completed=assigned.filter(r=>r.status==='complete').length;
+ return {rows,total:assigned.length,completed,remaining:assigned.length-completed,
+  partial:assigned.filter(r=>r.status==='draft').length,
+  pending:assigned.filter(r=>r.status==='missing').length,empty:rows.length-assigned.length,review:0,
+  percent:assigned.length?Math.floor(completed*100/assigned.length):0};
+}
