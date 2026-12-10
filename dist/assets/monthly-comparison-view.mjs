@@ -100,9 +100,6 @@ function notices({ summary, reports, excludeOutliers }) {
   const items = [];
   if (!reports[0] || !reports[1]) items.push(`لا يوجد تقرير محفوظ ${lil(!reports[0] && !reports[1] ? W.both : periods[reports[0] ? 1 : 0])} لهذه الحلقة؛ لذلك لا تظهر نسبة التغيّر.`);
   else if (Object.values(summary.changes).every(change => !change.compared && change.total)) items.push(`مقادير إحدى ${W.both} مكتوبة نصًا ولم تُحدَّد بالسور والآيات؛ تظهر النسبة بعد تحويلها من تقرير المعلم.`);
-  summary.revisionCopies.forEach(({ copies, recorded }, index) => {
-    if (recorded >= 3 && copies / recorded >= 0.5) items.push(`المراجعة مطابقة للحفظ حرفيًا عند ${number.format(copies)} من ${studentCount(recorded)} في ${periods[index]}؛ قد لا تعبّر أرقام المراجعة عن مراجعة فعلية.`);
-  });
   const outliers = summary.changes.memorization.outliers;
   const toggle = outliers ? `<label class="mc-outlier-toggle"><input type="checkbox" data-mc-exclude-outliers ${excludeOutliers ? 'checked' : ''}>
     استبعاد ${outliers === 1 ? 'هذا الطالب' : `هؤلاء الطلاب (${number.format(outliers)})`} من نسبة التغيّر</label>` : '';
