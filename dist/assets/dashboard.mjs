@@ -488,17 +488,21 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   const monthOpen = () => monthStates.find(r=>r.month_start===month)?.is_open!==false;
   const inPeriodOne = () => periodOneMonths(selectedTerm()).includes(month);
   // Administration sees the first period as one unit: it also needs the other first-period month's overview.
-  const showPeriodOne = () => periodOneView || (admin && inPeriodOne());
+  // Two choices only (the first period as one unit, then the second period). Teachers also see each
+  // first-period month while the administration has that period open, so they can still edit it.
+  const periodOneOpen = () => periodOneMonths(selectedTerm()).some(value => monthStates.find(r => r.month_start === value)?.is_open !== false);
+  const simplePeriods = () => admin || !periodOneOpen();
+  const showPeriodOne = () => periodOneView || (simplePeriods() && inPeriodOne());
   const periodSelectValue = () => showPeriodOne() ? 'period-one' : month;
   async function fetchOverview(term, value) {
-    const months = periodOneMonths(selectedTerm()), other = admin && months.includes(value) ? months.find(m => m !== value) : null;
+    const months = periodOneMonths(selectedTerm()), other = months.includes(value) ? months.find(m => m !== value) : null;
     const [main, second] = await Promise.all([repo.monthlyOverview(term, value), other ? repo.monthlyOverview(term, other) : null]);
     otherOverview = second ? { ...second, month: other } : null;
     return main;
   }
   function adminProgressSummary() {
     const current = summarizeMonthlyTeachers(teachers, monthlyOverviewData());
-    if (!admin || !inPeriodOne()) return current;
+    if (!simplePeriods() || !inPeriodOne()) return current;
     const other = periodOneMonths(selectedTerm()).find(m => m !== month);
     if (!other || otherOverview?.month !== other) return current;
     return combinePeriodSummaries(current, summarizeMonthlyTeachers(teachers, { ...otherOverview, classChanges, rosterExceptions, periodTwo: false }));
@@ -553,7 +557,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   // The report-month picker: the first period (both months together, or each month) and the second period.
   function periodSelect({ combined = false } = {}) {
-    if (admin) {
+    if (simplePeriods()) {
       const second = reportMonths(selectedTerm()).filter(value => !periodOneMonths(selectedTerm()).includes(value));
       const choices = [['period-one', 'الفترة الأولى'], ...second.map(value => [value, monthLabel(value)])];
       return `<label>الفترة<select id="month-select">${choices.map(([value, label]) => `<option value="${value}" ${periodSelectValue() === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
@@ -767,8 +771,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     const visible = active ? p.rows.filter(t => active.key === 'all' ? t.status !== 'empty' : active.key === 'review' ? t.period?.review.length : t.status === active.key) : [];
     const heading = active?.key === 'all' ? 'المعلمون الذين لديهم طلاب' : active?.title;
     return `<section class="monthly-admin-summary">
-      <div class="monthly-admin-hero"><div><span>متابعة إنجاز المعلمين</span><h2>${admin && inPeriodOne() ? 'الفترة الأولى' : monthLabel(month)}</h2>
-      <p>يكتمل التقرير بعد حفظ بيانات جميع طلاب الحلقة. الطالب المسجّل غائبًا لا يمنع الاكتمال.${admin && inPeriodOne() ? ' في الفترة الأولى ينتهي المعلم عندما يكتمل تقرير الشهرين.' : ''}</p></div>
+      <div class="monthly-admin-hero"><div><span>متابعة إنجاز المعلمين</span><h2>${simplePeriods() && inPeriodOne() ? 'الفترة الأولى' : monthLabel(month)}</h2>
+      <p>يكتمل التقرير بعد حفظ بيانات جميع طلاب الحلقة. الطالب المسجّل غائبًا لا يمنع الاكتمال.${simplePeriods() && inPeriodOne() ? ' في الفترة الأولى ينتهي المعلم عندما يكتمل تقرير الشهرين.' : ''}</p></div>
       <button class="teal-button" id="print-monthly-overview">▤ تقرير جميع المعلمين</button></div>
       <div class="monthly-admin-stats" role="group" aria-label="تصفية المعلمين حسب حالة التقرير">
         ${categories.map(({ key, color, title, value, detail }) => `<button type="button" class="${color}" data-monthly-progress-filter="${key}"
