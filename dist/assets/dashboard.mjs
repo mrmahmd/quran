@@ -778,7 +778,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     const open=monthOpen(),label=monthLabel(month),active=selectedTerm()?.active?'':'disabled';
     const parents=parentVisible();
     const openSwitch=admin?`<button type="button" class="week-toggle ${open?'':'closed'}" id="toggle-month-workflow" role="switch" aria-checked="${open}" aria-label="${open?'إغلاق':'فتح'} ${label} أمام جميع المعلمين" ${active}><span class="week-toggle-track"><i></i></span><b>${open?'مفتوحة':'مغلقة'}</b></button>`:'';
-    const parentRow=admin?`<div class="parent-visibility ${parents?'shown':''}"><div><strong>تقرير ولي الأمر · ${parents?'ظاهر لأولياء الأمور':'مخفي عن أولياء الأمور'}</strong><p>${parents?`يرى أولياء الأمور ${label} في صفحة «تقرير ابني».`:`لا يرى أولياء الأمور ${label} حتى تختار إظهاره.`}</p></div><button type="button" class="week-toggle ${parents?'':'closed'}" id="toggle-parent-visible" role="switch" aria-checked="${parents}" aria-label="${parents?'إخفاء':'إظهار'} ${label} لأولياء الأمور" ${active}><span class="week-toggle-track"><i></i></span><b>${parents?'ظاهر':'مخفي'}</b></button></div>`:'';
+    const parentRow=admin?`<div class="parent-visibility ${parents?'shown':''}"><div><strong>تقرير ولي الأمر · ${parents?'ظاهر لأولياء الأمور':'مخفي عن أولياء الأمور'}</strong><p>${parents?`يرى أولياء الأمور ${label} في صفحة «تقرير ابني».`:`لا يرى أولياء الأمور ${label} حتى تختار إظهارها.`}</p></div><button type="button" class="week-toggle ${parents?'':'closed'}" id="toggle-parent-visible" role="switch" aria-checked="${parents}" aria-label="${parents?'إخفاء':'إظهار'} ${label} لأولياء الأمور" ${active}><span class="week-toggle-track"><i></i></span><b>${parents?'ظاهر':'مخفي'}</b></button></div>`:'';
     return `<section class="month-workflow ${open?'':'closed'}"><div><strong>${label} · ${open?'مفتوحة أمام المعلمين':'مغلقة من الإدارة'}</strong><p>${open?'يمكن للمعلمين إدخال التقارير وحفظها وتعديلها.':'التقارير المحفوظة متاحة للعرض؛ الإدخال والحفظ متوقفان حتى إعادة فتح الفترة.'}</p></div>${openSwitch}</section>${parentRow}`;
   }
   const monthlyFinished = id => monthlySavedComplete(monthlyRows.get(id),monthlyData.entries.find(row=>row.student_id===id),rangeOpt());
@@ -1216,7 +1216,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       const showing=!parentVisible(),label=monthLabel(month);
       let warning='';
       if(showing){const p=adminProgressSummary();if(p.remaining)warning=` ⚠️ تنبيه: ${p.remaining} من ${p.total} معلمًا لم يكملوا تقرير ${label} بعد (${p.partial} تقرير جزئي، ${p.pending} بلا تقرير). سيرى أولياء أمور طلابهم بيانات ناقصة أو لا يرون ${label}.`;}
-      if(!await confirm(showing?`إظهار ${label} لأولياء الأمور؟`:`إخفاء ${label} عن أولياء الأمور؟`,(showing?`سيظهر ${label} في صفحة «تقرير ابني» لكل أولياء الأمور.`:`لن يظهر ${label} في صفحة «تقرير ابني» حتى تعيد إظهاره. البيانات المحفوظة لا تتغير.`)+warning))return;
+      if(!await confirm(showing?`إظهار ${label} لأولياء الأمور؟`:`إخفاء ${label} عن أولياء الأمور؟`,(showing?`ستظهر ${label} في صفحة «تقرير ابني» لكل أولياء الأمور.`:`لن تظهر ${label} في صفحة «تقرير ابني» حتى تعيد إظهارها. البيانات المحفوظة لا تتغير.`)+warning))return;
       await action(async()=>{await repo.setMonthParentVisible(termId,month,showing);await refreshMonthlyRoster();},showing?`ظهر ${label} لأولياء الأمور.`:`أُخفي ${label} عن أولياء الأمور.`);return;
     }
     if(event.target.closest('#toggle-month-workflow')&&admin&&!busy){
