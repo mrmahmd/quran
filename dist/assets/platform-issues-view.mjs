@@ -3,6 +3,8 @@
 // Khairkom; the platform owner (support_inbox capability) answers here. For a Khairkom block the inbox
 // shows the earlier nominations next to the teacher's message, so the decision takes one look:
 // «فك الحظر» (the student is ready, the teacher is told) or «إبقاء الحظر» with the reason.
+// Any open message also offers «فك الحظر عن طلاب هذا المعلم»: the teacher's blocked students in one list,
+// tick some or all, one reply names them (platform-issues-bulk-unblock.sql).
 import { priorLines, errorMessage } from './khairkom-round-four.mjs?v=2';
 import { whatsappNumberFor } from './support-inbox-view.mjs?v=3';
 
@@ -29,6 +31,18 @@ export function filterIssues(rows, filter) {
   if (filter === 'other') return rows.filter(r => !r.category.startsWith('khairkom'));
   if (filter === 'closed') return rows.filter(r => r.status !== 'open');
   return rows;
+}
+
+// The teacher's students from platform_issue_blocked_students: still blocked first, then already unblocked.
+export function splitBlocked(list) {
+  const rows = Array.isArray(list) ? list : [];
+  return { blocked: rows.filter(r => !r.unblocked), unblocked: rows.filter(r => r.unblocked) };
+}
+
+export function studentsCount(n) {
+  if (n === 1) return 'طالب واحد';
+  if (n === 2) return 'طالبين';
+  return `${num.format(n)} ${n >= 3 && n <= 10 ? 'طلاب' : 'طالبًا'}`;
 }
 
 export function teacherMessage(row) {
@@ -74,7 +88,8 @@ export function createIssuesInbox({ repo, notify, run, confirm, onCountChange })
       <blockquote class="pi-message">${esc(row.message)}</blockquote>
       ${open ? `<div class="pi-answer"><label>الرد للمعلم<textarea data-pi-reply rows="3" maxlength="1000" placeholder="${block ? 'اتركه فارغًا لإرسال الرد الجاهز' : 'اكتب ردك للمعلم'}"></textarea></label>
         <div class="pi-actions">${block ? `<button type="button" class="teal-button" data-pi-decide="unblock">✓ فك الحظر · الطالب جاهز للترشيح</button><button type="button" class="light-button" data-pi-decide="reject">🔒 الطالب مرشح بالفعل · إبقاء الحظر</button>`
-          : `<button type="button" class="teal-button" data-pi-decide="resolve">✓ تم الحل · إرسال الرد</button><button type="button" class="light-button" data-pi-decide="reject">تمت المراجعة · إرسال الرد</button>`}</div></div>`
+          : `<button type="button" class="teal-button" data-pi-decide="resolve">✓ تم الحل · إرسال الرد</button><button type="button" class="light-button" data-pi-decide="reject">تمت المراجعة · إرسال الرد</button>`}
+          <button type="button" class="pi-bulk-open" data-pi-bulk>🔓 فك الحظر عن طلاب هذا المعلم</button></div></div>`
         : `<div class="pi-reply"><strong>ردك (${esc(when(row.resolved_at))})</strong><p>${esc(row.reply || '')}</p>${wa ? `<a class="light-button" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(teacherMessage(row))}">إبلاغ المعلم عبر واتساب</a>` : ''}</div>`}
     </article>`;
   }
@@ -95,6 +110,8 @@ export function createIssuesInbox({ repo, notify, run, confirm, onCountChange })
     const tab = event.target.closest('[data-pi-filter]');
     if (tab) { filter = tab.dataset.piFilter; draw(); return; }
     if (event.target.closest('[data-pi-refresh]')) { await run(async () => { await load(); draw(); }, 'تم تحديث الرسائل.'); return; }
+    const bulk = event.target.closest('[data-pi-bulk]');
+    if (bulk) { await openBulk(rows.find(r => r.id === Number(bulk.closest('[data-pi-id]').dataset.piId))); return; }
     const decide = event.target.closest('[data-pi-decide]');
     if (!decide) return;
     const cardEl = decide.closest('[data-pi-id]'), id = Number(cardEl.dataset.piId), row = rows.find(r => r.id === id);
@@ -108,6 +125,61 @@ export function createIssuesInbox({ repo, notify, run, confirm, onCountChange })
     if (!await confirm(decision === 'unblock' ? 'فك الحظر عن الطالب' : 'إرسال الرد', text, decision === 'unblock' ? 'فك الحظر' : 'إرسال')) return;
     await run(async () => { await repo.resolvePlatformIssue(id, decision, reply); await load(); draw(); },
       decision === 'unblock' ? `✓ تم فك الحظر عن ${row.student_name} وإبلاغ المعلم أنه جاهز للترشيح.` : '✓ تم إرسال الرد للمعلم.');
+  }
+
+  // ---------- «فك الحظر عن طلاب هذا المعلم» ----------
+  async function openBulk(row) {
+    if (!row) return;
+    let list = null;
+    await run(async () => { list = await repo.platformIssueBlockedStudents(row.id); }, '');
+    if (!list) return;
+    const { blocked, unblocked } = splitBlocked(list);
+    if (!blocked.length) { notify(unblocked.length ? `كل طلاب ${row.teacher_name} المحظورين فُكّ عنهم الحظر من قبل.` : `لا يوجد طلاب محظورون عند ${row.teacher_name}؛ كل طلابه متاحون للترشيح.`); return; }
+    const item = (s, done) => `<label class="pi-bulk-row ${done ? 'is-done' : ''}">
+        <input type="checkbox" value="${esc(s.student_id)}" ${done ? 'disabled checked' : ''} data-pi-bulk-student>
+        <span><span class="pi-bulk-name"><strong>${esc(s.full_name)}</strong>${s.source_class ? ` <bdi dir="ltr">${esc(s.source_class)}</bdi>` : ''}${done ? ' <span class="pi-tag ok">✓ الحظر مرفوع</span>' : ''}</span>
+        <small>${esc(priorLines(s.prior || []).join(' · '))}</small></span></label>`;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'r4-dialog pi-bulk';
+    dialog.setAttribute('dir', 'rtl');
+    dialog.innerHTML = `<form method="dialog" novalidate>
+      <header class="r4-dialog-head"><span class="r4-avatar" aria-hidden="true">🔓</span><div><p>مشاكل المنصة · ترشيحات خيركم</p><h2>فك الحظر عن طلاب ${esc(row.teacher_name)}</h2><small>${esc(row.ring || '')} · المحظورون من الترشيح الرابع: ${esc(studentsCount(blocked.length))}</small></div><button type="button" class="r4-x" data-pi-close aria-label="إغلاق">×</button></header>
+      <p class="pi-bulk-hint">راجع كشف الجمعية، ثم حدّد من لم يُختبر فعلًا. بجانب كل طالب أين رُشّح من قبل.</p>
+      <label class="pi-bulk-all"><input type="checkbox" data-pi-bulk-all> تحديد الكل (${esc(studentsCount(blocked.length))})</label>
+      <div class="pi-bulk-list">${blocked.map(s => item(s, false)).join('')}${unblocked.map(s => item(s, true)).join('')}</div>
+      <label class="pi-bulk-reply">الرد للمعلم <small>(اختياري)</small><textarea rows="3" maxlength="1000" data-pi-bulk-reply placeholder="اتركه فارغًا لإرسال رد جاهز بأسماء الطلاب: «تمت المراجعة: فُكّ الحظر عن الطلاب … وأصبحوا جاهزين للترشيح»"></textarea></label>
+      <p class="r4-form-error" role="alert"></p>
+      <footer class="r4-dialog-foot"><button type="submit" class="r4-save" data-pi-bulk-go disabled>اختر الطلاب أولًا</button><button type="button" class="light-button" data-pi-close>رجوع</button></footer>
+    </form>`;
+    (content.closest('.dashboard-shell') || document.body).append(dialog);
+    dialog.addEventListener('close', () => dialog.remove());
+    const boxes = [...dialog.querySelectorAll('[data-pi-bulk-student]:not(:disabled)')];
+    const all = dialog.querySelector('[data-pi-bulk-all]'), go = dialog.querySelector('[data-pi-bulk-go]');
+    const picked = () => boxes.filter(b => b.checked).map(b => b.value);
+    const sync = () => {
+      const n = picked().length;
+      all.checked = n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
+      go.disabled = !n; go.textContent = n ? `✓ فك الحظر عن ${studentsCount(n)}` : 'اختر الطلاب أولًا';
+    };
+    dialog.addEventListener('click', event => { if (event.target === dialog || event.target.closest('[data-pi-close]')) dialog.close(); });
+    all.addEventListener('change', () => { boxes.forEach(b => { b.checked = all.checked; }); sync(); });
+    boxes.forEach(b => b.addEventListener('change', sync));
+    dialog.querySelector('form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const ids = picked();
+      if (!ids.length) return;
+      go.disabled = true;
+      const reply = dialog.querySelector('[data-pi-bulk-reply]').value.trim();
+      let done = null;
+      await run(async () => {
+        try { done = await repo.unblockTeacherStudents(row.id, ids, reply); }
+        catch (error) { dialog.querySelector('.r4-form-error').textContent = errorMessage(error); go.disabled = false; return; }
+        dialog.close(); await load(); draw();
+      }, '');
+      if (done) notify(`✓ فُكّ الحظر عن ${studentsCount(Number(done.unblocked) || ids.length)} عند ${row.teacher_name}، ووصله الرد في لوحته.`);
+    });
+    dialog.showModal();
+    sync();
   }
 
   return { show, refreshCount: async () => { try { onCountChange?.(await repo.platformIssuesOpenCount()); } catch {} } };

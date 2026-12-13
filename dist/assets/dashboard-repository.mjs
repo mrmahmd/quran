@@ -107,6 +107,8 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       if (error) { if (error.code === 'PGRST202') return 0; throw error; }
       return data || 0;
     },
+    platformIssueBlockedStudents: id => result(client.rpc('platform_issue_blocked_students', {p_id:id})),
+    unblockTeacherStudents: (id, students, reply) => result(client.rpc('unblock_teacher_students', {p_id:id,p_students:students,p_reply:reply||null})),
     resolvePlatformIssue: (id, decision, reply) => result(client.rpc('resolve_platform_issue', {p_id:id,p_decision:decision,p_reply:reply||null})),
     setKhairkomThirdRoundOpen: (term, open) => result(client.rpc('set_khairkom_third_round_open', {p_term:term,p_open:open})),
     // Rings are shown by class (1A, 1B … 10B) everywhere in the administration.

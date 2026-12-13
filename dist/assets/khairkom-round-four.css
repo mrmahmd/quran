@@ -171,3 +171,19 @@
 .dashboard-shell .support-card small b,.admin-sidebar [data-issues-count]{display:inline-block;min-width:22px;margin-inline-start:6px;padding:0 7px;border-radius:999px;background:#d64562;color:#fff;font-size:13px;line-height:22px;text-align:center}
 .dashboard-shell .support-card small b[hidden],.admin-sidebar [data-issues-count][hidden]{display:none}
 }
+
+/* «فك الحظر عن طلاب هذا المعلم» */
+.pi-bulk-open{padding:9px 16px;border-radius:12px;border:1.5px dashed #b89be3;background:#faf7ff;color:#4b2d80;font:inherit;font-weight:800;cursor:pointer}
+.pi-bulk-open:hover{background:#f1ebfb}
+.pi-bulk-hint{margin:0;color:#475a70;line-height:1.9}
+.pi-bulk-all{display:flex;gap:10px;align-items:center;font-weight:800;padding:10px 14px;border-radius:14px;background:#f4eefc;color:#4b2d80}
+.pi-bulk-list{display:grid;gap:8px;max-height:46dvh;overflow:auto;padding-inline-end:4px}
+.pi-bulk-row{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border-radius:14px;border:1.5px solid #e2e8f0;background:#fff;cursor:pointer}
+.pi-bulk-row:has(input:checked:not(:disabled)){border-color:#7b52c0;background:#faf7ff}
+.pi-bulk-row.is-done{opacity:.7;cursor:default}
+.pi-bulk-row input,.pi-bulk-all input{width:20px;height:20px;margin-top:4px;accent-color:#5a37a0;flex:none}
+.pi-bulk-row>span{display:grid;gap:2px}
+.pi-bulk-name{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pi-bulk-row small{color:#5d6f84;line-height:1.7}
+.pi-bulk-reply{display:grid;gap:6px;font-weight:700}
+.pi-bulk-reply small{font-weight:400;color:#5d6f84}

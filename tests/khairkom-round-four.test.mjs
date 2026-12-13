@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JUZ_NAMES, JUZ_SURAHS, juzName, juzSurahs, juzFullLabel, testPartLabel, testPartOptions, formatTestParts, validTestParts, nominationType, nominationGroups, nominationRoundLabels } from '../dist/assets/khairkom-model.mjs';
 import { studentState, priorLines, roundsText, draftRows, draftProblems, initials, choicesText, nomineesText } from '../dist/assets/khairkom-round-four.mjs';
-import { filterIssues, teacherMessage } from '../dist/assets/platform-issues-view.mjs';
+import { filterIssues, teacherMessage, splitBlocked, studentsCount } from '../dist/assets/platform-issues-view.mjs';
 
 test('round 4 names the juz by their opening words', () => {
   assert.equal(JUZ_NAMES.length, 30);
@@ -75,4 +75,15 @@ test('issue inbox filters and the WhatsApp text carry the reply', () => {
 test('counts read as natural Arabic', () => {
   assert.deepEqual([1, 2, 3, 11].map(choicesText), ['اختيار واحد', 'اختياران', '٣ اختيارات', '١١ اختيارًا']);
   assert.deepEqual([1, 2, 5, 12].map(nomineesText), ['مرشح واحد', 'مرشحان', '٥ مرشحين', '١٢ مرشحًا']);
+});
+
+test('bulk unblock lists still-blocked students first and counts them in Arabic', () => {
+  const { blocked, unblocked } = splitBlocked([{ student_id: 'a', unblocked: false }, { student_id: 'b', unblocked: true }, { student_id: 'c', unblocked: false }]);
+  assert.deepEqual(blocked.map(r => r.student_id), ['a', 'c']);
+  assert.deepEqual(unblocked.map(r => r.student_id), ['b']);
+  assert.deepEqual(splitBlocked(null), { blocked: [], unblocked: [] });
+  assert.equal(studentsCount(1), 'طالب واحد');
+  assert.equal(studentsCount(2), 'طالبين');
+  assert.equal(studentsCount(5), '٥ طلاب');
+  assert.equal(studentsCount(15), '١٥ طالبًا');
 });
