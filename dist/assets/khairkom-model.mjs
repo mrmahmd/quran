@@ -34,7 +34,7 @@ export function juzSurahs(start, end = start) {
 
 // Number, then surahs, then name: «الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ».
 export function juzFullLabel(part) {
-  if (part === fromNasToDuha) return 'من سورة الناس إلى سورة الضحى (من جزء عمّ)';
+  if (part === fromNasToDuha) return 'من الناس للضحى';
   return `الجزء ${arabicNumber(part)}: ${juzSurahs(part)} — ${juzName(part)}`;
 }
 
@@ -102,6 +102,8 @@ export function formatTestParts(parts, period = 1) {
     if (part !== fromNasToDuha && last && part === last[1] + 1) last[1] = part;
     else ranges.push([part, part]);
   }
+  // Round 4 lists «من الناس للضحى» first, as the teachers see it in the juz list.
+  if (period === 4) ranges.sort((a, b) => (b[0] === fromNasToDuha) - (a[0] === fromNasToDuha));
   return ranges.map(([start, end]) => start === end
     ? testPartLabel(start, period)
     : period === 4 ? `الأجزاء من ${arabicNumber(start)} إلى ${arabicNumber(end)}: ${juzSurahs(start, end)} — من ${juzName(start)} إلى ${juzName(end)}`

@@ -15,7 +15,7 @@ test('round 4 names the juz by their opening words', () => {
   assert.equal(juzSurahs(17), 'من سورة الأنبياء إلى سورة الحج');
   assert.equal(juzSurahs(28, 30), 'من سورة المجادلة إلى سورة الناس');
   assert.equal(testPartLabel(29, 2), 'الجزء ٢٩');
-  assert.equal(testPartLabel(31, 4), 'من سورة الناس إلى سورة الضحى (من جزء عمّ)');
+  assert.equal(testPartLabel(31, 4), 'من الناس للضحى');
   assert.equal(testPartLabel(31, 3), 'من الناس للضحى');
   assert.equal(nominationRoundLabels[4], 'الترشيح الرابع');
 });
@@ -23,7 +23,7 @@ test('round 4 names the juz by their opening words', () => {
 test('round 4 ranges read with names and keep earlier rounds unchanged', () => {
   assert.equal(formatTestParts([30, 29, 28], 4), 'الأجزاء من ٢٨ إلى ٣٠: من سورة المجادلة إلى سورة الناس — من جزء قد سمع إلى جزء عمّ');
   assert.equal(formatTestParts([30, 1], 4), 'الجزء ١: من سورة الفاتحة إلى سورة البقرة — جزء الم؛ الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ');
-  assert.equal(formatTestParts([31, 30], 4), 'الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ؛ من سورة الناس إلى سورة الضحى (من جزء عمّ)');
+  assert.equal(formatTestParts([31, 30], 4), 'من الناس للضحى؛ الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ');
   assert.equal(formatTestParts([29, 30], 2), 'من الجزء ٢٩ إلى ٣٠');
 });
 

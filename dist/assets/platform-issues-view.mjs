@@ -5,7 +5,7 @@
 // «فك الحظر» (the student is ready, the teacher is told) or «إبقاء الحظر» with the reason.
 // Any open message also offers «فك الحظر عن طلاب هذا المعلم»: the teacher's blocked students in one list,
 // tick some or all, one reply names them (platform-issues-bulk-unblock.sql).
-import { priorLines, errorMessage } from './khairkom-round-four.mjs?v=2';
+import { priorLines, errorMessage } from './khairkom-round-four.mjs?v=3';
 import { whatsappNumberFor } from './support-inbox-view.mjs?v=3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);

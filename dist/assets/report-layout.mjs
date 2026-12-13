@@ -1,5 +1,5 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
-import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=juzlabels';
+import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=nasfirst';
 import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=periods3c';
 import {mergeMonthlyRoster,rosterMonth} from './monthly-model.mjs?v=periods3c';
 import {monthHistoryOnly,weekHistoryOnly} from './class-change.mjs?v=3';

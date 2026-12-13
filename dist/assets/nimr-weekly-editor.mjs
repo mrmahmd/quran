@@ -270,7 +270,7 @@ export function createNimrWeeklyEditor({ repo, author, showPdf, confirm, confirm
       approvedAt: reportStatus(item) === 'accepted' ? item.decided_at : null };
     working = true; updateControls(); notice('جارٍ تجهيز ملف PDF…');
     try {
-      const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=juzlabels');
+      const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=nasfirst');
       const output = await prepareNarrativePdf(details, exporting.body);
       if (draft !== exporting) return;
       if (panel.isConnected) showPdf(output, 'التقرير-الأسبوعي-' + details.weekNumber + '-' + week + '.pdf');

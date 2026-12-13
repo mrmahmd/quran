@@ -187,3 +187,6 @@
 .pi-bulk-row small{color:#5d6f84;line-height:1.7}
 .pi-bulk-reply{display:grid;gap:6px;font-weight:700}
 .pi-bulk-reply small{font-weight:400;color:#5d6f84}
+
+/* «من الناس للضحى»: its own item, first in the juz list */
+.r4-juz-nas{border-color:#c9b3ee;background:#faf7ff}

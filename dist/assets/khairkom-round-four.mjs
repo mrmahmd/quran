@@ -4,7 +4,7 @@
 // A student nominated in round 1, 2 or 3 is locked; the teacher can report a mistake to technical support,
 // and the card follows the report: pending → block lifted («جاهز للترشيح») or confirmed.
 // The database enforces the same rule on save; this view only makes it visible early.
-import { juzName, juzSurahs, formatTestParts, normalizeIdentityNumber, validIdentityNumber, validTestParts, nominationRoundLabels } from './khairkom-model.mjs?v=juzlabels';
+import { juzName, juzSurahs, formatTestParts, normalizeIdentityNumber, validIdentityNumber, validTestParts, nominationRoundLabels } from './khairkom-model.mjs?v=nasfirst';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const num = new Intl.NumberFormat('ar-EG');
@@ -241,7 +241,7 @@ export function createRoundFour({ repo, notify, run, confirm }) {
     const current = draft.get(student.id);
     const work = { type: current?.type || 'memorization', parts: new Set(current?.parts || []), identity: current?.identity || '' };
     const can = editable();
-    const tiles = [];
+    const tiles = [`<button type="button" class="r4-juz r4-juz-nas" data-r4-juz="${NAS_DUHA}" aria-pressed="false" ${can ? '' : 'disabled'}><span class="r4-juz-no">بند مستقل</span><small>من سورة الناس إلى سورة الضحى</small><b>من الناس للضحى</b></button>`];
     for (let n = 30; n >= 1; n--) tiles.push(`<button type="button" class="r4-juz" data-r4-juz="${n}" aria-pressed="false" ${can ? '' : 'disabled'}><span class="r4-juz-no">الجزء ${num.format(n)}</span><small>${esc(juzSurahs(n))}</small><b>${esc(juzName(n))}</b></button>`);
     const dialog = modal('r4-editor', `<form method="dialog" novalidate>
       <header class="r4-dialog-head"><span class="r4-avatar" aria-hidden="true">${esc(initials(student.full_name))}</span><div><p>ترشيح الطالب · الترشيح الرابع</p><h2>${esc(student.full_name)}</h2><small><bdi dir="ltr">${esc(student.source_class || ctx.className || '')}</bdi></small></div><button type="button" class="r4-x" data-r4-close aria-label="إغلاق">×</button></header>
@@ -254,7 +254,6 @@ export function createRoundFour({ repo, notify, run, confirm }) {
         ${can ? `<div class="r4-quick"><span>اختيار سريع:</span>${QUICK.map((q, i) => `<button type="button" data-r4-quick="${i}">${q.label}</button>`).join('')}
           <label>من عمّ حتى<select data-r4-upto><option value="">— اختر —</option>${Array.from({ length: 29 }, (_, i) => 29 - i).map(n => `<option value="${n}">الجزء ${num.format(n)} — ${esc(juzName(n))}</option>`).join('')}</select></label>
           <button type="button" class="r4-clear" data-r4-quick="clear">مسح الكل</button></div>` : ''}
-        <button type="button" class="r4-juz r4-juz-special" data-r4-juz="${NAS_DUHA}" aria-pressed="false" ${can ? '' : 'disabled'}><span class="r4-juz-no">اختيار خاص</span><small>من سورة الناس إلى سورة الضحى</small><b>من جزء عمّ</b></button>
         <div class="r4-juz-grid">${tiles.join('')}</div>
         <p class="r4-summary" data-r4-summary></p></section>
       <p class="r4-form-error" role="alert"></p>
