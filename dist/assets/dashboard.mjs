@@ -5,6 +5,7 @@ import { createStudentLevels } from './student-levels-view.mjs?v=nasfirst';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=1';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
 import { createRoundFour } from './khairkom-round-four.mjs?v=3';
+import { khairkomAdminMarkup, reminderText } from './khairkom-admin-view.mjs?v=1';
 import { createIssuesInbox, createTeacherSupport } from './platform-issues-view.mjs?v=4';
 import { createStudentControl } from './student-control-view.mjs?v=1';
 import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
@@ -72,6 +73,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     : {2:false};
   let progressFocus = 'weekly', weeklyEditing = false, progressDetailsOpen = false; // teachers' list on the overview: folded until asked for
   let nominationFilters = {parts:[], mode:'all', teacher:'', className:''}, nominationReport = null;
+  let kxTeacherFilter = 'all', kxTeacherSearch = '', kxTab = 'memorization'; // صفحة خيركم عند الإدارة: فرز بطاقات المعلمين وتبويب المرشحين
   const nominationViewer = account.role === 'admin' || account.khairkom_viewer === true;
   const identityEditor = !readOnly && (account.role === 'admin' || account.khairkom_identity_editor === true);
   const nominationAdder = !readOnly && (account.role === 'admin' || account.khairkom_nomination_adder === true);
@@ -708,7 +710,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (loadedMonthlyScope !== monthlyScope()) { renderMonthlyLoadError(); return; }
     content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">متابعة الفترات</p><h2>إنجاز تقارير الحفظ والمراجعة</h2><p>متابعة اكتمال التقارير وفتح الفترة أو إغلاقها. لقراءة مقادير الحفظ والمراجعة افتح تقارير الحفظ الشهرية.</p></div><button class="teal-button" data-view="${admin?'monthly':'monthlyReport'}">▤ عرض تقارير الحفظ</button></div><div class="monthly-toolbar">${periodSelect()}<button class="light-button" id="refresh-monthly-roster">↻ تحديث الإنجاز</button></div>${monthWorkflow()}${monthlyAdminSummary()}`;
   }
-  function openWhatsappMessage(username, months = []) {
+  function openWhatsappMessage(username, months = [], message = '') {
     const row = teachers.find(t => t.username === username);
     const phone = teacherPhones.get(username);
     if (!row || !whatsappNumber(phone)) { notify('لا يوجد رقم هاتف صالح لهذا المعلم.', true); return; }
@@ -721,7 +723,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       <p class="bulk-error" role="alert"></p>
       <footer><button type="button" class="light-button" data-whatsapp-cancel>إلغاء</button><button type="submit" class="whatsapp-button">فتح واتساب للإرسال</button></footer></form>`;
     const text = modal.querySelector('textarea');
-    text.value = teacherComparisonText({ name: row.full_name, ring: row.ring_name || row.class_name, months });
+    text.value = message || teacherComparisonText({ name: row.full_name, ring: row.ring_name || row.class_name, months });
     modal.addEventListener('close', () => modal.remove(), { once: true });
     modal.querySelector('[data-whatsapp-cancel]').addEventListener('click', () => modal.close());
     modal.querySelector('form').addEventListener('submit', event => {
@@ -832,35 +834,25 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   function monthlyTable() {
     return buildMonthlyReadingTable({students:monthlyStudents(),rows:monthlyRows,className:teacher().class_name,requireRange:rangeOpt().requireRange});
   }
-  function nominationFilterControls(data, owners) {
-    const classes = [...new Set(data.students.map(s=>s.source_class || owners.find(t=>t.username===s.teacher_username)?.class_name || '').filter(Boolean))].sort();
-    return `<section class="nomination-filters"><div><h3>فلترة المرشحين</h3><p>${esc(nominationFilterLabel(nominationFilters,owners,nominationPeriod))}</p></div><div class="nomination-filter-fields"><label>المعلم<select data-nomination-filter="teacher"><option value="">جميع المعلمين</option>${owners.map(t=>`<option value="${esc(t.username)}" ${nominationFilters.teacher===t.username?'selected':''}>${esc(t.full_name)}</option>`).join('')}</select></label><label>الفصل<select data-nomination-filter="className"><option value="">جميع الفصول</option>${classes.map(c=>`<option ${nominationFilters.className===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>أجزاء الاختبار — يمكن اختيار أكثر من جزء<select multiple size="5" data-nomination-filter="parts">${testPartOptions(nominationPeriod).map(part=>`<option value="${part}" ${nominationFilters.parts.includes(part)?'selected':''}>${testPartLabel(part,nominationPeriod)}</option>`).join('')}</select><small>على الكمبيوتر اضغط Ctrl أثناء اختيار أكثر من جزء.</small></label><label>مطابقة الأجزاء<select data-nomination-filter="mode"><option value="all" ${nominationFilters.mode==='all'?'selected':''}>جميع الأجزاء المحددة معًا</option><option value="any" ${nominationFilters.mode==='any'?'selected':''}>أي جزء من الأجزاء المحددة</option></select></label><button class="light-button" id="reset-nomination-filters">إلغاء الفلاتر</button></div></section>`;
+  async function switchNominationPeriod(next) {
+    if(busy||!nominationRounds().includes(next))return false;
+    if(next===nominationPeriod)return true;
+    if((nominationDirty||roundFour.hasUnsaved())&&!await mayLeave())return false;
+    roundFour.discard();
+    nominationPeriod=next;nominationDirty=false;nominationSaveReceipt=null;
+    nominationFilters={parts:[],mode:'all',teacher:'',className:''};kxTab='memorization';
+    await action(loadContext,'');return true;
   }
   function renderKhairkom() {
     if (admin || view === 'khairkomReport' && nominationViewer) {
-      const data = reportData(), teachers = data.teachers;
-      const rows = filteredNominations();
-      const studentNames = new Map(data.students.map(student => [student.id, student]));
-      const teacherNames = new Map(teachers.map(row => [row.username, row]));
-      const nominatedTeachers = new Set(rows.map(row => row.teacher_username));
-      const reviewedTeachers = new Set(data.sets.map(row => row.teacher_username));
-      const reviewedCount = teachers.filter(row => reviewedTeachers.has(row.username)).length;
-      const reviewedPercent = teachers.length ? Math.round(reviewedCount * 100 / teachers.length) : 0;
-      const progressMarkup = '<section class="khairkom-progress"><div><span>إنجاز ترشيحات خيركم · ' + nominationRoundLabel() + '</span><strong>' + reviewedPercent + '%</strong><p>' + reviewedCount + ' من ' + teachers.length + ' معلمًا راجعوا الترشيحات، بمن فيهم من أكد عدم وجود مرشحين.</p></div><span class="progress-track"><i style="width:' + reviewedPercent + '%"></i></span></section>' +
-        '<div class="khairkom-teacher-list">' + teachers.map(row => {
-          const done = reviewedTeachers.has(row.username), count = rows.filter(item => item.teacher_username === row.username).length;
-          return '<article class="khairkom-teacher ' + (done ? 'done' : '') + '"><span>' + (done ? '✓' : '○') + '</span><strong>' + esc(row.full_name) + '</strong><small>' + esc(row.ring_name || row.class_name) + '</small><b>' + (done ? (count ? count + ' مرشح' : 'تمت المراجعة بلا ترشيحات') : 'لم يُنجز بعد') + '</b></article>';
-        }).join('') + '</div>';
-      content.innerHTML = `<div class="section-heading"><div><p class="section-kicker khairkom-text">جمعية خيركم</p><h2>تقرير المرشحين واختباراتهم</h2><p>ترشيحات المعلمين في الدورة المحددة، مع رقم الهوية وأجزاء الاختبار لمرشحي الحفظ.</p></div><span class="status-pill khairkom-status">${nStudents(rows.length)} · ${nominatedTeachers.size} معلمًا</span></div>
-      ${nominationAdder && canManageNominees() ? '<div class="nomination-add-toolbar"><span>أضف مرشحًا من قائمة الطلاب أو اكتب اسمه بنفسك.</span><button class="solid-button" id="add-supervised-nominee">＋ إضافة طالب للترشيحات</button></div>' : ''}
-      ${admin ? progressMarkup : ''}
-      ${nominationPeriodControl()}${nominationAccessControl()}${nominationFilterControls(data,teachers)}
-      <div class="admin-summary"><div><strong>${rows.length}</strong><span>طلاب مرشحون</span></div><div><strong>${nominatedTeachers.size}</strong><span>معلمون رشحوا طلابًا</span></div><div><strong>${teachers.length-reviewedCount}</strong><span>لم يراجعوا الترشيحات بعد</span></div></div>
-      ${admin ? foldOpen('khairkom-list', 'قائمة المرشحين التفصيلية', `<b>${rows.length}</b> مرشحًا من ${nominatedTeachers.size} ${nominatedTeachers.size >= 3 && nominatedTeachers.size <= 10 ? 'معلمين' : 'معلمًا'}`) : ''}${nominationGroups(rows,nominationPeriod).map(({title,type,rows:group})=>{
-        const memorization = type === "memorization";
-        return `<section class="khairkom-report-group">${openRound(nominationPeriod)?`<h3>${title} · ${group.length}</h3>`:""}${group.length ? `<div class="monthly-table-wrap"><table class="monthly-report-table khairkom-table"><thead><tr><th>م</th><th>الطالب المرشح</th><th>الفصل</th><th>رقم الهوية</th><th>المعلم</th>${memorization?"<th>أجزاء الاختبار</th>":""}</tr></thead><tbody>${group.map((row,index)=>{const owner=teacherNames.get(row.teacher_username), student=studentNames.get(row.student_id);return `<tr><td>${index+1}</td><th scope="row">${esc(student?.full_name || 'طالب مؤرشف')}</th><td><bdi dir="ltr">${esc(student?.source_class || owner?.class_name || '—')}</bdi></td><td><bdi dir="ltr" class="khairkom-report-identity">${esc(row.identity_number || 'لم يُسجّل')}</bdi>${identityEditor && canManageNominees() ? `<button class="light-button" data-edit-nomination="${esc(row.set_id)}" data-nomination-student="${esc(row.student_id)}">تعديل المرشح</button>` : ''}</td><td>${esc(owner?.full_name || row.teacher_username)}</td>${memorization?`<td><span class="khairkom-report-parts">${esc(formatTestParts(row.test_parts,nominationPeriod))}</span></td>`:""}</tr>`;}).join('')}</tbody></table></div>` : '<p>لا توجد نتائج مطابقة.</p>'}</section>`;
-      }).join('')}${admin ? foldClose() : ''}
-      <div class="save-bar khairkom-report-bar"><span>التقرير مجمّع تلقائيًا من لوحات المعلمين.</span><div>${admin && nominationPeriod !== 1 ? '<button class="teal-button" id="preview-khairkom-teachers">تقرير الإنجاز PDF</button>' : ''}<button class="light-button" id="refresh-khairkom">↻ تحديث الترشيحات</button><button class="solid-button" id="print-khairkom">معاينة وحفظ PDF</button></div></div>`;
+      const data = reportData();
+      content.innerHTML = khairkomAdminMarkup({
+        admin, data, rows: filteredNominations(), period: nominationPeriod, rounds: nominationRounds(), open: khairkomOpen(),
+        termActive: !!selectedTerm()?.active, nominationAdder, canManage: canManageNominees(), identityEditor,
+        ringStudents: overview?.students || [], filters: nominationFilters, filterLabel: nominationFilterLabel(nominationFilters, data.teachers, nominationPeriod),
+        teacherFilter: kxTeacherFilter, teacherSearch: kxTeacherSearch, tab: kxTab,
+        canMessage: username => !!whatsappNumber(teacherPhones.get(username)),
+      });
       return;
     }
     if (nominationPeriod === 4) {
@@ -1288,6 +1280,26 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       return;
     }
     if (event.target.closest('#refresh-khairkom') && nominationViewer && !busy) { await action(async()=>{roundAccess = await readRoundAccess(); nominationReport = await repo.khairkomReport(termId,nominationPeriod); renderKhairkom();},'تم تحديث الترشيحات من قاعدة البيانات.'); return; }
+    const kx = event.target.closest('[data-khairkom-period-pick],[data-kx-teacher-filter],[data-kx-show-teacher],[data-kx-remind],[data-kx-tab],[data-kx-part]');
+    if (kx && nominationViewer) {
+      const d = kx.dataset;
+      if (d.khairkomPeriodPick) { await switchNominationPeriod(Number(d.khairkomPeriodPick)); return; }
+      if (d.kxTeacherFilter) { kxTeacherFilter = d.kxTeacherFilter; renderKhairkom(); return; }
+      if (d.kxTab) { kxTab = d.kxTab; renderKhairkom(); return; }
+      if (d.kxPart) { const part = Number(d.kxPart); nominationFilters = {...nominationFilters, parts: nominationFilters.parts.includes(part) ? nominationFilters.parts.filter(p => p !== part) : [...nominationFilters.parts, part]}; renderKhairkom(); return; }
+      if (d.kxShowTeacher) {
+        const showing = nominationFilters.teacher !== d.kxShowTeacher;
+        nominationFilters = {...nominationFilters, teacher: showing ? d.kxShowTeacher : ''};
+        renderKhairkom();
+        if (showing) content.querySelector('#kx-nominees')?.scrollIntoView({behavior:'smooth', block:'start'});
+        return;
+      }
+      if (d.kxRemind && admin) {
+        const row = teachers.find(t => t.username === d.kxRemind);
+        if (row) openWhatsappMessage(row.username, [], reminderText({ name: row.full_name, ring: row.ring_name || row.class_name, round: nominationRoundLabel() }));
+        return;
+      }
+    }
     if (event.target.closest('#reset-nomination-filters') && nominationViewer) { nominationFilters = {parts:[],mode:'all',teacher:'',className:''}; renderKhairkom(); return; }
     if (event.target.closest('#add-supervised-nominee') && nominationAdder && !busy) {
       const targetTerm = termId;
@@ -1630,13 +1642,9 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   });
   root.addEventListener('change', async event => {
     if(event.target.hasAttribute('data-khairkom-period')){
-      const control=event.target,next=Number(control.value);
-      if(busy||!nominationRounds().includes(next)){control.value=String(nominationPeriod);return;}
-      if((nominationDirty||roundFour.hasUnsaved())&&!await mayLeave()){control.value=String(nominationPeriod);return;}
-      roundFour.discard();
-      nominationPeriod=next;nominationDirty=false;nominationSaveReceipt=null;
-      nominationFilters={parts:[],mode:'all',teacher:'',className:''};
-      await action(loadContext,'');return;
+      const control=event.target;
+      if(!await switchNominationPeriod(Number(control.value)))control.value=String(nominationPeriod);
+      return;
     }
 
     if(admin&&event.target.matches('[data-select-request],[data-select-visible-requests]')){
@@ -1734,6 +1742,12 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   // <details> toggle does not bubble: listen in the capture phase to remember the teachers' list state.
   root.addEventListener('toggle', event => { if (event.target.id === 'progress-details') progressDetailsOpen = event.target.open; }, true);
   root.addEventListener('input', event => {
+    if (event.target.hasAttribute('data-kx-teacher-search') && admin) {
+      kxTeacherSearch = event.target.value; const caret = event.target.selectionStart;
+      renderKhairkom();
+      const box = content.querySelector('[data-kx-teacher-search]'); box?.focus(); box?.setSelectionRange(caret, caret);
+      return;
+    }
     if(event.target.hasAttribute('data-roster-note'))captureRequestNotes();
     if(event.target.closest('#students-form,#student-edit-form')||event.target.hasAttribute('data-roster-note'))rosterDirty=true;
     if (event.target.hasAttribute('data-khairkom-identity') && !admin) {
