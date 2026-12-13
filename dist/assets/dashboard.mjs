@@ -5,7 +5,7 @@ import { createStudentLevels } from './student-levels-view.mjs?v=nasfirst';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=1';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
 import { createRoundFour } from './khairkom-round-four.mjs?v=3';
-import { khairkomAdminMarkup, reminderText } from './khairkom-admin-view.mjs?v=1';
+import { khairkomAdminMarkup, reminderText } from './khairkom-admin-view.mjs?v=2';
 import { createIssuesInbox, createTeacherSupport } from './platform-issues-view.mjs?v=4';
 import { createStudentControl } from './student-control-view.mjs?v=1';
 import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
@@ -1291,7 +1291,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
         const showing = nominationFilters.teacher !== d.kxShowTeacher;
         nominationFilters = {...nominationFilters, teacher: showing ? d.kxShowTeacher : ''};
         renderKhairkom();
-        if (showing) content.querySelector('#kx-nominees')?.scrollIntoView({behavior:'smooth', block:'start'});
+        const list = content.querySelector('[data-fold="khairkom-list"]');
+        if (showing && list) { list.open = true; list.scrollIntoView({behavior:'smooth', block:'start'}); }
         return;
       }
       if (d.kxRemind && admin) {

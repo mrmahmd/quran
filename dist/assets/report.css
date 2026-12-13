@@ -228,3 +228,13 @@
 .my-account-page .my-account-status[data-result="error"]{color:#a32436;font-weight:700}.my-account-page .my-account-status[data-result="success"]{color:#087253;font-weight:700}
 @media(max-width:600px){.my-account-page .my-account-details{grid-template-columns:1fr;gap:2px}.my-account-page .my-account-details dd{margin-bottom:10px}}
 .my-account-details dd{text-align:right}
+
+/* تقرير المرشحين لخيركم: رأس مضغوط في سطرين (العنوان والدورة يمينًا، الشعار يسارًا) */
+.report-document.report-khairkom .report-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title brand" "meta brand";align-items:center;gap:6px 24px;padding:14px 26px}
+.report-document.report-khairkom .report-identity{grid-area:brand;--mark-size:46px}
+.report-document.report-khairkom .report-label,.report-document.report-khairkom .report-hero p{display:none}
+.report-document.report-khairkom .report-hero h1{grid-area:title;margin:0;font-size:1.3rem;line-height:1.5}
+.report-document.report-khairkom .report-meta{grid-area:meta;margin:0;gap:8px}
+.report-document.report-khairkom .report-meta span{padding:3px 10px;font-size:.72rem}
+@media(max-width:700px){.report-document.report-khairkom .report-hero{grid-template-columns:1fr;grid-template-areas:"brand" "title" "meta";padding:14px 16px}}
+@media print{.report-is-open .report-document.report-khairkom .report-hero{padding:3mm 6mm;gap:1.5mm 6mm}.report-is-open .report-document.report-khairkom .report-identity{--mark-size:12mm}.report-is-open .report-document.report-khairkom .report-hero h1{font-size:15pt}.report-is-open .report-document.report-khairkom .report-meta span{font-size:9pt;padding:1mm 3mm}}

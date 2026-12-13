@@ -1,5 +1,6 @@
 // صفحة «ترشيحات خيركم» عند الإدارة (ومن له صلاحية عرض التقرير): شريط التحكم بالدورة، ثم لوحة الإنجاز،
 // ثم بطاقات المعلمين (الإدارة فقط)، ثم قائمة المرشحين بفلاترها. ملف عرض فقط: الأحداث في dashboard.mjs.
+import { foldSection } from './fold-section.mjs?v=1';
 import { nominationGroups, nominationRoundLabels, juzName, testPartLabel, formatTestParts, openRound } from './khairkom-model.mjs?v=nasfirst';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -92,11 +93,11 @@ function teachersSection({ stats, teacherFilter, teacherSearch, canMessage, acti
   const counts = Object.fromEntries(TEACHER_FILTERS.map(f => [f.key, f.key === 'all' ? stats.length : stats.filter(r => r.status === f.key).length]));
   const visible = filterTeacherStats(stats, { status: teacherFilter, search: teacherSearch });
   const chips = TEACHER_FILTERS.map(f => `<button type="button" class="kx-chip is-${f.key} ${teacherFilter === f.key ? 'is-on' : ''}" data-kx-teacher-filter="${f.key}">${f.label}<b>${num(counts[f.key])}</b></button>`).join('');
-  return `<section class="kx-section kx-teachers">
-    <div class="kx-section-head"><div><p class="kx-eyebrow">متابعة المعلمين</p><h3>إنجاز كل معلم</h3></div>
-      <div class="kx-tools"><div class="kx-chips">${chips}</div><label class="kx-search"><span aria-hidden="true">⌕</span><input type="search" data-kx-teacher-search value="${esc(teacherSearch)}" placeholder="ابحث باسم المعلم أو الحلقة" aria-label="بحث في المعلمين"></label></div></div>
+  const summary = `لم ينجز <b>${num(counts.pending)}</b> · أنجز ${num(counts.done)} · بلا مرشحين ${num(counts.empty)}`;
+  return foldSection('khairkom-teachers', 'إنجاز كل معلم', summary, `<div class="kx-fold kx-teachers">
+    <div class="kx-tools"><div class="kx-chips">${chips}</div><label class="kx-search"><span aria-hidden="true">⌕</span><input type="search" data-kx-teacher-search value="${esc(teacherSearch)}" placeholder="ابحث باسم المعلم أو الحلقة" aria-label="بحث في المعلمين"></label></div>
     ${visible.length ? `<div class="kx-grid">${visible.map(row => teacherCard(row, { canMessage, activeTeacher })).join('')}</div>` : '<p class="kx-empty">لا يوجد معلمون مطابقون.</p>'}
-  </section>`;
+  </div>`);
 }
 
 function nomineesSection({ data, rows, allRows, period, filters, tab, owners, identityEditor, canManage, filterLabel }) {
@@ -114,8 +115,9 @@ function nomineesSection({ data, rows, allRows, period, filters, tab, owners, id
     const owner = teacherNames.get(row.teacher_username), student = studentNames.get(row.student_id);
     return `<tr><td class="kx-idx">${num(index + 1)}</td><th scope="row">${esc(student?.full_name || 'طالب مؤرشف')}</th><td><bdi dir="ltr">${esc(student?.source_class || owner?.class_name || '—')}</bdi></td><td><span class="kx-id ${row.identity_number ? '' : 'is-missing'}"><bdi dir="ltr">${esc(row.identity_number || 'لم يُسجّل')}</bdi></span>${identityEditor && canManage ? `<button class="kx-edit" data-edit-nomination="${esc(row.set_id)}" data-nomination-student="${esc(row.student_id)}" title="تعديل المرشح">✎ تعديل</button>` : ''}</td><td>${esc(owner?.full_name || row.teacher_username)}</td>${memorization ? `<td><span class="kx-parts">${esc(formatTestParts(row.test_parts, period))}</span></td>` : ''}</tr>`;
   }).join('')}</tbody></table></div>` : `<p class="kx-empty">${anyFilter ? 'لا توجد نتائج مطابقة للفلاتر.' : 'لا يوجد مرشحون في هذا القسم بعد.'}</p>`;
-  return `<section class="kx-section kx-nominees" id="kx-nominees">
-    <div class="kx-section-head"><div><p class="kx-eyebrow">قائمة المرشحين</p><h3>المرشحون واختباراتهم <span class="kx-count">${num(rows.length)}</span></h3><p class="kx-filter-label">${esc(filterLabel)}</p></div>${anyFilter ? '<button class="kx-reset" id="reset-nomination-filters" type="button">✕ إلغاء الفلاتر</button>' : ''}</div>
+  const summary = `<b>${num(rows.length)}</b> ${anyFilter ? 'مرشحًا مطابقًا للفلاتر' : 'مرشحًا'}${groups.length > 1 ? ` · حفظ ${num(groups[0].rows.length)} · تلاوة ${num(groups[1].rows.length)}` : ''}`;
+  return foldSection('khairkom-list', 'المرشحون واختباراتهم', summary, `<div class="kx-fold kx-nominees" id="kx-nominees">
+    <div class="kx-filter-head"><p class="kx-filter-label">${esc(filterLabel)}</p>${anyFilter ? '<button class="kx-reset" id="reset-nomination-filters" type="button">✕ إلغاء الفلاتر</button>' : ''}</div>
     <div class="kx-filters">
       <label>المعلم<select data-nomination-filter="teacher"><option value="">جميع المعلمين</option>${owners.map(t => `<option value="${esc(t.username)}" ${filters.teacher === t.username ? 'selected' : ''}>${esc(t.full_name)}</option>`).join('')}</select></label>
       <label>الفصل<select data-nomination-filter="className"><option value="">جميع الفصول</option>${classes.map(c => `<option ${filters.className === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -123,7 +125,7 @@ function nomineesSection({ data, rows, allRows, period, filters, tab, owners, id
     </div>
     ${usedParts.length ? `<div class="kx-parts-filter"><span>أجزاء الاختبار</span><div>${usedParts.map(chip).join('')}</div></div>` : ''}
     ${tabs}${table}
-  </section>`;
+  </div>`);
 }
 
 export function khairkomAdminMarkup(o) {
