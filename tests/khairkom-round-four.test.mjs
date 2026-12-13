@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JUZ_NAMES, juzName, testPartLabel, testPartOptions, formatTestParts, validTestParts, nominationType, nominationGroups, nominationRoundLabels } from '../dist/assets/khairkom-model.mjs';
+import { JUZ_NAMES, JUZ_SURAHS, juzName, juzSurahs, juzFullLabel, testPartLabel, testPartOptions, formatTestParts, validTestParts, nominationType, nominationGroups, nominationRoundLabels } from '../dist/assets/khairkom-model.mjs';
 import { studentState, priorLines, roundsText, draftRows, draftProblems, initials, choicesText, nomineesText } from '../dist/assets/khairkom-round-four.mjs';
 import { filterIssues, teacherMessage } from '../dist/assets/platform-issues-view.mjs';
 
@@ -8,16 +8,22 @@ test('round 4 names the juz by their opening words', () => {
   assert.equal(JUZ_NAMES.length, 30);
   assert.equal(juzName(30), 'جزء عمّ');
   assert.equal(juzName(29), 'جزء تبارك');
-  assert.equal(testPartLabel(29, 4), 'جزء تبارك (٢٩)');
+  assert.equal(JUZ_SURAHS.length, 30);
+  assert.equal(testPartLabel(29, 4), 'الجزء ٢٩: من سورة الملك إلى سورة المرسلات — جزء تبارك');
+  assert.equal(juzFullLabel(30), 'الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ');
+  assert.equal(juzSurahs(2), 'سورة البقرة من آية ١٤٢ إلى ٢٥٢');
+  assert.equal(juzSurahs(17), 'من سورة الأنبياء إلى سورة الحج');
+  assert.equal(juzSurahs(28, 30), 'من سورة المجادلة إلى سورة الناس');
   assert.equal(testPartLabel(29, 2), 'الجزء ٢٩');
-  assert.equal(testPartLabel(31, 4), 'من الناس للضحى');
+  assert.equal(testPartLabel(31, 4), 'من سورة الناس إلى سورة الضحى (من جزء عمّ)');
+  assert.equal(testPartLabel(31, 3), 'من الناس للضحى');
   assert.equal(nominationRoundLabels[4], 'الترشيح الرابع');
 });
 
 test('round 4 ranges read with names and keep earlier rounds unchanged', () => {
-  assert.equal(formatTestParts([30, 29, 28], 4), 'من جزء قد سمع (٢٨) إلى جزء عمّ (٣٠)');
-  assert.equal(formatTestParts([30, 1], 4), 'جزء الم (١)، جزء عمّ (٣٠)');
-  assert.equal(formatTestParts([31, 30], 4), 'جزء عمّ (٣٠)، من الناس للضحى');
+  assert.equal(formatTestParts([30, 29, 28], 4), 'الأجزاء من ٢٨ إلى ٣٠: من سورة المجادلة إلى سورة الناس — من جزء قد سمع إلى جزء عمّ');
+  assert.equal(formatTestParts([30, 1], 4), 'الجزء ١: من سورة الفاتحة إلى سورة البقرة — جزء الم؛ الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ');
+  assert.equal(formatTestParts([31, 30], 4), 'الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ؛ من سورة الناس إلى سورة الضحى (من جزء عمّ)');
   assert.equal(formatTestParts([29, 30], 2), 'من الجزء ٢٩ إلى ٣٠');
 });
 

@@ -1,11 +1,11 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
-import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=round4';
-import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=round4';
-import { createStudentLevels } from './student-levels-view.mjs?v=round4';
+import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=juzlabels';
+import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=juzlabels';
+import { createStudentLevels } from './student-levels-view.mjs?v=juzlabels';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=1';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
-import { createRoundFour } from './khairkom-round-four.mjs?v=1';
-import { createIssuesInbox, createTeacherSupport } from './platform-issues-view.mjs?v=1';
+import { createRoundFour } from './khairkom-round-four.mjs?v=2';
+import { createIssuesInbox, createTeacherSupport } from './platform-issues-view.mjs?v=2';
 import { createStudentControl } from './student-control-view.mjs?v=1';
 import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
 import {askRemovalReason,reasonBlock,transferDecision} from './roster-request-reasons.mjs?v=reasons1';
@@ -26,8 +26,8 @@ import { startMemorization, periodTwoMemorizationProblem } from './period-two-mo
 import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision-surahs.mjs?v=periods3c';
 import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods3c';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
-import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, openRound, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=round4';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=round4';
+import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, openRound, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=juzlabels';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=juzlabels';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
@@ -1398,7 +1398,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       const reportTerm = selectedTerm();
       await action(async () => {
         const snapshot = await repo.khairkomReport(reportTerm.id,nominationPeriod);
-        const { prepareKhairkomTeachersReport, createKhairkomTeachersPdf } = await import('./khairkom-teachers-report.mjs?v=round4');
+        const { prepareKhairkomTeachersReport, createKhairkomTeachersPdf } = await import('./khairkom-teachers-report.mjs?v=juzlabels');
         const pages = await prepareKhairkomTeachersReport({term:reportTerm,snapshot,roundLabel:nominationRoundLabel()});
         const blob = await createKhairkomTeachersPdf(pages);
         clearAchievementDownload();

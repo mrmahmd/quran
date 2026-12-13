@@ -3,7 +3,7 @@
 // Khairkom; the platform owner (support_inbox capability) answers here. For a Khairkom block the inbox
 // shows the earlier nominations next to the teacher's message, so the decision takes one look:
 // «فك الحظر» (the student is ready, the teacher is told) or «إبقاء الحظر» with the reason.
-import { priorLines, errorMessage } from './khairkom-round-four.mjs?v=1';
+import { priorLines, errorMessage } from './khairkom-round-four.mjs?v=2';
 import { whatsappNumberFor } from './support-inbox-view.mjs?v=3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);

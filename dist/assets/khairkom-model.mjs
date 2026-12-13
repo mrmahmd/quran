@@ -11,14 +11,31 @@ export const JUZ_NAMES = ['الم', 'سيقول', 'تلك الرسل', 'لن ت�
   'قال الملأ', 'واعلموا', 'يعتذرون', 'وما من دابة', 'وما أبرئ', 'ربما', 'سبحان', 'قال ألم', 'اقترب', 'قد أفلح',
   'وقال الذين', 'أمن خلق', 'اتل ما أوحي', 'ومن يقنت', 'وما لي', 'فمن أظلم', 'إليه يرد', 'حم', 'قال فما خطبكم',
   'قد سمع', 'تبارك', 'عمّ'];
-// The surah each juz opens with (Tanzil metadata, as in quran-juz.mjs).
-export const JUZ_OPENING = ['الفاتحة', 'البقرة ١٤٢', 'البقرة ٢٥٣', 'آل عمران ٩٣', 'النساء ٢٤', 'النساء ١٤٨', 'المائدة ٨٢',
-  'الأنعام ١١١', 'الأعراف ٨٨', 'الأنفال ٤١', 'التوبة ٩٣', 'هود ٦', 'يوسف ٥٣', 'الحجر', 'الإسراء', 'الكهف ٧٥', 'الأنبياء',
-  'المؤمنون', 'الفرقان ٢١', 'النمل ٥٦', 'العنكبوت ٤٦', 'الأحزاب ٣١', 'يس ٢٨', 'الزمر ٣٢', 'فصلت ٤٧', 'الأحقاف',
-  'الذاريات ٣١', 'المجادلة', 'الملك', 'النبأ'];
+// The surahs each juz runs through, first to last (Tanzil juz boundaries, as in quran-juz.mjs).
+export const JUZ_SURAHS = [['الفاتحة','البقرة'],['البقرة','البقرة'],['البقرة','آل عمران'],['آل عمران','النساء'],['النساء','النساء'],
+  ['النساء','المائدة'],['المائدة','الأنعام'],['الأنعام','الأعراف'],['الأعراف','الأنفال'],['الأنفال','التوبة'],['التوبة','هود'],
+  ['هود','يوسف'],['يوسف','إبراهيم'],['الحجر','النحل'],['الإسراء','الكهف'],['الكهف','طه'],['الأنبياء','الحج'],['المؤمنون','الفرقان'],
+  ['الفرقان','النمل'],['النمل','العنكبوت'],['العنكبوت','الأحزاب'],['الأحزاب','يس'],['يس','الزمر'],['الزمر','فصلت'],['فصلت','الجاثية'],
+  ['الأحقاف','الذاريات'],['الذاريات','الحديد'],['المجادلة','التحريم'],['الملك','المرسلات'],['النبأ','الناس']];
+// The two juz that sit inside one surah, by verse.
+const JUZ_INSIDE_SURAH = {2: 'سورة البقرة من آية ١٤٢ إلى ٢٥٢', 5: 'سورة النساء من آية ٢٤ إلى ١٤٧'};
 
 export function juzName(part) {
   return part === fromNasToDuha ? 'من الناس للضحى' : `جزء ${JUZ_NAMES[part - 1] || arabicNumber(part)}`;
+}
+
+// «من سورة النبأ إلى سورة الناس» for one juz or a run of juz.
+export function juzSurahs(start, end = start) {
+  if (start === end && JUZ_INSIDE_SURAH[start]) return JUZ_INSIDE_SURAH[start];
+  const from = JUZ_SURAHS[start - 1]?.[0], to = JUZ_SURAHS[end - 1]?.[1];
+  if (!from || !to) return '';
+  return from === to ? `سورة ${from}` : `من سورة ${from} إلى سورة ${to}`;
+}
+
+// Number, then surahs, then name: «الجزء ٣٠: من سورة النبأ إلى سورة الناس — جزء عمّ».
+export function juzFullLabel(part) {
+  if (part === fromNasToDuha) return 'من سورة الناس إلى سورة الضحى (من جزء عمّ)';
+  return `الجزء ${arabicNumber(part)}: ${juzSurahs(part)} — ${juzName(part)}`;
 }
 
 export function testPartOptions(period) {
@@ -26,8 +43,9 @@ export function testPartOptions(period) {
 }
 
 export function testPartLabel(part, period = 1) {
+  if (period === 4) return juzFullLabel(part);
   if (part === fromNasToDuha) return 'من الناس للضحى';
-  return period === 4 ? `${juzName(part)} (${arabicNumber(part)})` : `الجزء ${arabicNumber(part)}`;
+  return `الجزء ${arabicNumber(part)}`;
 }
 
 export function nominationType(period, parts) {
@@ -86,8 +104,8 @@ export function formatTestParts(parts, period = 1) {
   }
   return ranges.map(([start, end]) => start === end
     ? testPartLabel(start, period)
-    : period === 4 ? `من ${testPartLabel(start, 4)} إلى ${testPartLabel(end, 4)}`
-    : `من الجزء ${arabicNumber(start)} إلى ${arabicNumber(end)}`).join('، ');
+    : period === 4 ? `الأجزاء من ${arabicNumber(start)} إلى ${arabicNumber(end)}: ${juzSurahs(start, end)} — من ${juzName(start)} إلى ${juzName(end)}`
+    : `من الجزء ${arabicNumber(start)} إلى ${arabicNumber(end)}`).join(period === 4 ? '؛ ' : '، ');
 }
 
 export function filterNominations(data, teachers, filters = {}, period = 1) {
