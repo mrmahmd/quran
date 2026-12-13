@@ -91,7 +91,23 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
     khairkomRoundState: term => result(client.from('school_terms').select('*').eq('id',term).single()).then(row => ({
       2: row.khairkom_second_month_open === true,
       3: row.khairkom_third_round_open,
+      4: row.khairkom_fourth_round_open,
     })),
+    setKhairkomFourthRoundOpen: (term, open) => result(client.rpc('set_khairkom_fourth_round_open', {p_term:term,p_open:open})),
+    // Round 4 (khairkom-fourth-round.sql): earlier nominations of each student, lifted blocks, live identity check.
+    khairkomRoundFourStatus: (term, teacher) => result(client.rpc('khairkom_round_four_status', {p_term:term,p_teacher:teacher})),
+    khairkomCheckIdentity: (term, teacher, student, identity) => result(client.rpc('khairkom_check_identity', {p_term:term,p_teacher:teacher,p_student:student,p_identity:identity})),
+    // «مشاكل المنصة»: teachers write, the platform owner answers.
+    submitPlatformIssue: args => result(client.rpc('submit_platform_issue', args)),
+    myPlatformIssues: teacher => result(client.rpc('my_platform_issues', {p_teacher:teacher})),
+    markPlatformIssuesSeen: teacher => result(client.rpc('mark_platform_issues_seen', {p_teacher:teacher})),
+    platformIssuesInbox: () => result(client.rpc('platform_issues_inbox')),
+    async platformIssuesOpenCount() {
+      const { data, error } = await client.rpc('platform_issues_open_count');
+      if (error) { if (error.code === 'PGRST202') return 0; throw error; }
+      return data || 0;
+    },
+    resolvePlatformIssue: (id, decision, reply) => result(client.rpc('resolve_platform_issue', {p_id:id,p_decision:decision,p_reply:reply||null})),
     setKhairkomThirdRoundOpen: (term, open) => result(client.rpc('set_khairkom_third_round_open', {p_term:term,p_open:open})),
     // Rings are shown by class (1A, 1B … 10B) everywhere in the administration.
     teachers: () => result(client.from('teacher_accounts').select('username, full_name, class_name, ring_name, active').eq('active', true).order('username')).then(sortByClass),
@@ -302,7 +318,7 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
     'khairkomRoundState', 'teachers', 'weekStates', 'context', 'overview',
     'teacherProgress', 'monthly', 'monthlyComparison', 'monthlyTrend', 'monthlySchoolComparison',
     'monthStates', 'monthlyOverview', 'khairkom', 'khairkomReport', 'champions',
-    'rosterRequests',
+    'rosterRequests', 'khairkomRoundFourStatus', 'myPlatformIssues',
   ]);
   for (const name of Object.keys(repository)) {
     if (!reads.has(name)) repository[name] = async () => {

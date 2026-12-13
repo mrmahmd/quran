@@ -1,24 +1,42 @@
 import { compareByClass } from './class-order.mjs?v=1';
 const arabicNumber = value => new Intl.NumberFormat('ar-EG').format(value);
 
-export const nominationRoundLabels = { 1: 'الترشيح الأول', 2: 'الترشيح الثاني', 3: 'الترشيح الثالث' };
+export const nominationRoundLabels = { 1: 'الترشيح الأول', 2: 'الترشيح الثاني', 3: 'الترشيح الثالث', 4: 'الترشيح الرابع' };
 const fromNasToDuha = 31;
+// Rounds 3 and 4: memorization or recitation, and the extra choice «من الناس للضحى».
+export const openRound = period => period === 3 || period === 4;
 
-export function testPartOptions(period) {
-  return Array.from({length:period === 3 ? fromNasToDuha : 30}, (_, index) => index + 1);
+// The juz as teachers call them: by their opening words (جزء عمّ، جزء تبارك …).
+export const JUZ_NAMES = ['الم', 'سيقول', 'تلك الرسل', 'لن تنالوا', 'والمحصنات', 'لا يحب الله', 'وإذا سمعوا', 'ولو أننا',
+  'قال الملأ', 'واعلموا', 'يعتذرون', 'وما من دابة', 'وما أبرئ', 'ربما', 'سبحان', 'قال ألم', 'اقترب', 'قد أفلح',
+  'وقال الذين', 'أمن خلق', 'اتل ما أوحي', 'ومن يقنت', 'وما لي', 'فمن أظلم', 'إليه يرد', 'حم', 'قال فما خطبكم',
+  'قد سمع', 'تبارك', 'عمّ'];
+// The surah each juz opens with (Tanzil metadata, as in quran-juz.mjs).
+export const JUZ_OPENING = ['الفاتحة', 'البقرة ١٤٢', 'البقرة ٢٥٣', 'آل عمران ٩٣', 'النساء ٢٤', 'النساء ١٤٨', 'المائدة ٨٢',
+  'الأنعام ١١١', 'الأعراف ٨٨', 'الأنفال ٤١', 'التوبة ٩٣', 'هود ٦', 'يوسف ٥٣', 'الحجر', 'الإسراء', 'الكهف ٧٥', 'الأنبياء',
+  'المؤمنون', 'الفرقان ٢١', 'النمل ٥٦', 'العنكبوت ٤٦', 'الأحزاب ٣١', 'يس ٢٨', 'الزمر ٣٢', 'فصلت ٤٧', 'الأحقاف',
+  'الذاريات ٣١', 'المجادلة', 'الملك', 'النبأ'];
+
+export function juzName(part) {
+  return part === fromNasToDuha ? 'من الناس للضحى' : `جزء ${JUZ_NAMES[part - 1] || arabicNumber(part)}`;
 }
 
-export function testPartLabel(part) {
-  return part === fromNasToDuha ? 'من الناس للضحى' : `الجزء ${arabicNumber(part)}`;
+export function testPartOptions(period) {
+  return Array.from({length:openRound(period) ? fromNasToDuha : 30}, (_, index) => index + 1);
+}
+
+export function testPartLabel(part, period = 1) {
+  if (part === fromNasToDuha) return 'من الناس للضحى';
+  return period === 4 ? `${juzName(part)} (${arabicNumber(part)})` : `الجزء ${arabicNumber(part)}`;
 }
 
 export function nominationType(period, parts) {
-  return period === 3 && Array.isArray(parts) && parts.length === 0 ? 'recitation' : 'memorization';
+  return openRound(period) && Array.isArray(parts) && parts.length === 0 ? 'recitation' : 'memorization';
 }
 
 export function nominationGroups(rows, period) {
   const sections = [{ title: 'الحفظ', type: 'memorization', rows: [] }];
-  if (period === 3) sections.push({ title: 'تحسين التلاوة', type: 'recitation', rows: [] });
+  if (openRound(period)) sections.push({ title: 'تحسين التلاوة', type: 'recitation', rows: [] });
   for (const row of rows) {
     const type = nominationType(period, row.test_parts);
     sections[type === 'recitation' ? 1 : 0].rows.push(row);
@@ -51,7 +69,7 @@ export function validIdentityNumber(value) {
 }
 
 export function validTestParts(parts, period = 1) {
-  const max = period === 3 ? fromNasToDuha : 30;
+  const max = openRound(period) ? fromNasToDuha : 30;
   return Array.isArray(parts) && parts.length > 0 && parts.length <= max
     && parts.every(part => Number.isInteger(part) && part >= 1 && part <= max)
     && new Set(parts).size === parts.length;
@@ -67,7 +85,8 @@ export function formatTestParts(parts, period = 1) {
     else ranges.push([part, part]);
   }
   return ranges.map(([start, end]) => start === end
-    ? testPartLabel(start)
+    ? testPartLabel(start, period)
+    : period === 4 ? `من ${testPartLabel(start, 4)} إلى ${testPartLabel(end, 4)}`
     : `من الجزء ${arabicNumber(start)} إلى ${arabicNumber(end)}`).join('، ');
 }
 

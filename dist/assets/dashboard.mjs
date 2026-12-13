@@ -1,9 +1,11 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
-import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=review1';
-import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=review1';
-import { createStudentLevels } from './student-levels-view.mjs?v=1';
+import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=round4';
+import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=round4';
+import { createStudentLevels } from './student-levels-view.mjs?v=round4';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=1';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
+import { createRoundFour } from './khairkom-round-four.mjs?v=1';
+import { createIssuesInbox, createTeacherSupport } from './platform-issues-view.mjs?v=1';
 import { createStudentControl } from './student-control-view.mjs?v=1';
 import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
 import {askRemovalReason,reasonBlock,transferDecision} from './roster-request-reasons.mjs?v=reasons1';
@@ -24,8 +26,8 @@ import { startMemorization, periodTwoMemorizationProblem } from './period-two-mo
 import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision-surahs.mjs?v=periods3c';
 import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods3c';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
-import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=order1';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=periods3c';
+import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, openRound, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=round4';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=round4';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
@@ -35,6 +37,7 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }
 // Arabic counting with the noun: ١ طالب، ٢ طالبان، ٣–١٠ طلاب، ١١+ طالبًا.
 const nStudents = count => `${count} ${count === 1 ? 'طالب' : count === 2 ? 'طالبان' : count >= 3 && count <= 10 ? 'طلاب' : 'طالبًا'}`;
 function errorText(error) {
+  if (error?.message && /[\u0600-\u06ff]/.test(error.message) && error?.code !== '42501') return error.message;
   if (error?.code === '23514') return 'تحقق من نطاق النقاط والبيانات المدخلة.';
   if (error?.code === '23505') return 'هذه البيانات موجودة بالفعل. راجع القائمة قبل الإضافة.';
   if (error?.code === '42501') return /[\u0600-\u06ff]/.test(error.message||'')?error.message:'ليس لديك صلاحية لتنفيذ هذا الإجراء.';
@@ -58,10 +61,10 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   let nominationSaveReceipt = null, rosterRequests = [], requestFilter = 'pending', rosterPollTimer, rosterPolling=false, dashboardClosed=false;
   const selectedRequestIds = new Set(), requestNotes = new Map(), requestTransfers = new Map();
   let rosterBatchReport = '', nominationPeriod;
-  let roundAccess = {2:false,3:undefined};
+  let roundAccess = {2:false,3:undefined,4:undefined};
   const nominationTypes = new Map();
   const nominationRoundLabel = () => nominationRoundLabels[nominationPeriod];
-  const nominationRounds = () => roundAccess[3] === undefined ? [1,2] : [1,2,3];
+  const nominationRounds = () => [1,2,...(roundAccess[3] === undefined ? [] : [3]),...(roundAccess[4] === undefined ? [] : [4])];
   const contextNominationPeriod = () => ['khairkom','khairkomReport'].includes(view) ? nominationPeriod : 1;
   const nominationPeriodControl = () => `<div class="khairkom-month-control"><label>دورة الترشيح<select data-khairkom-period aria-label="دورة ترشيحات خيركم">${nominationRounds().map(period => `<option value="${period}" ${period===nominationPeriod?'selected':''}>${nominationRoundLabels[period]}</option>`).join('')}</select></label></div>`;
   const readRoundAccess = async () => termId
@@ -104,7 +107,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     for (const row of rows) nominationTypes.set(row.student_id,nominationType(period,row.test_parts));
   }
   function nominationTypeSelect(attribute, type, disabled = false) {
-    if (nominationPeriod !== 3) return '';
+    if (!openRound(nominationPeriod)) return '';
     return `<label>نوع الترشيح<select ${attribute} ${disabled?'disabled':''}><option value="memorization" ${type==='memorization'?'selected':''}>حفظ</option><option value="recitation" ${type==='recitation'?'selected':''}>تحسين التلاوة</option></select></label>`;
   }
   function bindNominationType(form) {
@@ -135,7 +138,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     ${readOnly ? '<div class="preview-banner">حساب للاطلاع فقط</div>' : preview ? '<div class="preview-banner">معاينة تصميم محلية - جميع الأسماء والدرجات هنا تجريبية</div>' : ''}
     <main class="dashboard-main"><section class="welcome-banner"><div><p class="eyebrow">${admin ? 'إشراف واضح.. ودعم لكل حلقة' : 'خطوة صغيرة.. وأثر كبير'}</p><h1>${admin ? 'لوحة إدارة يسرناه' : `أهلًا بك، ${esc(account.full_name)}`}</h1><p>${admin ? 'تابع التقييمات المعتمدة وفرسان الأسبوع والتكريم الفصلي.' : `حلقة ${esc(account.ring_name || "")} <bdi dir="ltr">${esc(account.class_name)}</bdi> · قيّم اجتهاد كل طالب وتقدمه مقارنة بنفسه.`}</p></div><div class="welcome-symbol" aria-hidden="true">✦</div></section>
     ${admin ? '' : toolbar + '<div id="teacher-save-indicator" class="teacher-save-indicator" role="status"></div><section id="teacher-home" hidden aria-label="ملخص عمل الحلقة"></section>'}
-    ${admin ? `<div class="admin-workspace"><aside class="admin-sidebar"><div class="admin-sidebar-title"><span>✦</span><div><strong>مركز الإدارة</strong><small>متابعة الحلقات والتقارير</small></div></div><nav aria-label="أقسام الإدارة"><button data-view="reports"><span>▦</span> نظرة عامة</button><button data-view="evaluation"><span>✓</span> تقييم الحلقة</button><button data-view="champions"><span>★</span> فرسان الأسبوع</button><button data-view="khairkom"><span>◆</span> ترشيحات خيركم</button><div class="admin-nav-group" data-nav-group="reports"><button type="button" class="admin-nav-parent" aria-expanded="false" aria-controls="admin-reports-menu"><span aria-hidden="true">▤</span> تقارير الحفظ والمراجعة <i class="admin-nav-caret" aria-hidden="true">▾</i></button><div class="admin-nav-sub" id="admin-reports-menu" inert><div><button data-view="monthlyProgress"><span aria-hidden="true">◔</span> متابعة الإنجاز</button><button data-view="monthly"><span aria-hidden="true">▤</span> تقارير الحلقات</button><button data-view="monthlyComparison"><span aria-hidden="true">⇄</span> المقارنة بين الفترتين</button></div></div></div><button data-view="levels"><span aria-hidden="true">◎</span> مستوى الطلاب</button><button data-view="honors"><span>✦</span> التكريم الفصلي</button><button data-view="rosterRequests"><span>◷</span> طلبات الطلاب <b data-roster-request-count>0</b></button><button data-view="setup"><span>♧</span> قوائم الطلاب</button>${account.act_as_teacher === true ? '<button data-view="teacherAccounts"><span aria-hidden="true">⚑</span> حسابات المعلمين</button>' : ''}${account.support_inbox === true ? '<button data-view="supportInbox"><span aria-hidden="true">✉</span> طلبات أولياء الأمور <b data-support-count hidden>0</b></button>' : ''}${account.student_control === true ? '<button data-view="studentControl"><span aria-hidden="true">⚙</span> التحكم في الطلاب والحلقات</button>' : ''}</nav><div class="admin-sidebar-note">في النظرة العامة اختر الأسبوع فقط؛ ولعرض طلاب حلقة افتح «تقييم الحلقة» ثم اختر المعلم.</div></aside><div class="admin-workspace-content">${toolbar}` : `<nav class="dashboard-actions" aria-label="أقسام لوحة التحكم"><button class="action-card home-card" data-view="home"><span class="action-symbol">⌂</span><span><strong>الرئيسية</strong><small>إنجازك وما تبقّى عليك</small></span><span class="action-arrow">←</span></button><button class="action-card blue-card" data-view="evaluation"><span class="action-symbol">✓</span><span><strong>التقييم الأسبوعي</strong><small>نقاط واضحة من ١٢</small></span><span class="action-arrow">←</span></button> ${weeklyNarrativeOwner ? '<button class="action-card blue-card" data-view="nimrWeekly"><span class="action-symbol" aria-hidden="true">▤</span><span><strong>التقرير الأسبوعي</strong><small>اكتب التقرير وأرسله للإدارة</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}<button class="action-card gold-card" data-view="knight"><span class="action-symbol">★</span><span><strong>فارس الأسبوع</strong><small>احتفِ بالاجتهاد والتحسن</small></span><span class="action-arrow">←</span></button><button class="action-card purple-card" data-view="honors"><span class="action-symbol">✦</span><span><strong>التكريم الفصلي</strong><small>ثمرة رحلة الفصل الدراسي</small></span><span class="action-arrow">←</span></button><button class="action-card teal-card" data-view="monthly"><span class="action-symbol">▤</span><span><strong>التقرير الشهري</strong><small>مقدار الحفظ والمراجعة</small></span><span class="action-arrow">←</span></button><button class="action-card levels-action-card" data-view="levels"><span class="action-symbol" aria-hidden="true">◎</span><span><strong>مستوى الطالب</strong><small>ممتاز · متوسط · متعثر</small></span><span class="action-arrow" aria-hidden="true">←</span></button><button class="action-card khairkom-card" data-view="khairkom"><span class="action-symbol">◆</span><span><strong>ترشيحات جمعية خيركم</strong><small>رشّح طلاب حلقتك</small></span><span class="action-arrow">←</span></button>${!manager ? '<button class="action-card roster-card" data-view="setup"><span class="action-symbol">♧</span><span><strong>طلاب حلقتي</strong><small>طلبات إضافة وحذف · تعديل الاسم</small></span><span class="action-arrow">←</span></button>' : ''}${accountPage ? '<button class="action-card account-card" data-view="account"><span class="action-symbol" aria-hidden="true">☺</span><span><strong>حسابي</strong><small>بياناتك · اسم المستخدم · كلمة المرور</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}</nav>${manager ? '<div class="admin-tabs"><span>مشرف الطلاب · تقييمات الحلقات الأخرى تخص معلميها</span><button class="gold-button" data-view="champions">★ فرسان الأسبوع</button><button class="light-button" data-view="setup">إدارة قوائم الطلاب</button></div>' : ''}`}
+    ${admin ? `<div class="admin-workspace"><aside class="admin-sidebar"><div class="admin-sidebar-title"><span>✦</span><div><strong>مركز الإدارة</strong><small>متابعة الحلقات والتقارير</small></div></div><nav aria-label="أقسام الإدارة"><button data-view="reports"><span>▦</span> نظرة عامة</button><button data-view="evaluation"><span>✓</span> تقييم الحلقة</button><button data-view="champions"><span>★</span> فرسان الأسبوع</button><button data-view="khairkom"><span>◆</span> ترشيحات خيركم</button><div class="admin-nav-group" data-nav-group="reports"><button type="button" class="admin-nav-parent" aria-expanded="false" aria-controls="admin-reports-menu"><span aria-hidden="true">▤</span> تقارير الحفظ والمراجعة <i class="admin-nav-caret" aria-hidden="true">▾</i></button><div class="admin-nav-sub" id="admin-reports-menu" inert><div><button data-view="monthlyProgress"><span aria-hidden="true">◔</span> متابعة الإنجاز</button><button data-view="monthly"><span aria-hidden="true">▤</span> تقارير الحلقات</button><button data-view="monthlyComparison"><span aria-hidden="true">⇄</span> المقارنة بين الفترتين</button></div></div></div><button data-view="levels"><span aria-hidden="true">◎</span> مستوى الطلاب</button><button data-view="honors"><span>✦</span> التكريم الفصلي</button><button data-view="rosterRequests"><span>◷</span> طلبات الطلاب <b data-roster-request-count>0</b></button><button data-view="setup"><span>♧</span> قوائم الطلاب</button>${account.act_as_teacher === true ? '<button data-view="teacherAccounts"><span aria-hidden="true">⚑</span> حسابات المعلمين</button>' : ''}${account.support_inbox === true ? '<button data-view="supportInbox"><span aria-hidden="true">✉</span> طلبات أولياء الأمور <b data-support-count hidden>0</b></button><button data-view="platformIssues"><span aria-hidden="true">⚠</span> مشاكل المنصة <b data-issues-count hidden>0</b></button>' : ''}${account.student_control === true ? '<button data-view="studentControl"><span aria-hidden="true">⚙</span> التحكم في الطلاب والحلقات</button>' : ''}</nav><div class="admin-sidebar-note">في النظرة العامة اختر الأسبوع فقط؛ ولعرض طلاب حلقة افتح «تقييم الحلقة» ثم اختر المعلم.</div></aside><div class="admin-workspace-content">${toolbar}` : `<nav class="dashboard-actions" aria-label="أقسام لوحة التحكم"><button class="action-card home-card" data-view="home"><span class="action-symbol">⌂</span><span><strong>الرئيسية</strong><small>إنجازك وما تبقّى عليك</small></span><span class="action-arrow">←</span></button><button class="action-card blue-card" data-view="evaluation"><span class="action-symbol">✓</span><span><strong>التقييم الأسبوعي</strong><small>نقاط واضحة من ١٢</small></span><span class="action-arrow">←</span></button> ${weeklyNarrativeOwner ? '<button class="action-card blue-card" data-view="nimrWeekly"><span class="action-symbol" aria-hidden="true">▤</span><span><strong>التقرير الأسبوعي</strong><small>اكتب التقرير وأرسله للإدارة</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}<button class="action-card gold-card" data-view="knight"><span class="action-symbol">★</span><span><strong>فارس الأسبوع</strong><small>احتفِ بالاجتهاد والتحسن</small></span><span class="action-arrow">←</span></button><button class="action-card purple-card" data-view="honors"><span class="action-symbol">✦</span><span><strong>التكريم الفصلي</strong><small>ثمرة رحلة الفصل الدراسي</small></span><span class="action-arrow">←</span></button><button class="action-card teal-card" data-view="monthly"><span class="action-symbol">▤</span><span><strong>التقرير الشهري</strong><small>مقدار الحفظ والمراجعة</small></span><span class="action-arrow">←</span></button><button class="action-card levels-action-card" data-view="levels"><span class="action-symbol" aria-hidden="true">◎</span><span><strong>مستوى الطالب</strong><small>ممتاز · متوسط · متعثر</small></span><span class="action-arrow" aria-hidden="true">←</span></button><button class="action-card khairkom-card" data-view="khairkom"><span class="action-symbol">◆</span><span><strong>ترشيحات جمعية خيركم</strong><small>رشّح طلاب حلقتك</small></span><span class="action-arrow">←</span></button>${!manager ? '<button class="action-card roster-card" data-view="setup"><span class="action-symbol">♧</span><span><strong>طلاب حلقتي</strong><small>طلبات إضافة وحذف · تعديل الاسم</small></span><span class="action-arrow">←</span></button>' : ''}<button class="action-card support-card" data-view="support"><span class="action-symbol" aria-hidden="true">✉</span><span><strong>الدعم الفني</strong><small>أبلغ عن مشكلة · ردود الدعم <b data-issues-count hidden>0</b></small></span><span class="action-arrow" aria-hidden="true">←</span></button>${accountPage ? '<button class="action-card account-card" data-view="account"><span class="action-symbol" aria-hidden="true">☺</span><span><strong>حسابي</strong><small>بياناتك · اسم المستخدم · كلمة المرور</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}</nav>${manager ? '<div class="admin-tabs"><span>مشرف الطلاب · تقييمات الحلقات الأخرى تخص معلميها</span><button class="gold-button" data-view="champions">★ فرسان الأسبوع</button><button class="light-button" data-view="setup">إدارة قوائم الطلاب</button></div>' : ''}`}
     ${!admin && monthlyReader ? '<div class="admin-tabs"><button class="solid-button" data-view="monthlyReport">▤ استعراض التقارير الشهرية لجميع الحلقات</button><button class="light-button" data-view="monthlyProgress">◔ إنجاز التقارير الشهرية</button></div>' : ''}${!admin && nominationViewer ? '<div class="admin-tabs"><button class="solid-button" data-view="khairkomReport">◆ استعراض ترشيحات جميع المعلمين</button></div>' : ''}${!admin?'<div class="teacher-workspace-return" hidden><button class="solid-button" type="button" data-view="home">⌂ العودة للصفحة الرئيسية</button></div>':''}<div id="week-workflow" class="week-workflow" aria-live="polite"></div><div id="dashboard-message" class="dashboard-message" role="status" hidden></div><section id="dashboard-content" aria-live="polite"></section>
     ${admin ? '</div></div>' : ''}</main><footer class="dashboard-footer">${platformName} · ${schoolName}</footer>
     <dialog id="dashboard-confirm" class="confirm-dialog"><h2></h2><p></p><div><button class="light-button" data-answer="cancel">العودة</button><button class="solid-button" data-answer="confirm">تأكيد</button></div></dialog></div><section id="report-preview" class="report-preview" hidden aria-label="معاينة التقرير"><div class="report-preview-toolbar"><strong>معاينة التقرير</strong><span>اختر «حفظ PDF» من نافذة الطباعة للحصول على الملف.</span><div><a id="report-download-ready" class="achievement-download" hidden>تحميل تقرير الإنجاز PDF</a><button type="button" id="report-print">حفظ PDF / طباعة</button><button type="button" id="report-close">إغلاق المعاينة</button></div></div><div id="report-preview-body"></div></section>`;
@@ -185,6 +188,13 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   const supportInbox = admin && account.support_inbox === true ? createSupportInbox({ repo, confirm, notify, run: action,
     onCountChange: count => root.querySelectorAll('[data-support-count]').forEach(node => { node.textContent = new Intl.NumberFormat('ar-EG').format(count); node.hidden = !count; }) }) : null;
   if (supportInbox) repo.supportOpenCount().then(count => root.querySelectorAll('[data-support-count]').forEach(node => { node.textContent = new Intl.NumberFormat('ar-EG').format(count); node.hidden = !count; })).catch(() => {});
+  // Round 4 of Khairkom and «مشاكل المنصة» (khairkom-fourth-round.sql).
+  const roundFour = createRoundFour({ repo, notify, run: action, confirm });
+  const setIssueCount = count => root.querySelectorAll('[data-issues-count]').forEach(node => { node.textContent = new Intl.NumberFormat('ar-EG').format(count); node.hidden = !count; });
+  const issuesInbox = admin && account.support_inbox === true ? createIssuesInbox({ repo, notify, run: action, confirm, onCountChange: setIssueCount }) : null;
+  const teacherSupport = !admin ? createTeacherSupport({ repo, notify, run: action, readOnly, onUnseenChange: setIssueCount }) : null;
+  if (issuesInbox) issuesInbox.refreshCount();
+  if (teacherSupport && !readOnly) teacherSupport.unseenCount(account.username).then(setIssueCount);
   // Full control over students and rings (student-control-center.sql): the platform owner's account only.
   let controlChanged = false;
   const studentControl = admin && account.student_control === true ? createStudentControl({ repo, notify, run: action, onChanged: () => { controlChanged = true; } }) : null;
@@ -235,7 +245,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     }
     const showTeacher = ['evaluation', 'monthly', 'honors', 'setup'].includes(view);
     const showWeek = ['reports', 'evaluation', 'champions'].includes(view);
-    root.querySelector('[data-filter="term"]').hidden = ['reports','rosterRequests','teacherAccounts','supportInbox','studentControl'].includes(view);
+    root.querySelector('[data-filter="term"]').hidden = ['reports','rosterRequests','teacherAccounts','supportInbox','platformIssues','studentControl'].includes(view);
     root.querySelector('[data-filter="teacher"]').hidden = !showTeacher;
     root.querySelector('[data-filter="week"]').hidden = !showWeek;
     root.querySelector('.dashboard-toolbar').setAttribute('aria-label', view === 'reports' ? 'اختيار أسبوع المتابعة العامة' : 'مرشحات ' + (view === 'evaluation' ? 'تقييم الحلقة' : 'لوحة الإدارة'));
@@ -302,7 +312,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       dialog.addEventListener('click', click); dialog.addEventListener('cancel', cancel); dialog.showModal();
     });
   }
-  async function mayLeave() { return (!dirty && !honorDirty && !knightDirty && !monthlyDirty && !nominationDirty && !rosterDirty) || await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟'); }
+  async function mayLeave() { return (!dirty && !honorDirty && !knightDirty && !monthlyDirty && !nominationDirty && !rosterDirty && !roundFour.hasUnsaved()) || await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟'); }
   function updateSelectors() {
     termSelect.innerHTML = terms.length ? terms.map(term => `<option value="${esc(term.id)}">${esc(term.name)}${term.active ? '' : ' (مؤرشف)'}</option>`).join('') : '<option value="">لم تُحدد الفصول الدراسية بعد</option>';
     termSelect.value = termId;
@@ -430,6 +440,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (view === 'account' && accountPage) { renderMyAccountPage(content, account, onChangePassword, accountTools); return; }
     if (view === 'teacherAccounts' && teacherAccounts) { teacherAccounts.show(content, { teachers }); return; }
     if (view === 'supportInbox' && supportInbox) { supportInbox.show(content); return; }
+    if (view === 'platformIssues' && issuesInbox) { issuesInbox.show(content); return; }
+    if (view === 'support' && teacherSupport) { teacherSupport.show(content, { teacherId, termId, students: context.students.filter(s => s.active), acting }); return; }
     if (view === 'studentControl' && studentControl) { studentControl.show(content); return; }
     if (!termId) { content.innerHTML = empty('جاهزون لبدء الرحلة', 'ستظهر التقييمات بعد إضافة تواريخ الفصل الدراسي وقوائم الطلاب التي سترسلها الإدارة.'); return; }
     if (view === 'home') { content.replaceChildren(); return; }
@@ -822,7 +834,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   function nominationFilterControls(data, owners) {
     const classes = [...new Set(data.students.map(s=>s.source_class || owners.find(t=>t.username===s.teacher_username)?.class_name || '').filter(Boolean))].sort();
-    return `<section class="nomination-filters"><div><h3>فلترة المرشحين</h3><p>${esc(nominationFilterLabel(nominationFilters,owners,nominationPeriod))}</p></div><div class="nomination-filter-fields"><label>المعلم<select data-nomination-filter="teacher"><option value="">جميع المعلمين</option>${owners.map(t=>`<option value="${esc(t.username)}" ${nominationFilters.teacher===t.username?'selected':''}>${esc(t.full_name)}</option>`).join('')}</select></label><label>الفصل<select data-nomination-filter="className"><option value="">جميع الفصول</option>${classes.map(c=>`<option ${nominationFilters.className===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>أجزاء الاختبار — يمكن اختيار أكثر من جزء<select multiple size="5" data-nomination-filter="parts">${testPartOptions(nominationPeriod).map(part=>`<option value="${part}" ${nominationFilters.parts.includes(part)?'selected':''}>${testPartLabel(part)}</option>`).join('')}</select><small>على الكمبيوتر اضغط Ctrl أثناء اختيار أكثر من جزء.</small></label><label>مطابقة الأجزاء<select data-nomination-filter="mode"><option value="all" ${nominationFilters.mode==='all'?'selected':''}>جميع الأجزاء المحددة معًا</option><option value="any" ${nominationFilters.mode==='any'?'selected':''}>أي جزء من الأجزاء المحددة</option></select></label><button class="light-button" id="reset-nomination-filters">إلغاء الفلاتر</button></div></section>`;
+    return `<section class="nomination-filters"><div><h3>فلترة المرشحين</h3><p>${esc(nominationFilterLabel(nominationFilters,owners,nominationPeriod))}</p></div><div class="nomination-filter-fields"><label>المعلم<select data-nomination-filter="teacher"><option value="">جميع المعلمين</option>${owners.map(t=>`<option value="${esc(t.username)}" ${nominationFilters.teacher===t.username?'selected':''}>${esc(t.full_name)}</option>`).join('')}</select></label><label>الفصل<select data-nomination-filter="className"><option value="">جميع الفصول</option>${classes.map(c=>`<option ${nominationFilters.className===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>أجزاء الاختبار — يمكن اختيار أكثر من جزء<select multiple size="5" data-nomination-filter="parts">${testPartOptions(nominationPeriod).map(part=>`<option value="${part}" ${nominationFilters.parts.includes(part)?'selected':''}>${testPartLabel(part,nominationPeriod)}</option>`).join('')}</select><small>على الكمبيوتر اضغط Ctrl أثناء اختيار أكثر من جزء.</small></label><label>مطابقة الأجزاء<select data-nomination-filter="mode"><option value="all" ${nominationFilters.mode==='all'?'selected':''}>جميع الأجزاء المحددة معًا</option><option value="any" ${nominationFilters.mode==='any'?'selected':''}>أي جزء من الأجزاء المحددة</option></select></label><button class="light-button" id="reset-nomination-filters">إلغاء الفلاتر</button></div></section>`;
   }
   function renderKhairkom() {
     if (admin || view === 'khairkomReport' && nominationViewer) {
@@ -846,9 +858,19 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       <div class="admin-summary"><div><strong>${rows.length}</strong><span>طلاب مرشحون</span></div><div><strong>${nominatedTeachers.size}</strong><span>معلمون رشحوا طلابًا</span></div><div><strong>${teachers.length-reviewedCount}</strong><span>لم يراجعوا الترشيحات بعد</span></div></div>
       ${admin ? foldOpen('khairkom-list', 'قائمة المرشحين التفصيلية', `<b>${rows.length}</b> مرشحًا من ${nominatedTeachers.size} ${nominatedTeachers.size >= 3 && nominatedTeachers.size <= 10 ? 'معلمين' : 'معلمًا'}`) : ''}${nominationGroups(rows,nominationPeriod).map(({title,type,rows:group})=>{
         const memorization = type === "memorization";
-        return `<section class="khairkom-report-group">${nominationPeriod===3?`<h3>${title} · ${group.length}</h3>`:""}${group.length ? `<div class="monthly-table-wrap"><table class="monthly-report-table khairkom-table"><thead><tr><th>م</th><th>الطالب المرشح</th><th>الفصل</th><th>رقم الهوية</th><th>المعلم</th>${memorization?"<th>أجزاء الاختبار</th>":""}</tr></thead><tbody>${group.map((row,index)=>{const owner=teacherNames.get(row.teacher_username), student=studentNames.get(row.student_id);return `<tr><td>${index+1}</td><th scope="row">${esc(student?.full_name || 'طالب مؤرشف')}</th><td><bdi dir="ltr">${esc(student?.source_class || owner?.class_name || '—')}</bdi></td><td><bdi dir="ltr" class="khairkom-report-identity">${esc(row.identity_number || 'لم يُسجّل')}</bdi>${identityEditor && canManageNominees() ? `<button class="light-button" data-edit-nomination="${esc(row.set_id)}" data-nomination-student="${esc(row.student_id)}">تعديل المرشح</button>` : ''}</td><td>${esc(owner?.full_name || row.teacher_username)}</td>${memorization?`<td><span class="khairkom-report-parts">${esc(formatTestParts(row.test_parts,nominationPeriod))}</span></td>`:""}</tr>`;}).join('')}</tbody></table></div>` : '<p>لا توجد نتائج مطابقة.</p>'}</section>`;
+        return `<section class="khairkom-report-group">${openRound(nominationPeriod)?`<h3>${title} · ${group.length}</h3>`:""}${group.length ? `<div class="monthly-table-wrap"><table class="monthly-report-table khairkom-table"><thead><tr><th>م</th><th>الطالب المرشح</th><th>الفصل</th><th>رقم الهوية</th><th>المعلم</th>${memorization?"<th>أجزاء الاختبار</th>":""}</tr></thead><tbody>${group.map((row,index)=>{const owner=teacherNames.get(row.teacher_username), student=studentNames.get(row.student_id);return `<tr><td>${index+1}</td><th scope="row">${esc(student?.full_name || 'طالب مؤرشف')}</th><td><bdi dir="ltr">${esc(student?.source_class || owner?.class_name || '—')}</bdi></td><td><bdi dir="ltr" class="khairkom-report-identity">${esc(row.identity_number || 'لم يُسجّل')}</bdi>${identityEditor && canManageNominees() ? `<button class="light-button" data-edit-nomination="${esc(row.set_id)}" data-nomination-student="${esc(row.student_id)}">تعديل المرشح</button>` : ''}</td><td>${esc(owner?.full_name || row.teacher_username)}</td>${memorization?`<td><span class="khairkom-report-parts">${esc(formatTestParts(row.test_parts,nominationPeriod))}</span></td>`:""}</tr>`;}).join('')}</tbody></table></div>` : '<p>لا توجد نتائج مطابقة.</p>'}</section>`;
       }).join('')}${admin ? foldClose() : ''}
       <div class="save-bar khairkom-report-bar"><span>التقرير مجمّع تلقائيًا من لوحات المعلمين.</span><div>${admin && nominationPeriod !== 1 ? '<button class="teal-button" id="preview-khairkom-teachers">تقرير الإنجاز PDF</button>' : ''}<button class="light-button" id="refresh-khairkom">↻ تحديث الترشيحات</button><button class="solid-button" id="print-khairkom">معاينة وحفظ PDF</button></div></div>`;
+      return;
+    }
+    if (nominationPeriod === 4) {
+      roundFour.show(content, { termId, teacherId, className: teacher().class_name, header: nominationPeriodControl() + nominationAccessControl(),
+        students: context.students.filter(student => student.active), saved: khairkomData, open: !!selectedTerm()?.active && khairkomOpen(), readOnly,
+        onSaved: (saved, chosen) => {
+          khairkomData = applySavedNominations(khairkomData, saved, teacherId, termId, chosen);
+          if (nominationReport) { nominationReport = applySavedNominations(nominationReport, saved, teacherId, termId, chosen); nominationReport.students = [...new Map([...nominationReport.students, ...context.students].map(s => [s.id, s])).values()]; }
+          return khairkomData;
+        } });
       return;
     }
     const ownSet = khairkomData.sets.find(row => row.teacher_username === teacherId);
@@ -1260,7 +1282,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       const period = nominationPeriod, label = nominationRoundLabel(), open = !khairkomOpen();
       if (!await confirm(`${open?'فتح':'إغلاق'} ${label}`,open?'السماح للمعلمين بحفظ الترشيحات؟':'إيقاف الحفظ والتعديل مع استمرار استعراض الترشيحات؟')) return;
       await action(async () => {
-        roundAccess[period] = await (period === 3 ? repo.setKhairkomThirdRoundOpen(termId,open) : repo.setKhairkomSecondMonthOpen(termId,open));
+        roundAccess[period] = await (period === 4 ? repo.setKhairkomFourthRoundOpen(termId,open) : period === 3 ? repo.setKhairkomThirdRoundOpen(termId,open) : repo.setKhairkomSecondMonthOpen(termId,open));
         renderKhairkom();
       }, `تم ${open?'فتح':'إغلاق'} ${label}.`);
       return;
@@ -1376,7 +1398,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       const reportTerm = selectedTerm();
       await action(async () => {
         const snapshot = await repo.khairkomReport(reportTerm.id,nominationPeriod);
-        const { prepareKhairkomTeachersReport, createKhairkomTeachersPdf } = await import('./khairkom-teachers-report.mjs?v=order1');
+        const { prepareKhairkomTeachersReport, createKhairkomTeachersPdf } = await import('./khairkom-teachers-report.mjs?v=round4');
         const pages = await prepareKhairkomTeachersReport({term:reportTerm,snapshot,roundLabel:nominationRoundLabel()});
         const blob = await createKhairkomTeachersPdf(pages);
         clearAchievementDownload();
@@ -1431,7 +1453,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     }
     if (event.target.closest('#save-khairkom') && !admin && !busy && khairkomOpen()) {
       // Read the displayed input too: mobile keyboards/autofill may delay input events.
-      const chosen = [...nominatedStudents].map(([student_id, test_parts]) => ({ student_id, test_parts: nominationTypes.get(student_id)==='recitation' ? [] : [...test_parts].sort((a,b)=>a-b), ...(nominationPeriod===3 ? {nomination_type:nominationTypes.get(student_id) || 'memorization'} : {}), identity_number: normalizeIdentityNumber(root.querySelector(`[data-khairkom-student="${student_id}"] [data-khairkom-identity]`)?.value ?? identityNumbers.get(student_id)) }));
+      const chosen = [...nominatedStudents].map(([student_id, test_parts]) => ({ student_id, test_parts: nominationTypes.get(student_id)==='recitation' ? [] : [...test_parts].sort((a,b)=>a-b), ...(openRound(nominationPeriod) ? {nomination_type:nominationTypes.get(student_id) || 'memorization'} : {}), identity_number: normalizeIdentityNumber(root.querySelector(`[data-khairkom-student="${student_id}"] [data-khairkom-identity]`)?.value ?? identityNumbers.get(student_id)) }));
       const missing = chosen.filter(row => row.nomination_type!=='recitation' && !validTestParts(row.test_parts,nominationPeriod));
       const invalidIds = chosen.filter(row => !validIdentityNumber(row.identity_number));
       root.querySelectorAll('.khairkom-student').forEach(card => card.classList.remove('needs-attention'));
@@ -1533,6 +1555,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (nav && !busy) {
       if(rosterDirty){if(!await mayLeave())return;rosterDirty=false;editingStudent='';}
       if (view === 'khairkom' && nominationDirty) { if (!await mayLeave()) return; loadNomineeDraft(khairkomData,nominationPeriod); nominationDirty=false; }
+      if (view === 'khairkom' && roundFour.hasUnsaved()) { if (!await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك ترشيحات الترشيح الرابع غير المحفوظة؟')) return; roundFour.discard(); }
       if (view === 'monthly' && monthlyDirty) { if (!await mayLeave()) return; loadMonthlyRows(); }
       if (view === 'evaluation' && dirty) { if (!await mayLeave()) return; loadScores(); }
       if ((view === 'honors' && honorDirty) || (view === 'knight' && knightDirty)) {
@@ -1609,7 +1632,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if(event.target.hasAttribute('data-khairkom-period')){
       const control=event.target,next=Number(control.value);
       if(busy||!nominationRounds().includes(next)){control.value=String(nominationPeriod);return;}
-      if(nominationDirty&&!await mayLeave()){control.value=String(nominationPeriod);return;}
+      if((nominationDirty||roundFour.hasUnsaved())&&!await mayLeave()){control.value=String(nominationPeriod);return;}
+      roundFour.discard();
       nominationPeriod=next;nominationDirty=false;nominationSaveReceipt=null;
       nominationFilters={parts:[],mode:'all',teacher:'',className:''};
       await action(loadContext,'');return;
@@ -1756,7 +1780,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       await action(async () => { const added=admin?await repo.addStudents(rows.map(row=>({...row,source_class:teacher().class_name||''}))):await repo.requestRosterAdditions(rows,teacherId); if(!Array.isArray(added)||added.length!==rows.length||added.some(row=>!row.id||!admin&&row.status!=='pending'))throw new Error('تعذر تأكيد إضافة الطلاب. حدّث القائمة قبل إعادة المحاولة.'); await loadContext(); }, admin?'تم حفظ الطلاب وربطهم بالمعلم.':'تم إرسال طلبات الإضافة للإدارة. ستظهر الأسماء في الحلقة بعد الموافقة.');
     }
   });
-  function beforeUnload(event) { if (dirty || honorDirty || knightDirty || monthlyDirty || nominationDirty || rosterDirty || (weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved()) || studentLevels.hasUnsaved()) { event.preventDefault(); event.returnValue = ''; } }
+  function beforeUnload(event) { if (dirty || honorDirty || knightDirty || monthlyDirty || nominationDirty || rosterDirty || roundFour.hasUnsaved() || (weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved()) || studentLevels.hasUnsaved()) { event.preventDefault(); event.returnValue = ''; } }
   // Stops timers and window listeners when the dashboard closes (logout, or switching to or from a teacher's dashboard).
   function teardown() {
     if (dashboardClosed) return;

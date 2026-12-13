@@ -170,7 +170,7 @@ export function createNimrWeeklyBoard({ repo, readOnly = false, author, showPdf,
       if (!row || working) return;
       working = true; target.disabled = true;
       try {
-        const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=review1');
+        const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=round4');
         const output = await prepareNarrativePdf({ term, week: row.week_start, end: weekEnd(row.week_start), weekNumber: numberAt(row.week_start), author: author(),
           approvedAt: row.status === 'accepted' ? row.decided_at : null }, row.body);
         if (panel.isConnected) showPdf(output, 'التقرير-الأسبوعي-' + numberAt(row.week_start) + '-' + row.week_start + '.pdf');

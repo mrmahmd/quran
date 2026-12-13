@@ -1,6 +1,6 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
 import { compareByClass } from './class-order.mjs?v=1';
-import { nominationRoundLabels } from './khairkom-model.mjs?v=order1';
+import { nominationRoundLabels } from './khairkom-model.mjs?v=round4';
 import { preparePdfExport } from './champions-pdf.mjs?v=grouped-khairkom1';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]);

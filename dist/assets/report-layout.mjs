@@ -1,5 +1,5 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
-import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=order1';
+import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=round4';
 import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=periods3c';
 import {mergeMonthlyRoster,rosterMonth} from './monthly-model.mjs?v=periods3c';
 import {monthHistoryOnly,weekHistoryOnly} from './class-change.mjs?v=3';
@@ -44,7 +44,7 @@ export function buildKhairkomReport({term, teachers, data, filterLabel, period =
   const nominated = new Set(rows.map(r=>r.teacher_username));
   const body = nominationGroups(rows,period).map(group => {
     const memorization = group.type === 'memorization';
-    const title = period === 3 ? group.title : 'الأسماء وأجزاء الاختبار';
+    const title = period >= 3 ? group.title : 'الأسماء وأجزاء الاختبار';
     const headers = ['م','الطالب المرشح','الفصل','رقم الهوية','المعلم'];
     if (memorization) headers.push('أجزاء الاختبار');
     const entries = group.rows.map((row,index)=>{
