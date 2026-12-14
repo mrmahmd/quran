@@ -2,7 +2,7 @@ import { brandLockup, platformName, schoolName } from './brand.mjs';
 import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=nasfirst';
 import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=nasfirst';
 import { createStudentLevels } from './student-levels-view.mjs?v=nasfirst';
-import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=1';
+import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=2';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
 import { createRoundFour } from './khairkom-round-four.mjs?v=open5';
 import { khairkomAdminMarkup, reminderText } from './khairkom-admin-view.mjs?v=2';

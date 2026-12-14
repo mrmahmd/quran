@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d2133" />
+    <meta name="robots" content="noindex" />
+    <title>يسرناه · تطبيق المعلم</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="يسرناه" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="stylesheet" href="app.css?v=1" />
+  </head>
+  <body>
+    <header class="top">
+      <img src="icons/icon-192.png" alt="" width="44" height="44" />
+      <div><strong>يسرناه</strong><small data-teacher-name>تطبيق المعلم</small></div>
+      <button type="button" class="ghost" data-logout hidden>خروج</button>
+    </header>
+
+    <main>
+      <section class="screen" data-screen="loading"><p class="muted center">جارٍ التحميل…</p></section>
+
+      <section class="screen" data-screen="login" hidden>
+        <form class="card" data-login-form novalidate>
+          <h1>تسجيل الدخول</h1>
+          <p class="muted">بنفس اسم المستخدم وكلمة المرور اللذين تدخل بهما المنصة.</p>
+          <label>اسم المستخدم<input name="username" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+          <label>كلمة المرور<input name="password" type="password" dir="ltr" autocomplete="current-password" required /></label>
+          <p class="error" data-login-error role="alert" hidden></p>
+          <button type="submit" class="solid">دخول</button>
+        </form>
+      </section>
+
+      <section class="screen" data-screen="home" hidden>
+        <article class="card install" data-install hidden></article>
+        <article class="card push" data-push></article>
+        <section class="inbox" id="messages">
+          <div class="inbox-head"><h2>صندوق الرسائل</h2><button type="button" class="ghost" data-refresh>تحديث</button></div>
+          <div data-messages><p class="muted">جارٍ تحميل الرسائل…</p></div>
+        </section>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
+    <script src="../assets/supabase-config.js"></script>
+    <script type="module" src="app.mjs?v=1"></script>
+  </body>
+</html>

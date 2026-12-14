@@ -1,5 +1,7 @@
 // «حسابات المعلمين»: for the one administration account allowed to act as a teacher (act-as-teacher.sql).
 // Opens a teacher's dashboard, sets a new password (edge function teacher-password), and shows the log.
+// «🔔 إرسال تنبيه»: رسالة تصل جوال المعلم (teacher-push-view.mjs).
+import { openPushDialog, pushBadge } from './teacher-push-view.mjs?v=1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const when = value => new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' }).format(new Date(value));
@@ -17,7 +19,7 @@ export const validTeacherPassword = value => typeof value === 'string' && value.
 export function createTeacherAccounts({ repo, confirm, notify, run, openTeacher }) {
   const panel = document.createElement('section');
   panel.className = 'accounts-workspace';
-  let teachers = [], log = [], search = '', dialog = null;
+  let teachers = [], log = [], search = '', dialog = null, pushStatus = new Map();
 
   function draw() {
     const term = search.trim();
@@ -26,10 +28,15 @@ export function createTeacherAccounts({ repo, confirm, notify, run, openTeacher 
       <p>تفتح لوحة المعلم كما يراها تمامًا وتعمل فيها نيابة عنه، أو تضع له كلمة مرور جديدة. هذه الصلاحية لحسابك فقط، وكل عملية تُسجَّل في السجل أسفل الصفحة.</p></div></div>
       <label class="accounts-search">بحث<input type="search" data-accounts-search placeholder="اسم المعلم أو الحلقة" value="${esc(search)}"></label>
       <div class="accounts-list">${list.map(row => `<article class="accounts-row">
-        <div><strong>${esc(row.full_name)}</strong><small>${esc(row.ring_name || '')}${row.ring_name ? ' · ' : ''}<bdi dir="ltr">${esc(row.class_name || '')}</bdi> · اسم الحساب: <bdi dir="ltr">${esc(row.login_name || row.username)}</bdi></small></div>
+        <div><strong>${esc(row.full_name)}</strong><small>${esc(row.ring_name || '')}${row.ring_name ? ' · ' : ''}<bdi dir="ltr">${esc(row.class_name || '')}</bdi> · اسم الحساب: <bdi dir="ltr">${esc(row.login_name || row.username)}</bdi></small><span class="push-badges">${pushBadge(pushStatus.get(row.username))}</span></div>
         <div class="accounts-actions"><button type="button" class="solid-button" data-accounts-open="${esc(row.username)}">فتح لوحته ←</button>
-        <button type="button" class="light-button" data-accounts-password="${esc(row.username)}">كلمة مرور جديدة</button></div></article>`).join('') || '<p class="accounts-empty">لا يوجد معلم بهذا الاسم.</p>'}</div>
+        <button type="button" class="light-button" data-accounts-password="${esc(row.username)}">كلمة مرور جديدة</button>
+        <button type="button" class="light-button push-button" data-accounts-push="${esc(row.username)}">🔔 إرسال تنبيه</button></div></article>`).join('') || '<p class="accounts-empty">لا يوجد معلم بهذا الاسم.</p>'}</div>
       <section class="accounts-log"><h3>سجل العمليات</h3>${log.length ? `<div class="levels-table-wrap"><table class="levels-table"><thead><tr><th>الوقت</th><th>العملية</th><th>المعلم</th></tr></thead><tbody>${log.map(row => `<tr><td>${esc(when(row.at))}</td><td>${esc(actions[row.action] || row.action)}</td><td>${esc(row.teacher_name)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="accounts-empty">لم تُسجَّل أي عملية بعد.</p>'}</section>`;
+  }
+
+  async function loadPush() {
+    try { pushStatus = new Map((await repo.teacherPushOverview?.() || []).map(row => [row.teacher_username, row])); } catch { pushStatus = new Map(); }
   }
 
   async function loadLog() {
@@ -97,6 +104,11 @@ export function createTeacherAccounts({ repo, confirm, notify, run, openTeacher 
     }
     const password = event.target.closest('[data-accounts-password]');
     if (password) { const row = teachers.find(item => item.username === password.dataset.accountsPassword); if (row) passwordDialog(row); }
+    const push = event.target.closest('[data-accounts-push]');
+    if (push) {
+      const row = teachers.find(item => item.username === push.dataset.accountsPush);
+      if (row) openPushDialog({ row, status: pushStatus.get(row.username), repo, onSent: () => loadPush().then(() => panel.isConnected && draw()) });
+    }
   });
 
   return {
@@ -109,7 +121,7 @@ export function createTeacherAccounts({ repo, confirm, notify, run, openTeacher 
         const names = new Map(logins.map(row => [row.username, row.login_name]));
         teachers = teachers.map(row => ({ ...row, login_name: names.get(row.username) || row.login_name || '' }));
       } catch { /* the account name falls back to the username */ }
-      await loadLog();
+      await Promise.all([loadLog(), loadPush()]);
       if (panel.isConnected) draw();
     },
   };
