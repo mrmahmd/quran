@@ -1,5 +1,8 @@
-import { restoreAccount } from './session-restore.mjs?v=session3';
+import { restoreAccount } from './session-restore.mjs?v=session4';
 import { schoolAccountRequest } from './school-account.mjs?v=1';
+// index.html checks this flag: when a file arrives empty the module never runs and the page reloads its files.
+window.__yassarnahuReady = true;
+try { sessionStorage.removeItem('yassarnahu-reload'); } catch { /* storage blocked */ }
 const config = window.QURAN_PLATFORM_CONFIG;
 const client = window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const loginForm = document.querySelector('#login-form');

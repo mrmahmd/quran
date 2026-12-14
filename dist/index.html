@@ -192,6 +192,33 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
     <script src="assets/supabase-config.js"></script>
     <div id="dashboard-root" hidden></div>
-    <script type="module" src="assets/app.js?v=kxadmin2"></script>
+    <script type="module" src="assets/app.js?v=loadguard1"></script>
+    <script>
+      // GitHub Pages sometimes serves a file empty: app.js then never runs, and the login form would
+      // submit natively and reload the home page. Fetch the site's files afresh and reload, twice at most.
+      (() => {
+        const status = () => document.querySelector('#login-error');
+        const recover = () => {
+          if (window.__yassarnahuReady) return;
+          let tries = 0;
+          try { tries = Number(sessionStorage.getItem('yassarnahu-reload') || 0); } catch { /* storage blocked */ }
+          document.documentElement.classList.remove('restoring');
+          if (tries >= 2) {
+            status().textContent = 'تعذر تحميل المنصة. تحقق من الاتصال ثم أعد تحميل الصفحة.';
+            status().classList.add('show');
+            return;
+          }
+          status().textContent = 'جارٍ إعادة تحميل المنصة…';
+          status().classList.add('show');
+          try { sessionStorage.setItem('yassarnahu-reload', String(tries + 1)); } catch { /* storage blocked */ }
+          const own = performance.getEntriesByType('resource').map(entry => entry.name).filter(url => url.startsWith(location.origin));
+          Promise.allSettled([...new Set(own)].map(url => fetch(url, { cache: 'reload' }))).then(() => location.reload());
+        };
+        document.querySelector('#login-form').addEventListener('submit', event => {
+          if (!window.__yassarnahuReady) { event.preventDefault(); recover(); }
+        });
+        window.addEventListener('load', () => setTimeout(recover, 1500));
+      })();
+    </script>
   </body>
 </html>
