@@ -292,6 +292,14 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       }
       return saved;
     },
+    // monthly-admin-edit.sql: the administration edits one student of a closed period.
+    async adminSaveMonthlyEntry(args) {
+      const saved = await result(client.rpc('admin_save_monthly_entry', args));
+      if (!saved?.id || saved.teacher_username !== args.p_teacher || saved.month_start !== args.p_month || saved.version !== args.p_version + 1) {
+        throw new Error('تعذّر تأكيد حفظ التعديل. حدّث الصفحة ثم أعد المحاولة.');
+      }
+      return saved;
+    },
     khairkom: (term,period=1) => loadKhairkom(client, term,period),
     khairkomReport: (term,period=1) => readOnly ? viewerReport('khairkom', term, { p_period: period })
       : result(client.rpc('khairkom_report_snapshot_period', {p_term:term,p_period:period})),

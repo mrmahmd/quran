@@ -12,6 +12,7 @@ import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
 import {askRemovalReason,reasonBlock,transferDecision} from './roster-request-reasons.mjs?v=reasons1';
 import {mountMyAccount, renderMyAccountPage} from './my-account.mjs?v=page1';
 import { arabicDigits } from './dashboard-numerals.mjs?v=1';
+import { monthlyRosterMarkup, openMonthlyEditor, normalizeName } from './monthly-editor.mjs?v=1';
 import { foldOpen, foldClose, foldSection, bindFoldMemory } from './fold-section.mjs?v=1';
 import {notePlaceholder, teacherComparisonText, whatsappLink, whatsappNumber} from './whatsapp-message.mjs?v=2';
 import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
@@ -808,7 +809,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     savePlace();
     if (loadedMonthlyScope !== monthlyScope()) { renderMonthlyLoadError(); return; }
     const savedComplete = monthlyData.report && savedMonthlyProgress().complete;
-    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">التقرير الشهري</p><h2>${monthlyOverviewMode()?'تقارير الحفظ والمراجعة الشهرية':'رحلة الحفظ والمراجعة'}</h2><p>${monthlyOverviewMode()?'اختر الشهر والمعلم لعرض مقدار حفظ ومراجعة كل طالب مباشرة، ثم اطبع تقرير الحلقة.':'اختر سورة البداية والنهاية وأرقام الآيات لكل طالب، أو اختر «لا يوجد». يمكنك تعديل التقرير بعد حفظه؛ وتظهر آخر نسخة محفوظة عند الإدارة.'}</p></div><span class="status-pill teal-status">${monthlyData.report ? savedComplete ? '✓ تقرير مكتمل ومحفوظ' : '◷ مسودة محفوظة · غير مكتملة' : monthlyOverviewMode()?'لم يُرسل تقرير':'تقرير جديد'}</span></div><div class="monthly-toolbar">${periodSelect()}${monthlyOverviewMode()&&!admin?monthlyReaderPicker():''}${!monthlyReadonly() && !periodTwo() ? '<button class="teal-button" type="button" id="bulk-monthly" '+(!monthlyRows.size?'disabled':'')+'>⇄ تطبيق مقدار على عدة طلاب</button>' : ''}<button type="button" class="light-button" id="refresh-monthly-roster">↻ تحديث قائمة الطلاب</button><button class="light-button" id="print-monthly">▤ طباعة التقرير</button><span>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</span></div><div class="print-heading"><h2>التقرير الشهري — ${monthLabel(month)}</h2><p>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</p></div>${!monthlyOverviewMode()?monthWorkflow():''}${!monthlyOverviewMode()&&rangeOpt().requireRange?monthlyRangeNotice():''}${monthlyOverviewMode()?monthlyReadingHeading({teacher:teacher(),label:monthLabel(month)}):''}${!monthlyOverviewMode()?monthlyProgressCard():''}${periodTwo()&&!monthlyReadonly()?periodTwoHint():''}${monthlyReadonly() ? monthlyData.report ? monthlyReadingSection() : empty('لم يُرسل تقرير هذا الشهر بعد', monthlyOverviewMode()?'لا يوجد تقرير محفوظ لهذه الحلقة في الشهر المختار.':monthOpen()?'سيظهر تقرير الحلقة هنا بعد حفظه بواسطة المعلم.':'هذا الشهر مغلق. يمكنك إعداد التقرير بعد أن تفتحه الإدارة.') : ` ${monthlyStudentFilters()}<div class="monthly-grid">${monthlyFilteredStudents().map(student => `<article class="monthly-card" data-monthly-student="${student.id}"><header><span class="student-avatar">${esc(student.full_name.slice(0, 1))}</span><h3>${esc(student.full_name)}</h3>${student.active ? '' : '<small>مؤرشف · تقرير محفوظ</small>'}</header><label class="monthly-absence"><input type="checkbox" data-monthly-absent ${monthlyAbsent(monthlyRows.get(student.id))?'checked':''}><span>غائب — لم يحضر</span></label>${monthlyAbsent(monthlyRows.get(student.id)) ? '<div class="monthly-absence-info">الطالب غائب؛ لا يُطلب له حفظ أو مراجعة، ولا يمنع اكتمال التقرير.</div>' : `${monthlySection(student, 'memorization', 'حفظ')}${periodTwo()?'':`<button type="button" class="monthly-copy-button monthly-copy-revision" data-copy-revision="${student.id}">↓ نسخ الحفظ إلى المراجعة</button>`}${monthlySection(student, 'revision', 'مراجعة')}<label class="monthly-note">ملاحظة اختيارية<textarea data-monthly-note maxlength="500" rows="2" ${monthlyReadonly() ? 'disabled' : ''}>${esc(monthlyRows.get(student.id).note)}</textarea></label>${periodTwo()?'':`<button type="button" class="monthly-copy-button" data-copy-monthly="${student.id}">⇄ نسخ المقدار لطلاب آخرين</button>`}`}<button type="button" class="monthly-finish-button" data-finish-monthly="${student.id}" ${monthlyProblem(monthlyRows.get(student.id),rangeOpt())?'disabled':''}>✓ تم الانتهاء من الطالب</button></article>`).join('') || (monthlyRows.size?empty(monthlyStudentFilter==='pending'?'اكتمل تقرير الشهر لجميع الطلاب 🎉':'لا يوجد طلاب مكتملون محفوظون بعد',monthlyStudentFilter==='pending'?'يمكنك عرض المكتملين والرجوع لتعديلهم ما دام الشهر مفتوحًا.':'أكمل بيانات الطالب واضغط «تم الانتهاء من الطالب» لحفظه.') : empty('لا توجد أسماء في الحلقة', 'أضف الطلاب قبل إعداد التقرير الشهري.'))}</div><div class="print-only">${monthlyTable()}</div>`}<div class="save-bar"><span id="monthly-save-state">${monthlyReadonly() ? 'اطلاع فقط · آخر نسخة محفوظة لدى المعلم' : monthlyDirty ? 'تغييرات لم تُحفظ بعد' : 'حفظ واحد لجميع طلاب الحلقة'}</span>${!monthlyReadonly() ? `<button class="teal-button" id="save-monthly" ${!monthlyRows.size ? 'disabled' : ''}>${monthlyData.report ? '✓ حفظ التعديلات' : '✓ حفظ التقرير الشهري'}</button>` : '<span>عرض تقرير الحلقة المحفوظ</span>'}</div>`;
+    content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">التقرير الشهري</p><h2>${monthlyOverviewMode()?'تقارير الحفظ والمراجعة الشهرية':'رحلة الحفظ والمراجعة'}</h2><p>${monthlyOverviewMode()?'اختر الشهر والمعلم لعرض مقدار حفظ ومراجعة كل طالب مباشرة، ثم اطبع تقرير الحلقة.':'اضغط «إدخال» أو «تعديل» بجوار الطالب لتسجيل حفظه ومراجعته. يُحفظ كل طالب فور الضغط على «حفظ»، ويمكنك التعديل ما دامت الفترة مفتوحة.'}</p></div><span class="status-pill teal-status">${monthlyData.report ? savedComplete ? '✓ تقرير مكتمل ومحفوظ' : '◷ مسودة محفوظة · غير مكتملة' : monthlyOverviewMode()?'لم يُرسل تقرير':'تقرير جديد'}</span></div><div class="monthly-toolbar">${periodSelect()}${monthlyOverviewMode()&&!admin?monthlyReaderPicker():''}${!monthlyReadonly() && !periodTwo() ? '<button class="teal-button" type="button" id="bulk-monthly" '+(!monthlyRows.size?'disabled':'')+'>⇄ تطبيق مقدار على عدة طلاب</button>' : ''}<button type="button" class="light-button" id="refresh-monthly-roster">↻ تحديث قائمة الطلاب</button><button class="light-button" id="print-monthly">▤ طباعة التقرير</button><span>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</span></div><div class="print-heading"><h2>التقرير الشهري — ${monthLabel(month)}</h2><p>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</p></div>${!monthlyOverviewMode()?monthWorkflow():''}${!monthlyOverviewMode()&&rangeOpt().requireRange?monthlyRangeNotice():''}${monthlyOverviewMode()?monthlyReadingHeading({teacher:teacher(),label:monthLabel(month)}):''}${!monthlyOverviewMode()?monthlyProgressCard():''}${adminEditsClosed() ? monthlyAdminEditing() : monthlyReadonly() ? monthlyData.report ? monthlyReadingSection() : empty('لم يُرسل تقرير هذا الشهر بعد', monthlyOverviewMode()?'لا يوجد تقرير محفوظ لهذه الحلقة في الشهر المختار.':monthOpen()?'سيظهر تقرير الحلقة هنا بعد حفظه بواسطة المعلم.':'هذا الشهر مغلق. يمكنك إعداد التقرير بعد أن تفتحه الإدارة.') : ` ${monthlyRoster()}<div class="print-only">${monthlyTable()}</div>`}<div class="save-bar"><span id="monthly-save-state">${adminEditsClosed() ? 'الفترة مغلقة على المعلمين · تُحفظ تعديلات الإدارة فورًا لكل طالب' : monthlyReadonly() ? 'اطلاع فقط · آخر نسخة محفوظة لدى المعلم' : monthlyDirty ? 'تغييرات لم تُحفظ بعد' : 'حفظ واحد لجميع طلاب الحلقة'}</span>${!monthlyReadonly() ? `<button class="teal-button" id="save-monthly" ${!monthlyRows.size ? 'disabled' : ''}>${monthlyData.report ? '✓ حفظ التعديلات' : '✓ حفظ التقرير الشهري'}</button>` : '<span>عرض تقرير الحلقة المحفوظ</span>'}</div>`;
   }
   function monthlyProgressCard(){
     const p=savedMonthlyProgress();
@@ -833,6 +834,52 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   function monthlyTable() {
     return buildMonthlyReadingTable({students:monthlyStudents(),rows:monthlyRows,className:teacher().class_name,requireRange:rangeOpt().requireRange});
+  }
+  // The roster and the one-student editor (monthly-editor.mjs). The teacher edits while the period is open;
+  // after it closes, only the administration edits, one student at a time (monthly-admin-edit.sql).
+  var monthlyQuery = '';
+  function adminEditsClosed() { return admin && !readOnly && view === 'monthly' && loadedMonthlyScope === monthlyScope() && !monthOpen() && !!selectedTerm()?.active && monthlyRows.size > 0; }
+  function monthlyRoster(asAdmin = false) {
+    return monthlyRosterMarkup({ students: monthlyStudents(), rows: monthlyRows, finished: monthlyFinished, options: rangeOpt(),
+      editable: asAdmin || !monthlyReadonly(), filter: monthlyStudentFilter, query: monthlyQuery, admin: asAdmin });
+  }
+  function monthlyAdminEditing() {
+    return `<p class="me-banner"><strong>${esc(monthLabel(month))} مغلقة على المعلمين.</strong> يمكن للإدارة تعديل حفظ ومراجعة أي طالب في هذه الحلقة؛ يُحفظ كل تعديل فورًا ويُسجَّل باسمك.</p>${monthlyRoster(true)}<div class="print-only">${monthlyTable()}</div>`;
+  }
+  async function saveMonthlyStudent(id, row, extra = {}) {
+    monthlyRows.set(id, row); monthlyDirty = true;
+    if (!await refreshMonthlyRoster()) throw new Error('تغيّرت الفترة المعروضة. أغلق النافذة وأعد المحاولة.');
+    if (monthlyReadonly()) throw new Error('هذه الفترة أغلقتها الإدارة؛ لا يمكن حفظ التقرير حتى إعادة فتحها.');
+    const payload = monthlyStudentPayload(monthlyRows.values(), monthlyData.entries, id, rangeOpt());
+    const version = monthlyData.report?.version || 0;
+    const saved = await repo.saveMonthly({ p_teacher: teacherId, p_term: termId, p_month: month, p_rows: payload, p_version: version });
+    if (!saved?.id || saved.version !== version + 1) throw new Error('لم يصل تأكيد الحفظ. بياناتك ما زالت في النافذة؛ حاول مرة أخرى.');
+    monthlyData = { ...monthlyData, report: saved, entries: payload };
+    monthlyDirty = monthlyHasChanges(monthlyRows.values(), payload);
+    renderMonthly();
+    notify(`تم حفظ تقرير ${monthlyStudents().find(s => s.id === id)?.full_name || 'الطالب'}.`);
+    if (extra.applyRevisionToAll) await applyRevisionToAll(id, row.revision);
+  }
+  async function saveMonthlyAsAdmin(id, row) {
+    const version = monthlyData.report?.version || 0;
+    await repo.adminSaveMonthlyEntry({ p_teacher: teacherId, p_term: termId, p_month: month, p_student: id, p_entry: row, p_version: version });
+    monthlyDirty = false;
+    await refreshMonthlyRoster();
+    notify(`تم حفظ تعديل الإدارة لتقرير ${monthlyStudents().find(s => s.id === id)?.full_name || 'الطالب'}.`);
+  }
+  function openMonthlyStudent(id) {
+    const asAdmin = adminEditsClosed(), scope = monthlyScope();
+    const list = monthlyStudents().filter(s => monthlyRows.has(s.id));
+    const index = list.findIndex(s => s.id === id);
+    if (index < 0) return;
+    openMonthlyEditor({
+      students: list, index, getRow: sid => monthlyRows.get(sid), saved: sid => monthlyFinished(sid), options: rangeOpt(),
+      continuation: sid => continuations.get(sid) || null, admin: asAdmin, canEdit: asAdmin || !monthlyReadonly(), periodLabel: monthLabel(month),
+      onSave: async (sid, row, extra) => {
+        if (scope !== monthlyScope()) throw new Error('تغيّرت الفترة أو الحلقة المعروضة. أغلق النافذة وأعد المحاولة.');
+        if (asAdmin) await saveMonthlyAsAdmin(sid, row); else await saveMonthlyStudent(sid, row, extra);
+      },
+    });
   }
   async function switchNominationPeriod(next) {
     if(busy||!nominationRounds().includes(next))return false;
@@ -1190,6 +1237,10 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       if(!await confirm(approve?(target?'الموافقة ونقل الطالب':'الموافقة وتنفيذ الطلب'):'رفض الطلب',approve?approveText:`سيُرفض طلب الطالب ${req.student_name} دون تغيير قائمة الحلقة.`))return;
       await action(async()=>{const saved=await repo.decideRosterRequest(id,approve,note,choice);if(saved?.id!==id||saved.status!==(approve?'approved':'rejected'))throw new Error('تعذر تأكيد القرار. حدّث قائمة الطلبات للمراجعة.');await loadContext();},approve?(choice.transferTo?'تمت الموافقة ونقل الطالب إلى الحلقة الجديدة.':'تمت الموافقة وتنفيذ الطلب في قائمة الحلقة.'):'تم رفض الطلب وإظهار القرار للمعلم.');return;
     }
+    const meEdit=event.target.closest('[data-me-edit]');
+    if(meEdit&&!busy&&view!=='monthlyProgress'){openMonthlyStudent(meEdit.dataset.meEdit);return;}
+    const meFilter=event.target.closest('[data-me-filter]');
+    if(meFilter&&!busy){monthlyStudentFilter=meFilter.dataset.meFilter;renderMonthly();return;}
     const monthlyFilter=event.target.closest('[data-monthly-filter]');
     if(monthlyFilter&&!busy){monthlyStudentFilter=monthlyFilter.dataset.monthlyFilter;renderMonthly();return;}
     const p2Card=event.target.closest('[data-monthly-student]');
@@ -1743,6 +1794,11 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   // <details> toggle does not bubble: listen in the capture phase to remember the teachers' list state.
   root.addEventListener('toggle', event => { if (event.target.id === 'progress-details') progressDetailsOpen = event.target.open; }, true);
   root.addEventListener('input', event => {
+    if (event.target.hasAttribute('data-me-search')) {
+      monthlyQuery = event.target.value; const q = normalizeName(monthlyQuery.trim());
+      content.querySelectorAll('[data-me-row]').forEach(li => { li.hidden = !!q && !li.dataset.name.includes(q); });
+      return;
+    }
     if (event.target.hasAttribute('data-kx-teacher-search') && admin) {
       kxTeacherSearch = event.target.value; const caret = event.target.selectionStart;
       renderKhairkom();
