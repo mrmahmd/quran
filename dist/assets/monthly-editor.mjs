@@ -174,7 +174,7 @@ export function openMonthlyEditor({ students, index, getRow, saved, options = {}
     original = structuredClone(getRow(student().id)); work = structuredClone(original);
     adminContinuation(); original = structuredClone(work); // the start note alone is not an edit
     draw();
-    dialog.querySelector('.me-body')?.scrollTo({ top: 0 });
+    dialog.querySelector('.me-scroll')?.scrollTo({ top: 0 });
   }
 
   // Administration edits of a closed second period: the start is recorded as a correction.
@@ -304,11 +304,13 @@ export function openMonthlyEditor({ students, index, getRow, saved, options = {}
       </header>
       ${pendingNav !== null ? `<div class="me-leave" role="alertdialog"><span>لديك تعديلات لم تُحفظ لهذا الطالب.</span><button type="button" class="me-small" data-me-leave="save" ${ready ? '' : 'disabled'}>حفظ ثم انتقال</button><button type="button" class="me-link" data-me-leave="discard">تجاهل التعديلات</button><button type="button" class="me-link" data-me-leave="stay">البقاء</button></div>` : ''}
       ${admin ? '<p class="me-admin-note">الفترة مغلقة على المعلمين. يُحفظ تعديلك فورًا في تقرير الحلقة ويُسجَّل باسم الإدارة.</p>' : ''}
+      <div class="me-scroll">
       <fieldset class="me-body" ${canEdit && !busy ? '' : 'disabled'}>
         <section class="me-attend"><h3>الحضور خلال الفترة</h3>${segmented('attend', absent ? 'absent' : 'present', [['present', 'حاضر', '✓'], ['absent', 'غائب — لم يحضر', '—']])}</section>
         ${absent ? '<p class="me-absent-note">الطالب غائب؛ لا يُطلب له حفظ أو مراجعة، ويُحتسب تقريره مكتملًا.</p>' : section('memorization') + section('revision')}
         <label class="me-note"><span>ملاحظة للطالب <small>(اختيارية)</small></span><textarea data-me-note maxlength="500" rows="2" placeholder="مثال: يحتاج تثبيت سورة الملك">${esc(work.note || '')}</textarea><small data-me-note-count>${ar((work.note || '').length)} / ٥٠٠</small></label>
       </fieldset>
+      </div>
       <p class="me-error" role="alert"></p>
       <footer class="me-foot">
         <div class="me-foot-status" aria-live="polite">${footerStatus()}</div>
@@ -440,9 +442,9 @@ export function openMonthlyEditor({ students, index, getRow, saved, options = {}
   function setSurahs(list) {
     const surahs = normalizeSurahs(list);
     work.revision = surahs.length ? revisionFromSurahs(surahs) : { none: false, text: '', surahs: [] };
-    const scroll = dialog.querySelector('.me-body')?.scrollTop;
+    const scroll = dialog.querySelector('.me-scroll')?.scrollTop;
     draw();
-    const body = dialog.querySelector('.me-body'); if (body) body.scrollTop = scroll;
+    const body = dialog.querySelector('.me-scroll'); if (body) body.scrollTop = scroll;
   }
 
   dialog.addEventListener('change', event => {
@@ -451,9 +453,9 @@ export function openMonthlyEditor({ students, index, getRow, saved, options = {}
     if (t.matches('[data-me-surah]')) {
       const [kind, side] = t.closest('[data-me-point]').dataset.mePoint.split(':');
       setPoint(kind, side, 'surah', t.value);
-      const scroll = dialog.querySelector('.me-body')?.scrollTop;
+      const scroll = dialog.querySelector('.me-scroll')?.scrollTop;
       draw();
-      const body = dialog.querySelector('.me-body'); if (body) body.scrollTop = scroll;
+      const body = dialog.querySelector('.me-scroll'); if (body) body.scrollTop = scroll;
       dialog.querySelector(`[data-me-point="${kind}:${side}"] [data-me-ayah]`)?.focus();
       return;
     }
