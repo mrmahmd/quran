@@ -37,15 +37,13 @@ export function roundsText(prior = []) {
   return rounds.length > 1 ? rounds.slice(0, -1).join('، ') + ' و' + rounds.at(-1) : rounds[0] || '';
 }
 
-// chosen | available | unblocked | blocked | pending | rejected | unknown
+// chosen | available | previous | unknown
+// Round 4 is open to every student (khairkom-fourth-round-open.sql): an earlier nomination is shown, never a lock.
 export function studentState(info, chosen) {
   if (chosen) return 'chosen';
   if (!info) return 'unknown';
-  if (info.unblocked) return 'unblocked';
-  if (!info.prior?.length) return 'available';
-  if (info.issue?.status === 'open') return 'pending';
-  if (info.issue?.status === 'rejected') return 'rejected';
-  return 'blocked';
+  if (info.prior?.length) return 'previous';
+  return 'available';
 }
 
 // Arabic counting: اختيار واحد، اختياران، ٣–١٠ اختيارات، ١١+ اختيارًا.
@@ -85,10 +83,7 @@ export function draftProblems(draft, names = new Map()) {
 const stateBadge = {
   chosen: ['◆', 'مُرشَّح في الترشيح الرابع'],
   available: ['○', 'متاح للترشيح'],
-  unblocked: ['✓', 'تم فك الحظر · جاهز للترشيح'],
-  blocked: ['🔒', 'رُشِّح من قبل'],
-  pending: ['⏳', 'بلاغك قيد المراجعة'],
-  rejected: ['✕', 'تأكد الدعم الفني: رُشِّح من قبل'],
+  previous: ['○', 'متاح · رُشِّح في ترشيح سابق'],
   unknown: ['○', 'اضغط للترشيح'],
 };
 
@@ -137,7 +132,7 @@ export function createRoundFour({ repo, notify, run, confirm }) {
   function counts() {
     const all = ctx.students.map(s => studentState(status.get(s.id), draft.has(s.id)));
     const c = k => all.filter(x => x === k).length;
-    return { chosen: c('chosen'), free: c('available') + c('unblocked') + c('unknown'), locked: c('blocked') + c('pending') + c('rejected'), pending: c('pending') };
+    return { chosen: c('chosen'), free: c('available') + c('previous') + c('unknown'), previous: c('previous') };
   }
 
   function visibleStudents() {
@@ -146,8 +141,8 @@ export function createRoundFour({ repo, notify, run, confirm }) {
       if (q && !s.full_name.includes(q)) return false;
       const state = studentState(status.get(s.id), draft.has(s.id));
       if (filter === 'chosen') return state === 'chosen';
-      if (filter === 'free') return ['available', 'unblocked', 'unknown'].includes(state);
-      if (filter === 'locked') return ['blocked', 'pending', 'rejected'].includes(state);
+      if (filter === 'free') return ['available', 'previous', 'unknown'].includes(state);
+      if (filter === 'previous') return state === 'previous';
       return true;
     });
   }
@@ -160,11 +155,8 @@ export function createRoundFour({ repo, notify, run, confirm }) {
     if (state === 'chosen') {
       warn = row.type !== 'recitation' && !row.parts.size;
       detail = row.type === 'recitation' ? 'تحسين التلاوة · رقم الهوية فقط' : warn ? 'لم تُحدَّد الأجزاء بعد' : formatTestParts([...row.parts], 4);
-    } else if (['blocked', 'pending', 'rejected'].includes(state)) detail = `${roundsText(info.prior)} · ${info.prior[0]?.teacher_name || ''}`;
-    else if (state === 'unblocked') detail = 'راجع الدعم الفني البلاغ وفك الحظر';
-    const action = state === 'chosen' ? (editable() ? 'تعديل ←' : 'عرض ←')
-      : ['available', 'unblocked', 'unknown'].includes(state) ? (editable() ? 'رشّح ←' : '')
-      : state === 'pending' ? 'متابعة البلاغ' : 'تفاصيل وإبلاغ';
+    } else if (state === 'previous') detail = `${roundsText(info.prior)} · ${info.prior[0]?.teacher_name || ''}`;
+    const action = state === 'chosen' ? (editable() ? 'تعديل ←' : 'عرض ←') : (editable() ? 'رشّح ←' : '');
     return `<button type="button" class="r4-card is-${state}" data-r4-student="${esc(student.id)}" aria-label="${esc(student.full_name)} — ${esc(label)}">
       <span class="r4-avatar" aria-hidden="true">${esc(initials(student.full_name))}</span>
       <span class="r4-card-body"><strong>${esc(student.full_name)}</strong><small><bdi dir="ltr">${esc(student.source_class || ctx.className || '')}</bdi></small>
@@ -180,14 +172,14 @@ export function createRoundFour({ repo, notify, run, confirm }) {
     const chip = (id, label, n) => `<button type="button" class="r4-filter ${filter === id ? 'is-active' : ''}" data-r4-filter="${id}" aria-pressed="${filter === id}">${label}<b>${num.format(n)}</b></button>`;
     content.innerHTML = `<div class="r4">
       <header class="r4-hero"><div><p class="r4-kicker">جمعية خيركم · الترشيح الرابع</p><h2>رشّح طلابك.. بخطوات واضحة</h2>
-        <p>اضغط على الطالب الذي تريد ترشيحه، اختر نوع الترشيح، واكتب رقم هويته، ثم حدّد الأجزاء بأسمائها. الطالب الذي رُشّح في ترشيح سابق يظهر مقفولًا تلقائيًا.</p></div>
-        <div class="r4-hero-stats"><span><b>${num.format(c.chosen)}</b>مرشح الآن</span><span><b>${num.format(c.free)}</b>متاح</span><span><b>${num.format(c.locked)}</b>رُشّح سابقًا</span></div></header>
+        <p>اضغط على الطالب الذي تريد ترشيحه، اختر نوع الترشيح، واكتب رقم هويته، ثم حدّد الأجزاء بأسمائها. الترشيح الرابع مفتوح لجميع الطلاب، بمن فيهم من رُشّحوا في ترشيحات سابقة.</p></div>
+        <div class="r4-hero-stats"><span><b>${num.format(c.chosen)}</b>مرشح الآن</span><span><b>${num.format(c.free)}</b>متاح</span><span><b>${num.format(c.previous)}</b>رُشّح سابقًا</span></div></header>
       ${ctx.header || ''}
       <ol class="r4-steps" aria-label="خطوات الترشيح"><li><b>١</b>اختر الطالب</li><li><b>٢</b>نوع الترشيح ورقم الهوية</li><li><b>٣</b>الأجزاء بأسمائها</li><li><b>٤</b>احفظ الترشيحات</li></ol>
       ${statusError ? '<p class="r4-alert" role="alert">تعذر التحقق من الترشيحات السابقة الآن. يمكنك المتابعة، وسيتحقق النظام عند الحفظ. <button type="button" class="light-button" data-r4-refresh>إعادة المحاولة</button></p>' : ''}
       ${!ctx.open ? '<p class="r4-alert is-info">الترشيح الرابع مغلق حاليًا. يمكنك استعراض ترشيحاتك المحفوظة فقط.</p>' : ''}
       <div class="r4-toolbar"><label class="r4-search"><span aria-hidden="true">⌕</span><input type="search" data-r4-search placeholder="ابحث باسم الطالب" value="${esc(query)}" aria-label="ابحث باسم الطالب"></label>
-        <div class="r4-filters" role="group" aria-label="تصفية الطلاب">${chip('all', 'الكل', ctx.students.length)}${chip('free', 'متاحون', c.free)}${chip('chosen', 'المرشحون', c.chosen)}${chip('locked', 'رُشّحوا سابقًا', c.locked)}</div></div>
+        <div class="r4-filters" role="group" aria-label="تصفية الطلاب">${chip('all', 'الكل', ctx.students.length)}${chip('free', 'متاحون', c.free)}${chip('chosen', 'المرشحون', c.chosen)}${chip('previous', 'رُشّحوا سابقًا', c.previous)}</div></div>
       ${loading && !status.size ? '<p class="r4-loading"><span class="loading-ring"></span> جارٍ التحقق من الترشيحات السابقة…</p>' : ''}
       ${ctx.students.length ? (list.length ? `<div class="r4-grid">${list.map(card).join('')}</div>` : '<p class="r4-empty">لا يوجد طلاب في هذا التصنيف.</p>')
         : '<p class="r4-empty">لا توجد أسماء طلاب في حلقتك بعد.</p>'}
@@ -219,7 +211,6 @@ export function createRoundFour({ repo, notify, run, confirm }) {
   function openStudent(id) {
     const student = ctx.students.find(s => s.id === id); if (!student) return;
     const info = status.get(id), state = studentState(info, draft.has(id));
-    if (['blocked', 'pending', 'rejected'].includes(state)) { openBlocked(student, info); return; }
     if (!draft.has(id) && !editable()) return;
     openEditor(student, info);
   }
@@ -245,7 +236,7 @@ export function createRoundFour({ repo, notify, run, confirm }) {
     for (let n = 30; n >= 1; n--) tiles.push(`<button type="button" class="r4-juz" data-r4-juz="${n}" aria-pressed="false" ${can ? '' : 'disabled'}><span class="r4-juz-no">الجزء ${num.format(n)}</span><small>${esc(juzSurahs(n))}</small><b>${esc(juzName(n))}</b></button>`);
     const dialog = modal('r4-editor', `<form method="dialog" novalidate>
       <header class="r4-dialog-head"><span class="r4-avatar" aria-hidden="true">${esc(initials(student.full_name))}</span><div><p>ترشيح الطالب · الترشيح الرابع</p><h2>${esc(student.full_name)}</h2><small><bdi dir="ltr">${esc(student.source_class || ctx.className || '')}</bdi></small></div><button type="button" class="r4-x" data-r4-close aria-label="إغلاق">×</button></header>
-      ${info?.unblocked ? '<p class="r4-alert is-ok">✓ راجع الدعم الفني هذا الطالب وفك الحظر عنه؛ يمكنك ترشيحه الآن.</p>' : ''}
+      ${info?.prior?.length ? `<p class="r4-alert is-info">رُشّح هذا الطالب في ${esc(roundsText(info.prior))}، ويمكن ترشيحه مرة أخرى في الترشيح الرابع.</p>` : ''}
       <section class="r4-field"><h3><b>١</b> نوع الترشيح</h3><div class="r4-segment" role="radiogroup" aria-label="نوع الترشيح">
         <button type="button" role="radio" data-r4-type="memorization" ${can ? '' : 'disabled'}><span aria-hidden="true">📖</span><strong>حفظ</strong><small>اختبار في أجزاء محددة</small></button>
         <button type="button" role="radio" data-r4-type="recitation" ${can ? '' : 'disabled'}><span aria-hidden="true">🎙</span><strong>تحسين التلاوة</strong><small>رقم الهوية فقط</small></button></div></section>
@@ -284,11 +275,8 @@ export function createRoundFour({ repo, notify, run, confirm }) {
         try {
           const res = await repo.khairkomCheckIdentity(ctx.termId, ctx.teacherId, student.id, value);
           if (ticket !== checkTicket) return;
-          if (res?.prior?.length && !res.unblocked) {
-            identityBlocked = res.prior;
-            note.innerHTML = `⚠ هذا الرقم مسجَّل في ${esc(roundsText(res.prior))}: ${esc(priorLines(res.prior)[0])}. لا يمكن ترشيحه مرة أخرى.`;
-            note.className = 'is-block';
-          } else { note.textContent = '✓ الرقم صحيح ولم يُرشَّح صاحبه من قبل'; note.className = 'is-ok'; }
+          if (res?.prior?.length) { note.textContent = `✓ الرقم صحيح · رُشّح صاحبه في ${roundsText(res.prior)}، ويمكن ترشيحه مرة أخرى`; note.className = 'is-ok'; }
+          else { note.textContent = '✓ الرقم صحيح ولم يُرشَّح صاحبه من قبل'; note.className = 'is-ok'; }
         } catch { if (ticket === checkTicket) { note.textContent = 'تعذر التحقق الآن؛ سيتحقق النظام عند الحفظ.'; note.className = ''; } }
       }, 450);
     };

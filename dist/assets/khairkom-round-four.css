@@ -39,7 +39,7 @@
 .r4-detail{font-size:15px;line-height:1.8;color:#46586d}
 .r4-detail.is-warn{color:var(--warn)}
 .r4-card-action{grid-column:1/-1;justify-self:end;font-size:15px;font-weight:800;color:var(--r4)}
-.r4-card.is-available .r4-badge,.r4-card.is-unknown .r4-badge{background:var(--ok-soft);color:var(--ok)}
+.r4-card.is-available .r4-badge,.r4-card.is-previous .r4-badge,.r4-card.is-unknown .r4-badge{background:var(--ok-soft);color:var(--ok)}
 .r4-card.is-unblocked{border-color:#8fd3c1;background:linear-gradient(160deg,#f1fbf8,#fff)}
 .r4-card.is-unblocked .r4-badge{background:var(--ok);color:#fff}
 .r4-card.is-chosen{border-color:var(--r4);background:linear-gradient(160deg,#f6f0ff,#fff 70%);box-shadow:0 10px 24px #6b46a81c}

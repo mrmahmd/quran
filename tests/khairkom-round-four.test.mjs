@@ -38,10 +38,9 @@ test('round 4 accepts recitation and the Nas–Duha choice like round 3', () => 
 test('student cards follow nomination, block, report and lifted block', () => {
   const prior = [{ period_no: 2, teacher_name: 'أ. سالم', ring: '5A', kind: 'memorization', how: 'student' }];
   assert.equal(studentState({ prior: [] }, false), 'available');
-  assert.equal(studentState({ prior }, false), 'blocked');
-  assert.equal(studentState({ prior, issue: { status: 'open' } }, false), 'pending');
-  assert.equal(studentState({ prior, issue: { status: 'rejected' } }, false), 'rejected');
-  assert.equal(studentState({ prior, unblocked: true, issue: { status: 'resolved' } }, false), 'unblocked');
+  // Round 4 is open to every student: an earlier nomination is information, not a lock.
+  assert.equal(studentState({ prior }, false), 'previous');
+  assert.equal(studentState({ prior, issue: { status: 'open' } }, false), 'previous');
   assert.equal(studentState(undefined, false), 'unknown');
   assert.equal(studentState({ prior }, true), 'chosen');
   assert.deepEqual(priorLines(prior), ['الترشيح الثاني · أ. سالم (\u20685A\u2069) · حفظ']);
