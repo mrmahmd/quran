@@ -248,10 +248,8 @@ export function openMonthlyEditor({ students, index, getRow, saved, options = {}
       return `<details class="me-juz" ${q || surahs.some(s => chosen.has(s.number)) ? 'open' : ''}><summary><span>الجزء ${ar(juz)}</span><button type="button" class="me-link" data-me-juz="${juz}">${all ? 'إلغاء الجزء' : 'اختيار الجزء كله'}</button></summary>
         <div class="me-juz-surahs">${visible.map(s => `<label class="${chosen.has(s.number) ? 'is-on' : ''}"><input type="checkbox" data-me-pick="${s.number}" ${chosen.has(s.number) ? 'checked' : ''}><span>${esc(s.name)}</span><small>${ar(s.verses)}</small></label>`).join('')}</div></details>`;
     }).join('');
-    return `<div class="me-picked">${chips || '<span class="me-hint">لم تُختر سور بعد — اختر من القائمة أو حدّد نطاقًا.</span>'}</div>
-      <div class="me-range-add"><label>من<select data-me-from><option value="">سورة…</option>${surahOptions(SURAHS.map(s => s.number), null)}</select></label>
-        <label>إلى<select data-me-to><option value="">سورة…</option>${surahOptions(SURAHS.map(s => s.number), null)}</select></label>
-        <button type="button" class="me-small" data-me-add-range>＋ إضافة النطاق</button>${chosen.size ? '<button type="button" class="me-link" data-me-clear>مسح الكل</button>' : ''}</div>
+    return `<div class="me-picked">${chips || '<span class="me-hint">لم تُختر سور بعد — علّم ✓ على كل سورة راجعها الطالب من القائمة.</span>'}</div>
+      ${chosen.size ? '<div class="me-range-add"><button type="button" class="me-link" data-me-clear>مسح الكل</button></div>' : ''}
       <label class="me-search me-surah-search"><span aria-hidden="true">⌕</span><input type="search" data-me-surah-search placeholder="ابحث عن سورة…" value="${esc(revisionQuery)}"></label>
       <div class="me-juz-list">${groups || '<p class="me-hint">لا توجد سورة بهذا الاسم.</p>'}</div>
       ${!admin && canEdit ? `<label class="me-check"><input type="checkbox" data-me-apply-all ${applyAll ? 'checked' : ''}> تطبيق هذه السور أيضًا على باقي طلاب الحلقة الحاضرين</label>` : ''}`;
@@ -429,12 +427,6 @@ export function openMonthlyEditor({ students, index, getRow, saved, options = {}
       const group = surahGroups().find(g => g.juz === Number(juz.dataset.meJuz)).surahs.map(s => s.number), list = new Set(work.revision.surahs || []);
       const all = group.every(n => list.has(n)); group.forEach(n => all ? list.delete(n) : list.add(n));
       setSurahs([...list]); return;
-    }
-    if (t.closest('[data-me-add-range]')) {
-      const a = Number(dialog.querySelector('[data-me-from]').value), b = Number(dialog.querySelector('[data-me-to]').value);
-      if (!a || !b) { dialog.querySelector('.me-error').textContent = 'اختر سورة البداية وسورة النهاية للنطاق.'; return; }
-      const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
-      setSurahs([...(work.revision.surahs || []), ...Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)]); return;
     }
     if (t.closest('[data-me-clear]')) { setSurahs([]); }
   });
