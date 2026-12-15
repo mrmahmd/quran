@@ -92,7 +92,11 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       2: row.khairkom_second_month_open === true,
       3: row.khairkom_third_round_open,
       4: row.khairkom_fourth_round_open,
+      levels: row.khairkom_recitation_levels_open === true,
     })),
+    // مسار تحسين التلاوة (khairkom-recitation-levels.sql): the level window, and writing levels only.
+    setKhairkomLevelsOpen: (term, open) => result(client.rpc('set_khairkom_recitation_levels_open', {p_term:term,p_open:open})),
+    saveKhairkomLevels: (term, teacher, rows) => result(client.rpc('save_khairkom_recitation_levels', {p_term:term,p_teacher:teacher,p_rows:rows})),
     setKhairkomFourthRoundOpen: (term, open) => result(client.rpc('set_khairkom_fourth_round_open', {p_term:term,p_open:open})),
     // Round 4 (khairkom-fourth-round.sql): earlier nominations of each student, lifted blocks, live identity check.
     khairkomRoundFourStatus: (term, teacher) => result(client.rpc('khairkom_round_four_status', {p_term:term,p_teacher:teacher})),

@@ -51,15 +51,19 @@ test('student cards follow nomination, block, report and lifted block', () => {
 test('draft rows are normalized and problems name the student', () => {
   const draft = new Map([
     ['a', { type: 'memorization', parts: new Set([30, 29]), identity: '٢٣٠١٢٣٤٥٦٧' }],
-    ['b', { type: 'recitation', parts: new Set([5]), identity: '1234567' }],
+    ['b', { type: 'recitation', parts: new Set([5]), identity: '1234567', level: 3 }],
     ['c', { type: 'memorization', parts: new Set(), identity: '1234567' }],
+    ['d', { type: 'recitation', parts: new Set(), identity: '1234568', level: null }],
   ]);
   const rows = draftRows(draft);
   assert.deepEqual(rows[0], { student_id: 'a', nomination_type: 'memorization', test_parts: [29, 30], identity_number: '2301234567' });
   assert.deepEqual(rows[1].test_parts, []);
-  const problems = draftProblems(draft, new Map([['c', 'عمر']]));
-  assert.deepEqual(problems.map(p => p.id), ['c']);
+  assert.equal(rows[1].recitation_level, 3);
+  assert.equal(rows[3].recitation_level, null);
+  const problems = draftProblems(draft, new Map([['c', 'عمر'], ['d', 'زيد']]));
+  assert.deepEqual(problems.map(p => p.id), ['c', 'd']);
   assert.match(problems[0].text, /عمر/);
+  assert.match(problems[1].text, /مستوى تحسين التلاوة[\s\S]*زيد/);
 });
 
 test('issue inbox filters and the WhatsApp text carry the reply', () => {

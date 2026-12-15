@@ -1,5 +1,6 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
 import { formatTestParts, nominationGroups } from './khairkom-model.mjs?v=nasfirst';
+import { levelLabel } from './khairkom-levels.mjs?v=1';
 import {summarizeMonthlyTeachers} from './monthly-progress-model.mjs?v=periods3c';
 import {mergeMonthlyRoster,rosterMonth} from './monthly-model.mjs?v=periods3c';
 import {monthHistoryOnly,weekHistoryOnly} from './class-change.mjs?v=3';
@@ -46,14 +47,16 @@ export function buildKhairkomReport({term, teachers, data, filterLabel, period =
     const memorization = group.type === 'memorization';
     const title = period >= 3 ? group.title : 'الأسماء وأجزاء الاختبار';
     const headers = ['م','الطالب المرشح','الفصل','رقم الهوية','المعلم'];
+    const withLevel = !memorization && period === 4;
     if (memorization) headers.push('أجزاء الاختبار');
+    if (withLevel) headers.push('مستوى تحسين التلاوة');
     const entries = group.rows.map((row,index)=>{
       const student=names.get(row.student_id), teacher=owners.get(row.teacher_username);
-      return `<tr><td class="report-index">${index+1}</td><th scope="row">${escapeHtml(student?.full_name || 'طالب مؤرشف')}</th>${cell(student?.source_class || teacher?.class_name)}<td dir="ltr" class="report-id">${escapeHtml(row.identity_number || 'لم يُسجّل')}</td>${cell(teacher?.full_name || row.teacher_username)}${memorization?cell(formatTestParts(row.test_parts,period),'report-parts'):''}</tr>`;
+      return `<tr><td class="report-index">${index+1}</td><th scope="row">${escapeHtml(student?.full_name || 'طالب مؤرشف')}</th>${cell(student?.source_class || teacher?.class_name)}<td dir="ltr" class="report-id">${escapeHtml(row.identity_number || 'لم يُسجّل')}</td>${cell(teacher?.full_name || row.teacher_username)}${memorization?cell(formatTestParts(row.test_parts,period),'report-parts'):withLevel?cell(levelLabel(row.recitation_level),'report-parts'):''}</tr>`;
     });
     return `<section class="report-section"><div class="report-section-head"><div><span class="report-class">${group.rows.length} طالبًا</span><h2>${title}</h2></div></div>${entries.length?table(headers,entries):empty('لا توجد ترشيحات محفوظة في هذا القسم.')}</section>`;
   }).join('');
-  return shell({kind:'khairkom',title:'المرشحون لاختبارات جمعية خيركم',subtitle:'تقرير موحّد يضم المرشحين وأرقام هوياتهم والأجزاء المختارة لمرشحي الحفظ.',term:term?.name,period:filterLabel,stats:[[rows.length,'طلاب مرشحون','green'],[nominated.size,'معلمون رشحوا','blue'],[new Set(rows.map(r=>names.get(r.student_id)?.source_class || owners.get(r.teacher_username)?.class_name).filter(value=>value && value !== '—')).size,'فصول ضمن النتائج','gold']],body,note:'أرقام الهوية مخصصة للتقرير الإداري؛ يُرجى التعامل مع النسخة المحفوظة وفق سياسة المدرسة.'});
+  return shell({kind:'khairkom',title:'المرشحون لاختبارات جمعية خيركم',subtitle:period===4?'تقرير موحّد يضم المرشحين وأرقام هوياتهم، والأجزاء المختارة لمرشحي الحفظ، ومستوى مسار تحسين التلاوة لمرشحي التلاوة.':'تقرير موحّد يضم المرشحين وأرقام هوياتهم والأجزاء المختارة لمرشحي الحفظ.',term:term?.name,period:filterLabel,stats:[[rows.length,'طلاب مرشحون','green'],[nominated.size,'معلمون رشحوا','blue'],[new Set(rows.map(r=>names.get(r.student_id)?.source_class || owners.get(r.teacher_username)?.class_name).filter(value=>value && value !== '—')).size,'فصول ضمن النتائج','gold']],body,note:'أرقام الهوية مخصصة للتقرير الإداري؛ يُرجى التعامل مع النسخة المحفوظة وفق سياسة المدرسة.'});
 }
 export function buildChampionsReport({term, week, weekNumber, weekEnd, champions}) {
   const rows = champions || [], chosen = rows.filter(row=>row.student_name);

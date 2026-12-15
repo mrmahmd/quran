@@ -4,8 +4,9 @@ import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=nasfirst';
 import { createStudentLevels } from './student-levels-view.mjs?v=nasfirst';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=2';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
-import { createRoundFour } from './khairkom-round-four.mjs?v=open5';
-import { khairkomAdminMarkup, reminderText } from './khairkom-admin-view.mjs?v=2';
+import { createRoundFour } from './khairkom-round-four.mjs?v=levels1';
+import { openLevelDialog, levelName } from './khairkom-levels.mjs?v=1';
+import { khairkomAdminMarkup, reminderText } from './khairkom-admin-view.mjs?v=3';
 import { createIssuesInbox, createTeacherSupport } from './platform-issues-view.mjs?v=4';
 import { createStudentControl } from './student-control-view.mjs?v=1';
 import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
@@ -29,7 +30,7 @@ import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision
 import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods3c';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, openRound, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=nasfirst';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=nasfirst';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=levels1';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
@@ -896,6 +897,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       content.innerHTML = khairkomAdminMarkup({
         admin, data, rows: filteredNominations(), period: nominationPeriod, rounds: nominationRounds(), open: khairkomOpen(),
         termActive: !!selectedTerm()?.active, nominationAdder, canManage: canManageNominees(), identityEditor,
+        levelsOpen: roundAccess.levels === true, canSetLevels: admin && !readOnly && !!selectedTerm()?.active,
         ringStudents: overview?.students || [], filters: nominationFilters, filterLabel: nominationFilterLabel(nominationFilters, data.teachers, nominationPeriod),
         teacherFilter: kxTeacherFilter, teacherSearch: kxTeacherSearch, tab: kxTab,
         canMessage: username => !!whatsappNumber(teacherPhones.get(username)),
@@ -905,6 +907,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (nominationPeriod === 4) {
       roundFour.show(content, { termId, teacherId, className: teacher().class_name, header: nominationPeriodControl() + nominationAccessControl(),
         students: context.students.filter(student => student.active), saved: khairkomData, open: !!selectedTerm()?.active && khairkomOpen(), readOnly,
+        levelsOpen: !!selectedTerm()?.active && roundAccess.levels === true,
         onSaved: (saved, chosen) => {
           khairkomData = applySavedNominations(khairkomData, saved, teacherId, termId, chosen);
           if (nominationReport) { nominationReport = applySavedNominations(nominationReport, saved, teacherId, termId, chosen); nominationReport.students = [...new Map([...nominationReport.students, ...context.students].map(s => [s.id, s])).values()]; }
@@ -1321,6 +1324,25 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     }
     const copyMonthly=event.target.closest('[data-copy-monthly]');if(copyMonthly&&!busy&&!monthlyReadonly()){openMonthlyBulk(copyMonthly.dataset.copyMonthly);return;}
     if(event.target.closest('#bulk-monthly')&&!busy&&!monthlyReadonly()){openMonthlyBulk();return;}
+    if (event.target.closest('#toggle-khairkom-levels') && admin && !busy && selectedTerm()?.active) {
+      const open = roundAccess.levels !== true;
+      if (!await confirm(`${open?'فتح':'إغلاق'} استكمال مستوى التلاوة`,open?'السماح للمعلمين بتحديد مستوى تحسين التلاوة لمرشحيهم المحفوظين فقط، مع بقاء الترشيح الرابع مغلقًا؟':'إيقاف تحديد المستوى للمعلمين؟ تستطيع الإدارة تحديده في أي وقت.')) return;
+      await action(async () => { roundAccess.levels = await repo.setKhairkomLevelsOpen(termId,open); renderKhairkom(); }, `تم ${open?'فتح':'إغلاق'} استكمال مستوى التلاوة.`);
+      return;
+    }
+    const levelButton = event.target.closest('[data-kx-level]');
+    if (levelButton && admin && !readOnly && !busy && selectedTerm()?.active) {
+      const set = levelButton.dataset.kxLevel, sid = levelButton.dataset.nominationStudent;
+      const row = reportData().rows.find(r => r.set_id === set && r.student_id === sid); if (!row) return;
+      const student = reportData().students.find(s => s.id === sid), owner = reportData().teachers.find(t => t.username === row.teacher_username);
+      const level = await openLevelDialog({ host: root, studentName: student?.full_name || 'طالب', subtitle: `${owner?.full_name || row.teacher_username} · ${student?.source_class || owner?.class_name || ''}`, current: row.recitation_level,
+        save: async chosen => { const res = await repo.saveKhairkomLevels(termId, row.teacher_username, [{student_id: sid, level: chosen}]); if (res?.saved !== true) throw new Error('لم يصل تأكيد واضح للحفظ. حدّث البيانات للتحقق.'); } });
+      if (level) {
+        for (const data of [nominationReport, khairkomData]) for (const r of data?.rows || []) if (r.set_id === set && r.student_id === sid) r.recitation_level = level;
+        renderKhairkom(); notify(`✓ حُفظ ${levelName(level)} للطالب ${student?.full_name || ''}.`);
+      }
+      return;
+    }
     if (event.target.closest('#toggle-khairkom-round') && admin && !busy && selectedTerm()?.active) {
       const period = nominationPeriod, label = nominationRoundLabel(), open = !khairkomOpen();
       if (!await confirm(`${open?'فتح':'إغلاق'} ${label}`,open?'السماح للمعلمين بحفظ الترشيحات؟':'إيقاف الحفظ والتعديل مع استمرار استعراض الترشيحات؟')) return;

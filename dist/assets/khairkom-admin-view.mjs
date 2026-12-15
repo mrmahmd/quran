@@ -2,6 +2,7 @@
 // ثم بطاقات المعلمين (الإدارة فقط)، ثم قائمة المرشحين بفلاترها. ملف عرض فقط: الأحداث في dashboard.mjs.
 import { foldSection } from './fold-section.mjs?v=1';
 import { nominationGroups, nominationRoundLabels, juzName, testPartLabel, formatTestParts, openRound } from './khairkom-model.mjs?v=nasfirst';
+import { levelChip, levelInfo, missingLevels, validLevel } from './khairkom-levels.mjs?v=1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const num = value => new Intl.NumberFormat('ar-EG').format(value);
@@ -29,6 +30,7 @@ export function teacherNominationStats({ teachers = [], rows = [], sets = [], st
     return {
       username: teacher.username, full_name: teacher.full_name, ring: teacher.ring_name || teacher.class_name || '',
       done, total, memorization: memo.rows.length, recitation: recite?.rows.length || 0, ringSize: size,
+      missingLevels: period === 4 ? missingLevels(own).length : 0,
       percent: percentOf(total, size), status: !done ? 'pending' : total ? 'done' : 'empty', order,
     };
   });
@@ -49,13 +51,19 @@ export function reminderText({ name, ring, round }) {
     + 'جزاكم الله خيرًا.';
 }
 
-function controlBar({ period, rounds, admin, open, termActive }) {
+function levelsBar({ admin, levelsOpen, termActive, rows }) {
+  const recite = rows.filter(r => Array.isArray(r.test_parts) && r.test_parts.length === 0 && !r.external);
+  const missing = missingLevels(rows).length;
+  return `<div class="kx-state kx-levels-state ${levelsOpen ? 'is-open' : 'is-closed'}"><i></i><div><strong>استكمال مستوى التلاوة · ${levelsOpen ? 'مفتوح للمعلمين' : 'مغلق'}</strong><small>${recite.length ? `مرشحو التلاوة: حُدّد مستوى ${num(recite.length - missing)} من ${num(recite.length)}${missing ? ` · الباقي ${num(missing)}` : ' · اكتملت ✓'}.` : 'لا يوجد مرشحون للتلاوة بعد.'} ${levelsOpen ? 'يحدّد المعلم المستوى فقط، والترشيح نفسه يبقى مغلقًا.' : 'الإدارة تستطيع تحديد المستوى من جدول التلاوة.'}</small></div>${admin ? `<button class="kx-switch ${levelsOpen ? '' : 'closed'}" id="toggle-khairkom-levels" type="button" role="switch" aria-checked="${levelsOpen}" ${termActive ? '' : 'disabled'}>${levelsOpen ? '🔒 إغلاق الاستكمال' : '🔓 فتح استكمال المستوى'}</button>` : ''}</div>`;
+}
+
+function controlBar({ period, rounds, admin, open, termActive, levels = '' }) {
   const pills = rounds.map(p => `<button type="button" role="tab" class="kx-round ${p === period ? 'is-on' : ''}" aria-selected="${p === period}" data-khairkom-period-pick="${p}"><small>الدورة</small>${esc(nominationRoundLabels[p].replace('الترشيح ', ''))}</button>`).join('');
   const label = nominationRoundLabels[period];
   const state = period === 1
     ? '<div class="kx-state is-week"><i></i><div><strong>مرتبط بالأسبوع الرابع</strong><small>يُفتح ويُغلق مع أسابيع الفصل.</small></div></div>'
     : `<div class="kx-state ${open ? 'is-open' : 'is-closed'}"><i></i><div><strong>${open ? 'مفتوح للمعلمين' : 'مغلق'}</strong><small>${open ? 'يستطيع المعلمون حفظ الترشيحات الآن.' : 'المعلمون يستعرضون المحفوظ فقط.'}</small></div>${admin ? `<button class="kx-switch ${open ? '' : 'closed'}" id="toggle-khairkom-round" type="button" role="switch" aria-checked="${open}" ${termActive ? '' : 'disabled'}>${open ? '🔒 إغلاق' : '🔓 فتح'} ${esc(label)}</button>` : ''}</div>`;
-  return `<section class="kx-control"><div class="kx-rounds" role="tablist" aria-label="دورة ترشيحات خيركم">${pills}</div>${state}</section>`;
+  return `<section class="kx-control"><div class="kx-rounds" role="tablist" aria-label="دورة ترشيحات خيركم">${pills}</div>${state}${levels}</section>`;
 }
 
 function overviewPanel({ stats, rows, period, teachersCount }) {
@@ -68,7 +76,7 @@ function overviewPanel({ stats, rows, period, teachersCount }) {
     <div class="kx-overview-text"><p class="kx-eyebrow">إنجاز ${esc(nominationRoundLabels[period])}</p><h3>${num(doneCount)} من ${nTeachers(teachersCount)} راجعوا ترشيحاتهم</h3><div class="kx-bar"><i style="width:${pct}%"></i></div><p>يُحسب المعلم منجزًا إذا حفظ ترشيحاته، أو أكّد أنه لا يوجد مرشحون في حلقته.</p></div>
     <div class="kx-tiles">
       ${tile('teal', memo.rows.length, 'مرشحو الحفظ')}
-      ${openRound(period) ? tile('violet', recite.rows.length, 'مرشحو تحسين التلاوة') : tile('violet', rows.length, 'إجمالي المرشحين')}
+      ${openRound(period) ? tile('violet', recite.rows.length, 'مرشحو تحسين التلاوة', period === 4 && recite.rows.length ? (missingLevels(recite.rows).length ? `⚠ ${num(missingLevels(recite.rows).length)} بلا مستوى` : '✓ المستويات مكتملة') : '') : tile('violet', rows.length, 'إجمالي المرشحين')}
       ${tile('green', doneCount, 'معلمون أنجزوا')}
       ${tile('amber', teachersCount - doneCount, 'لم ينجزوا بعد', teachersCount - doneCount ? 'تجدهم أول القائمة' : 'الكل أنجز 🎉')}
     </div></section>`;
@@ -81,7 +89,8 @@ function teacherCard(row, { canMessage, activeTeacher }) {
     : row.ringSize
     ? `<div class="kx-meter"><div><span>${nNominees(row.total)} من ${num(row.ringSize)} طالبًا</span><b>${num(row.percent)}٪</b></div><div class="kx-bar"><i style="width:${row.percent}%"></i></div></div>`
     : `<div class="kx-meter"><div><span>${nNominees(row.total)}</span></div></div>`;
-  const note = row.status === 'pending' ? '<p class="kx-note">لم يحفظ ترشيحاته في هذه الدورة بعد.</p>' : row.status === 'empty' ? '<p class="kx-note">أكّد أنه لا يوجد مرشحون في حلقته.</p>' : '';
+  const note = row.status === 'pending' ? '<p class="kx-note">لم يحفظ ترشيحاته في هذه الدورة بعد.</p>' : row.status === 'empty' ? '<p class="kx-note">أكّد أنه لا يوجد مرشحون في حلقته.</p>'
+    : row.missingLevels ? `<p class="kx-note">⚠ لم يحدّد مستوى التلاوة لـ ${nNominees(row.missingLevels)}.</p>` : '';
   const actions = [
     row.total ? `<button type="button" class="kx-link ${activeTeacher === row.username ? 'is-on' : ''}" data-kx-show-teacher="${esc(row.username)}">${activeTeacher === row.username ? '✕ إلغاء العرض' : '👁 عرض مرشحيه'}</button>` : '',
     row.status === 'pending' && canMessage(row.username) ? `<button type="button" class="kx-wa" data-kx-remind="${esc(row.username)}">📲 تذكير واتساب</button>` : '',
@@ -100,7 +109,7 @@ function teachersSection({ stats, teacherFilter, teacherSearch, canMessage, acti
   </div>`);
 }
 
-function nomineesSection({ data, rows, allRows, period, filters, tab, owners, identityEditor, canManage, filterLabel }) {
+function nomineesSection({ data, rows, allRows, period, filters, tab, owners, identityEditor, canManage, filterLabel, canSetLevels }) {
   const studentNames = new Map(data.students.map(s => [s.id, s]));
   const teacherNames = new Map(owners.map(t => [t.username, t]));
   const classes = [...new Set(data.students.map(s => s.source_class || teacherNames.get(s.teacher_username)?.class_name || '').filter(Boolean))].sort();
@@ -110,10 +119,16 @@ function nomineesSection({ data, rows, allRows, period, filters, tab, owners, id
   const anyFilter = filters.teacher || filters.className || filters.parts.length;
   const tabs = groups.length > 1 ? `<div class="kx-tabs" role="tablist">${groups.map(g => `<button type="button" role="tab" class="${g.type === current.type ? 'is-on' : ''}" aria-selected="${g.type === current.type}" data-kx-tab="${g.type}">${g.title}<b>${num(g.rows.length)}</b></button>`).join('')}</div>` : '';
   const memorization = current.type === 'memorization';
+  const withLevel = !memorization && period === 4;
+  const levelCell = row => {
+    const level = levelInfo(row.recitation_level);
+    const button = canSetLevels && !row.external ? `<button type="button" class="kx-level-btn" data-kx-level="${esc(row.set_id)}" data-nomination-student="${esc(row.student_id)}">${validLevel(row.recitation_level) ? '✎ تغيير' : '＋ تحديد المستوى'}</button>` : '';
+    return `<td><div class="kx-level-cell">${levelChip(row.recitation_level)}${level ? `<span class="lv-syllabus">${esc(level.syllabus)}</span>` : ''}${button}</div></td>`;
+  };
   const chip = part => `<button type="button" class="kx-part ${filters.parts.includes(part) ? 'is-on' : ''}" data-kx-part="${part}" title="${esc(testPartLabel(part, period))}">${part === 31 ? 'من الناس للضحى' : `${num(part)}<small>${esc(juzName(part).replace('جزء ', ''))}</small>`}</button>`;
-  const table = current.rows.length ? `<div class="kx-table-wrap"><table class="kx-table"><thead><tr><th>م</th><th>الطالب المرشح</th><th>الفصل</th><th>رقم الهوية</th><th>المعلم</th>${memorization ? '<th>أجزاء الاختبار</th>' : ''}</tr></thead><tbody>${current.rows.map((row, index) => {
+  const table = current.rows.length ? `<div class="kx-table-wrap"><table class="kx-table"><thead><tr><th>م</th><th>الطالب المرشح</th><th>الفصل</th><th>رقم الهوية</th><th>المعلم</th>${memorization ? '<th>أجزاء الاختبار</th>' : withLevel ? '<th>مستوى تحسين التلاوة</th>' : ''}</tr></thead><tbody>${current.rows.map((row, index) => {
     const owner = teacherNames.get(row.teacher_username), student = studentNames.get(row.student_id);
-    return `<tr><td class="kx-idx">${num(index + 1)}</td><th scope="row">${esc(student?.full_name || 'طالب مؤرشف')}</th><td><bdi dir="ltr">${esc(student?.source_class || owner?.class_name || '—')}</bdi></td><td><span class="kx-id ${row.identity_number ? '' : 'is-missing'}"><bdi dir="ltr">${esc(row.identity_number || 'لم يُسجّل')}</bdi></span>${identityEditor && canManage ? `<button class="kx-edit" data-edit-nomination="${esc(row.set_id)}" data-nomination-student="${esc(row.student_id)}" title="تعديل المرشح">✎ تعديل</button>` : ''}</td><td>${esc(owner?.full_name || row.teacher_username)}</td>${memorization ? `<td><span class="kx-parts">${esc(formatTestParts(row.test_parts, period))}</span></td>` : ''}</tr>`;
+    return `<tr><td class="kx-idx">${num(index + 1)}</td><th scope="row">${esc(student?.full_name || 'طالب مؤرشف')}</th><td><bdi dir="ltr">${esc(student?.source_class || owner?.class_name || '—')}</bdi></td><td><span class="kx-id ${row.identity_number ? '' : 'is-missing'}"><bdi dir="ltr">${esc(row.identity_number || 'لم يُسجّل')}</bdi></span>${identityEditor && canManage ? `<button class="kx-edit" data-edit-nomination="${esc(row.set_id)}" data-nomination-student="${esc(row.student_id)}" title="تعديل المرشح">✎ تعديل</button>` : ''}</td><td>${esc(owner?.full_name || row.teacher_username)}</td>${memorization ? `<td><span class="kx-parts">${esc(formatTestParts(row.test_parts, period))}</span></td>` : withLevel ? levelCell(row) : ''}</tr>`;
   }).join('')}</tbody></table></div>` : `<p class="kx-empty">${anyFilter ? 'لا توجد نتائج مطابقة للفلاتر.' : 'لا يوجد مرشحون في هذا القسم بعد.'}</p>`;
   const summary = `<b>${num(rows.length)}</b> ${anyFilter ? 'مرشحًا مطابقًا للفلاتر' : 'مرشحًا'}${groups.length > 1 ? ` · حفظ ${num(groups[0].rows.length)} · تلاوة ${num(groups[1].rows.length)}` : ''}`;
   return foldSection('khairkom-list', 'المرشحون واختباراتهم', summary, `<div class="kx-fold kx-nominees" id="kx-nominees">
@@ -141,9 +156,9 @@ export function khairkomAdminMarkup(o) {
   ].join('');
   return `<div class="kx">
     <header class="kx-hero"><div><p class="kx-kicker">جمعية خيركم · ${esc(nominationRoundLabels[period])}</p><h2>ترشيحات خيركم</h2><p>${num((data.rows || []).length)} ${(data.rows || []).length === 1 ? 'طالب مرشح' : 'طالبًا مرشحًا'} من ${nTeachers(nominatedTeachers)} · التقرير يُجمَع تلقائيًا من لوحات المعلمين.</p></div><div class="kx-actions">${buttons}</div></header>
-    ${controlBar({ period, rounds, admin, open, termActive })}
+    ${controlBar({ period, rounds, admin, open, termActive, levels: period === 4 ? levelsBar({ admin, levelsOpen: o.levelsOpen, termActive, rows: data.rows || [] }) : '' })}
     ${overviewPanel({ stats, rows: data.rows || [], period, teachersCount: teachers.length })}
     ${admin ? teachersSection({ stats, teacherFilter: o.teacherFilter, teacherSearch: o.teacherSearch, canMessage: o.canMessage, activeTeacher: o.filters.teacher }) : ''}
-    ${nomineesSection({ data, rows, allRows: data.rows || [], period, filters: o.filters, tab: o.tab, owners: teachers, identityEditor: o.identityEditor, canManage, filterLabel: o.filterLabel })}
+    ${nomineesSection({ data, rows, allRows: data.rows || [], period, filters: o.filters, tab: o.tab, owners: teachers, identityEditor: o.identityEditor, canManage, filterLabel: o.filterLabel, canSetLevels: o.canSetLevels })}
   </div>`;
 }
