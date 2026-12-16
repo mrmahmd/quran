@@ -56,7 +56,7 @@ async function showAccount(user) {
     // act-as-teacher.sql: only the authorized administration account may open teachers' dashboards.
     const { data: capabilities, error: capabilitiesError } = await client.rpc('my_admin_capabilities');
     if (capabilitiesError && capabilitiesError.code !== 'PGRST202') throw capabilitiesError;
-    await openDashboard({ role: 'admin', email: adminAccount.email, act_as_teacher: capabilities?.act_as_teacher === true, support_inbox: capabilities?.support_inbox === true, student_control: capabilities?.student_control === true }, user.id);
+    await openDashboard({ role: 'admin', email: adminAccount.email, act_as_teacher: capabilities?.act_as_teacher === true, support_inbox: capabilities?.support_inbox === true, student_control: capabilities?.student_control === true, own_teacher: capabilities?.act_as_teacher === true ? capabilities?.own_teacher || null : null }, user.id);
     return;
   }
   const { data, error } = await client.from('teacher_accounts')
@@ -81,7 +81,7 @@ let currentDashboard = null;
 async function openDashboard(account, userId) {
   currentDashboard?.destroy?.(); currentDashboard = null;
   const [{ mountDashboard }, { createDashboardRepository }] = await Promise.all([
-    import('./dashboard.mjs?v=levels1'), import('./dashboard-repository.mjs?v=levels1'),
+    import('./dashboard.mjs?v=switch1'), import('./dashboard-repository.mjs?v=levels1'),
   ]);
   const previousRoot = document.querySelector('#dashboard-root');
   // A fresh element, not a clone: opening a teacher's dashboard happens while the admin one is busy,
@@ -98,7 +98,7 @@ async function openDashboard(account, userId) {
     // The authorized administration account opens a teacher's dashboard in its own session, and returns.
     onActAsTeacher: account.act_as_teacher ? teacher => openDashboard({
       username: teacher.username, full_name: teacher.full_name, class_name: teacher.class_name, ring_name: teacher.ring_name,
-      active: true, role: 'teacher', acting_admin: true, return_account: account,
+      active: true, role: 'teacher', acting_admin: true, own_ring: teacher.username === account.own_teacher?.username, return_account: account,
     }, userId) : undefined,
     onExitActing: account.acting_admin ? () => openDashboard(account.return_account, userId) : undefined,
     onChangePassword: account.readOnly || account.acting_admin ? undefined : async password => {
