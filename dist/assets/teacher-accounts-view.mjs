@@ -5,7 +5,7 @@ import { openPushDialog, pushBadge } from './teacher-push-view.mjs?v=1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const when = value => new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' }).format(new Date(value));
-const actions = { open_teacher_dashboard: 'فتح لوحة المعلم', set_teacher_password: 'كلمة مرور جديدة' };
+const actions = { open_teacher_dashboard: 'فتح لوحة المعلم', set_teacher_password: 'كلمة مرور جديدة', switch_to_own_teacher: 'دخول «حلقتي» بحساب المعلم' };
 
 // Easy to read aloud and type: 5 letters, a dash, 4 digits (no look-alike characters).
 export function generateTeacherPassword(random = n => crypto.getRandomValues(new Uint32Array(n))) {

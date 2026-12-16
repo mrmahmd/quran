@@ -48,5 +48,3 @@
 /* «حلقتي» / «لوحة الإدارة»: one sign-in for the administration account and its own ring (own-teacher-ring.sql) */
 .dashboard-user .account-switch { background: #7a3e00; border-color: #7a3e00; color: #fff; white-space: nowrap; }
 .dashboard-user .account-switch:hover { background: #5e3000; border-color: #5e3000; }
-.acting-banner.own-ring { background: #1f6b4f; }
-.acting-banner.own-ring strong { color: #d4f5e6; }

@@ -16,6 +16,10 @@ export async function schoolAccountRequest(config, payload, fetcher = fetch) {
   let result;
   try { result = await response.json(); } catch { throw new Error('تعذر تأكيد النتيجة. جرّب تسجيل الدخول قبل إعادة المحاولة.'); }
   if (!response.ok) throw new Error(result.message || 'تعذر إكمال الطلب الآن. حاول لاحقًا.');
+  if (payload.action === 'switch_own_teacher') {
+    if (!result.access_token || !result.refresh_token || !/^quran\d{2}$/.test(result.teacher || '')) throw new Error('تعذر فتح حلقتك الآن.');
+    return { access_token: result.access_token, refresh_token: result.refresh_token, teacher: result.teacher };
+  }
   if (payload.action === 'login') {
     if (!result.access_token || !result.refresh_token) throw new Error('تعذر تسجيل الدخول.');
     return { access_token: result.access_token, refresh_token: result.refresh_token };

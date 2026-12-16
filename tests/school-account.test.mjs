@@ -120,3 +120,54 @@ test('recovery with a teacher login name verifies the quranNN account', async ()
   assert.equal(response.status, 200);
   assert.equal(calls[0][2].p_username, 'quran09');
 });
+
+// «حلقتي» (own-teacher-switch.sql): an administration session opens its linked teacher account, nothing else.
+const switchFixture = ({ user = { id: 'admin-user' }, linked = [{ username: 'quran06', auth_user_id: 'teacher-user' }], linkUser = 'teacher-user', otpUser = 'teacher-user' } = {}) => {
+  const calls = [];
+  const admin = {
+    auth: {
+      getUser: async token => { calls.push(['getUser', token]); return user ? { data: { user } } : { data: { user: null }, error: { message: 'bad jwt' } }; },
+      admin: { generateLink: async args => { calls.push(['link', args]); return { data: { user: { id: linkUser }, properties: { hashed_token: 'hash-1' } } }; } },
+    },
+    rpc: async (name, args) => { calls.push(['rpc', name, args]); return { data: linked }; },
+  };
+  const passwordClient = () => ({ auth: { verifyOtp: async args => { calls.push(['otp', args]); return { data: { user: { id: otpUser }, session: { access_token: 'teacher-access', refresh_token: 'teacher-refresh' } } }; } } });
+  return { calls, handler: schoolAccountHandler({ admin, passwordClient }) };
+};
+
+test('switch_own_teacher opens a real session of the linked teacher account only', async () => {
+  const { calls, handler } = switchFixture();
+  const response = await handler(request({ action: 'switch_own_teacher', access_token: 'admin-access' }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { access_token: 'teacher-access', refresh_token: 'teacher-refresh', teacher: 'quran06' });
+  assert.deepEqual(calls[0], ['getUser', 'admin-access']);
+  assert.deepEqual(calls[1], ['rpc', 'begin_own_teacher_switch', { p_admin: 'admin-user' }]);
+  assert.deepEqual(calls[2], ['link', { type: 'magiclink', email: 'quran06@quran-school.invalid' }]);
+  assert.deepEqual(calls[3], ['otp', { token_hash: 'hash-1', type: 'magiclink' }]);
+});
+
+test('switch_own_teacher refuses missing sessions, unlinked accounts and mismatched users', async () => {
+  for (const [options, body, status] of [
+    [{}, { action: 'switch_own_teacher' }, 401],
+    [{ user: null }, { action: 'switch_own_teacher', access_token: 'expired' }, 401],
+    [{ linked: [] }, { action: 'switch_own_teacher', access_token: 'admin-access' }, 403],
+    [{ linked: [{ username: 'mrmahmd', auth_user_id: 'teacher-user' }] }, { action: 'switch_own_teacher', access_token: 'admin-access' }, 403],
+    [{ linkUser: 'someone-else' }, { action: 'switch_own_teacher', access_token: 'admin-access' }, 503],
+    [{ otpUser: 'someone-else' }, { action: 'switch_own_teacher', access_token: 'admin-access' }, 503],
+  ]) {
+    const { calls, handler } = switchFixture(options);
+    const response = await handler(request(body));
+    assert.equal(response.status, status, JSON.stringify(options));
+    const text = JSON.stringify(await response.json());
+    assert.doesNotMatch(text, /teacher-access|teacher-refresh/);
+    if (status !== 503) assert.equal(calls.some(call => call[0] === 'link' || call[0] === 'otp'), false);
+  }
+});
+
+test('the browser accepts a switch reply only with both tokens and a quranNN account', async () => {
+  const reply = body => async () => new Response(JSON.stringify(body), { status: 200 });
+  const config = { supabaseUrl: 'https://x.example', supabasePublishableKey: 'k' };
+  assert.deepEqual(await schoolAccountRequest(config, { action: 'switch_own_teacher', access_token: 'a' }, reply({ access_token: 't', refresh_token: 'r', teacher: 'quran06' })), { access_token: 't', refresh_token: 'r', teacher: 'quran06' });
+  await assert.rejects(schoolAccountRequest(config, { action: 'switch_own_teacher', access_token: 'a' }, reply({ access_token: 't', refresh_token: 'r', teacher: 'admin' })));
+  await assert.rejects(schoolAccountRequest(config, { action: 'switch_own_teacher', access_token: 'a' }, reply({ access_token: 't', teacher: 'quran06' })));
+});

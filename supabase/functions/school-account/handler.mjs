@@ -33,6 +33,30 @@ export function schoolAccountHandler({ admin, passwordClient }) {
       body = JSON.parse(input);
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();
     } catch { return reply(400, { message: 'البيانات غير صالحة' }); }
+    if (body.action === 'switch_own_teacher') {
+      // «حلقتي» (own-teacher-switch.sql): the administration account's own session opens a real session of
+      // the teacher account it is linked to. One direction only; no password is involved or changed.
+      const token = typeof body.access_token === 'string' ? body.access_token : '';
+      if (!token || token.length > 4000) return reply(401, { message: 'انتهت جلسة الإدارة. سجّل الدخول من جديد.' });
+      try {
+        const verified = await admin.auth.getUser(token);
+        const adminUser = verified.data?.user?.id;
+        if (verified.error || !adminUser) return reply(401, { message: 'انتهت جلسة الإدارة. سجّل الدخول من جديد.' });
+        const linked = await admin.rpc('begin_own_teacher_switch', { p_admin: adminUser });
+        if (linked.error) return reply(503, { message: 'تعذر فتح حلقتك الآن. حاول بعد قليل.' });
+        const teacher = linked.data?.[0];
+        if (!teacher?.auth_user_id || !/^quran\d{2}$/.test(teacher.username || '')) return reply(403, { message: 'هذا الحساب غير مربوط بحساب معلم.' });
+        const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: `${teacher.username}@quran-school.invalid` });
+        const hash = link.data?.properties?.hashed_token;
+        if (link.error || !hash || link.data?.user?.id !== teacher.auth_user_id) return reply(503, { message: 'تعذر فتح حلقتك الآن. حاول بعد قليل.' });
+        const signed = await passwordClient().auth.verifyOtp({ token_hash: hash, type: 'magiclink' });
+        const session = signed.data?.session;
+        if (signed.error || !session || signed.data.user?.id !== teacher.auth_user_id) return reply(503, { message: 'تعذر فتح حلقتك الآن. حاول بعد قليل.' });
+        return reply(200, { access_token: session.access_token, refresh_token: session.refresh_token, teacher: teacher.username });
+      } catch {
+        return reply(503, { message: 'تعذر فتح حلقتك الآن. حاول بعد قليل.' });
+      }
+    }
     const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     if (!/^[a-z][a-z0-9._-]{1,63}$/.test(username) || password.length < 6 || password.length > 128) {

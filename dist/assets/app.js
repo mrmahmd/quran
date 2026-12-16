@@ -1,10 +1,21 @@
 import { restoreAccount } from './session-restore.mjs?v=session4';
-import { schoolAccountRequest } from './school-account.mjs?v=1';
+import { schoolAccountRequest } from './school-account.mjs?v=2';
 // index.html checks this flag: when a file arrives empty the module never runs and the page reloads its files.
 window.__yassarnahuReady = true;
 try { sessionStorage.removeItem('yassarnahu-reload'); } catch { /* storage blocked */ }
 const config = window.QURAN_PLATFORM_CONFIG;
 const client = window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+// «حلقتي» (own-teacher-switch.sql): while the administration account works as its own teacher account, its
+// session waits here on this device so «لوحة الإدارة» returns without a password. A teacher session alone
+// can never reach it: nothing is saved unless the administration session itself asked for the switch.
+const ADMIN_RETURN_KEY = 'yassarnahu.admin-return';
+function savedAdminReturn() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ADMIN_RETURN_KEY) || 'null');
+    return saved && typeof saved.refresh_token === 'string' && /^quran\d{2}$/.test(saved.teacher || '') ? saved : null;
+  } catch { return null; }
+}
+function forgetAdminReturn() { try { localStorage.removeItem(ADMIN_RETURN_KEY); } catch { /* storage blocked */ } }
 const loginForm = document.querySelector('#login-form');
 const activationForm = document.querySelector('#activation-form');
 const recoveryForm = document.querySelector('#recovery-form');
@@ -53,6 +64,7 @@ async function showAccount(user) {
     .maybeSingle();
   if (adminError) throw adminError;
   if (adminAccount?.active) {
+    forgetAdminReturn(); // back in the administration session: nothing waits any more
     // act-as-teacher.sql: only the authorized administration account may open teachers' dashboards.
     const { data: capabilities, error: capabilitiesError } = await client.rpc('my_admin_capabilities');
     if (capabilitiesError && capabilitiesError.code !== 'PGRST202') throw capabilitiesError;
@@ -81,7 +93,7 @@ let currentDashboard = null;
 async function openDashboard(account, userId) {
   currentDashboard?.destroy?.(); currentDashboard = null;
   const [{ mountDashboard }, { createDashboardRepository }] = await Promise.all([
-    import('./dashboard.mjs?v=switch1'), import('./dashboard-repository.mjs?v=levels1'),
+    import('./dashboard.mjs?v=switch3'), import('./dashboard-repository.mjs?v=levels1'),
   ]);
   const previousRoot = document.querySelector('#dashboard-root');
   // A fresh element, not a clone: opening a teacher's dashboard happens while the admin one is busy,
@@ -98,9 +110,19 @@ async function openDashboard(account, userId) {
     // The authorized administration account opens a teacher's dashboard in its own session, and returns.
     onActAsTeacher: account.act_as_teacher ? teacher => openDashboard({
       username: teacher.username, full_name: teacher.full_name, class_name: teacher.class_name, ring_name: teacher.ring_name,
-      active: true, role: 'teacher', acting_admin: true, own_ring: teacher.username === account.own_teacher?.username, return_account: account,
+      active: true, role: 'teacher', acting_admin: true, return_account: account,
     }, userId) : undefined,
     onExitActing: account.acting_admin ? () => openDashboard(account.return_account, userId) : undefined,
+    onSwitchToOwnRing: account.role === 'admin' && account.own_teacher?.username ? async () => {
+      const { data: current, error: sessionError } = await client.auth.getSession();
+      if (sessionError || !current.session || current.session.user?.id !== userId) throw new Error('انتهت جلسة الإدارة. سجّل الدخول من جديد.');
+      const teacher = await schoolAccountRequest(config, { action: 'switch_own_teacher', access_token: current.session.access_token });
+      localStorage.setItem(ADMIN_RETURN_KEY, JSON.stringify({ access_token: current.session.access_token, refresh_token: current.session.refresh_token, teacher: teacher.teacher }));
+      const { data, error } = await client.auth.setSession({ access_token: teacher.access_token, refresh_token: teacher.refresh_token });
+      if (error || !data.user) { forgetAdminReturn(); throw new Error('تعذر فتح حلقتك الآن. حاول بعد قليل.'); }
+      await showAccount(data.user);
+    } : undefined,
+    onReturnToAdmin: account.role === 'teacher' && !account.acting_admin && savedAdminReturn()?.teacher === account.username ? () => returnToAdmin() : undefined,
     onChangePassword: account.readOnly || account.acting_admin ? undefined : async password => {
       const { data: sessionUser, error: sessionError } = await client.auth.getUser();
       if (sessionError) throw sessionError;
@@ -109,6 +131,14 @@ async function openDashboard(account, userId) {
       if (error) throw error;
     },
     onLogout: async () => {
+      // Signing out of the teacher side of «حلقتي» signs this device out of both accounts.
+      if (account.role === 'teacher' && savedAdminReturn()) {
+        const saved = savedAdminReturn();
+        await client.auth.signOut({ scope: 'local' });
+        forgetAdminReturn();
+        const back = await client.auth.setSession({ access_token: saved.access_token, refresh_token: saved.refresh_token });
+        if (back.error) await client.auth.signOut({ scope: 'local' });
+      }
       const { error } = await client.auth.signOut();
       if (error) throw error;
       root.hidden = true; root.replaceChildren();
@@ -116,6 +146,24 @@ async function openDashboard(account, userId) {
       showForm('login');
     },
   });
+}
+
+async function returnToAdmin() {
+  const saved = savedAdminReturn();
+  if (!saved) throw new Error('لا توجد جلسة إدارة محفوظة على هذا الجهاز. سجّل الدخول بحساب الإدارة.');
+  // Only this device's teacher session ends: the phone app and other devices stay signed in.
+  await client.auth.signOut({ scope: 'local' });
+  forgetAdminReturn();
+  const { data, error } = await client.auth.setSession({ access_token: saved.access_token, refresh_token: saved.refresh_token });
+  if (error || !data.user) {
+    currentDashboard?.destroy?.(); currentDashboard = null;
+    const root = document.querySelector('#dashboard-root'); root.hidden = true; root.replaceChildren();
+    document.querySelector('.page-shell').hidden = false;
+    showForm('login');
+    showMessage(document.querySelector('#login-error'), 'انتهت جلسة الإدارة على هذا الجهاز. سجّل الدخول بحساب الإدارة من جديد.');
+    return;
+  }
+  await showAccount(data.user);
 }
 
 document.querySelector('.show-password').addEventListener('click', (event) => {
@@ -171,6 +219,7 @@ loginForm.addEventListener('submit', async (event) => {
     }
     const { data, error } = result;
     if (error || !data.user) throw error || new Error('login_failed');
+    forgetAdminReturn(); // a fresh sign-in never inherits an older «حلقتي» return
     await showAccount(data.user);
   } catch {
     showMessage(document.querySelector('#login-error'), 'اسم المستخدم أو كلمة المرور غير صحيحة.');

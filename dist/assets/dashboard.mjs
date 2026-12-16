@@ -2,7 +2,7 @@ import { brandLockup, platformName, schoolName } from './brand.mjs';
 import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=nasfirst';
 import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=nasfirst';
 import { createStudentLevels } from './student-levels-view.mjs?v=nasfirst';
-import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=2';
+import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=3';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
 import { createRoundFour } from './khairkom-round-four.mjs?v=levels1';
 import { openLevelDialog, levelName } from './khairkom-levels.mjs?v=1';
@@ -50,11 +50,13 @@ function errorText(error) {
 
 // onActAsTeacher(teacher): the authorized administration account opens a teacher's dashboard.
 // onExitActing(): back from a teacher's dashboard (account.acting_admin) to the administration.
-export async function mountDashboard(root, { repository: repo, account, onLogout, onChangePassword, onActAsTeacher, onExitActing, preview = false }) {
+// onSwitchToOwnRing() / onReturnToAdmin(): «حلقتي» switches the session to the linked teacher account and back (own-teacher-switch.sql).
+export async function mountDashboard(root, { repository: repo, account, onLogout, onChangePassword, onActAsTeacher, onExitActing, onSwitchToOwnRing, onReturnToAdmin, preview = false }) {
   const readOnly = account.readOnly === true;
   const acting = account.acting_admin === true;
-  // own-teacher-ring.sql: the administration account linked to its own teacher account switches with one button.
-  const ownRing = account.role === 'admin' && account.act_as_teacher === true && !!account.own_teacher?.username && !!onActAsTeacher;
+  // own-teacher-ring.sql / own-teacher-switch.sql: one sign-in for the administration account and its own teacher account.
+  const ownRing = account.role === 'admin' && account.act_as_teacher === true && !!account.own_teacher?.username && !!onSwitchToOwnRing;
+  const adminReturn = account.role === 'teacher' && !acting && !!onReturnToAdmin;
   root.classList.toggle('dashboard-read-only', readOnly);
   let terms = [], teachers = [], termId = '', teacherId = account.username || '', week = '', view = account.role === 'admin' ? 'reports' : 'home';
   let classChanges = [], classChangesLoaded = false, rosterExceptions = [], teacherPhones = new Map(), context = { students: [], reviews: [], evaluations: [], honors: [] }, overview = null, weekStates = [], monthStates = [], monthlyOverview = {reports:[],entries:[],students:[]};
@@ -139,8 +141,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     '<button class="light-button" id="refresh-dashboard">تحديث البيانات</button></section>';
 
   root.innerHTML = `<div class="dashboard-shell">
-    <header class="dashboard-topbar"><a class="brand" href="#">${brandLockup()}</a><div class="dashboard-user"><span>${esc(account.role === 'admin' ? 'حساب الإدارة' : account.full_name)}</span>${ownRing ? `<button class="solid-button account-switch" id="open-own-ring" type="button" title="فتح حلقة ${esc(account.own_teacher.full_name)}">👨‍🏫 حلقتي</button>` : ''}${acting && account.own_ring ? '<button class="solid-button account-switch" id="exit-acting-top" type="button">🛠 لوحة الإدارة</button>' : ''}<button class="light-button" id="dashboard-logout">تسجيل الخروج</button></div></header>
-    ${acting && account.own_ring ? `<div class="acting-banner own-ring" role="status"><span>👨‍🏫 أنت في حلقتك <strong>${esc(account.full_name)}</strong> من حساب الإدارة · للتبديل استخدم «لوحة الإدارة» بالأعلى</span></div>` : acting ? `<div class="acting-banner" role="status"><span>⚑ أنت داخل لوحة الأستاذ <strong>${esc(account.full_name)}</strong> بصلاحية الإدارة · كل ما تحفظه يُحفظ في حلقته</span><button type="button" class="solid-button" id="exit-acting">العودة للوحة الإدارة</button></div>` : ''}
+    <header class="dashboard-topbar"><a class="brand" href="#">${brandLockup()}</a><div class="dashboard-user"><span>${esc(account.role === 'admin' ? 'حساب الإدارة' : account.full_name)}</span>${ownRing ? `<button class="solid-button account-switch" id="open-own-ring" type="button" title="فتح حلقة ${esc(account.own_teacher.full_name)}">👨‍🏫 حلقتي</button>` : ''}${adminReturn ? '<button class="solid-button account-switch" id="return-admin" type="button">🛠 لوحة الإدارة</button>' : ''}<button class="light-button" id="dashboard-logout">تسجيل الخروج</button></div></header>
+    ${acting ? `<div class="acting-banner" role="status"><span>⚑ أنت داخل لوحة الأستاذ <strong>${esc(account.full_name)}</strong> بصلاحية الإدارة · كل ما تحفظه يُحفظ في حلقته</span><button type="button" class="solid-button" id="exit-acting">العودة للوحة الإدارة</button></div>` : ''}
     ${readOnly ? '<div class="preview-banner">حساب للاطلاع فقط</div>' : preview ? '<div class="preview-banner">معاينة تصميم محلية - جميع الأسماء والدرجات هنا تجريبية</div>' : ''}
     <main class="dashboard-main"><section class="welcome-banner"><div><p class="eyebrow">${admin ? 'إشراف واضح.. ودعم لكل حلقة' : 'خطوة صغيرة.. وأثر كبير'}</p><h1>${admin ? 'لوحة إدارة يسرناه' : `أهلًا بك، ${esc(account.full_name)}`}</h1><p>${admin ? 'تابع التقييمات المعتمدة وفرسان الأسبوع والتكريم الفصلي.' : `حلقة ${esc(account.ring_name || "")} <bdi dir="ltr">${esc(account.class_name)}</bdi> · قيّم اجتهاد كل طالب وتقدمه مقارنة بنفسه.`}</p></div><div class="welcome-symbol" aria-hidden="true">✦</div></section>
     ${admin ? '' : toolbar + '<div id="teacher-save-indicator" class="teacher-save-indicator" role="status"></div><section id="teacher-home" hidden aria-label="ملخص عمل الحلقة"></section>'}
@@ -1710,12 +1712,16 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       try { await onLogout(); teardown(); }
       catch (error) { notify(errorText(error), true); }
     }
-    if (id === 'open-own-ring' && ownRing && !busy) {
+    if ((id === 'open-own-ring' || id === 'return-admin') && (ownRing || adminReturn) && !busy) {
       if (!await mayLeave()) return;
-      try { await repo.logTeacherOpen(account.own_teacher.username); } catch (error) { notify(errorText(error), true); return; }
-      teardown(); await onActAsTeacher(account.own_teacher); return;
+      if ((studentLevels.hasUnsaved() || weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved()) && !await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟')) return;
+      const button = event.target.closest('button'), label = button.textContent;
+      busy = true; button.disabled = true; button.textContent = id === 'open-own-ring' ? 'جارٍ فتح حلقتك…' : 'جارٍ فتح لوحة الإدارة…';
+      try { await (id === 'open-own-ring' ? onSwitchToOwnRing() : onReturnToAdmin()); }
+      catch (error) { busy = false; button.disabled = false; button.textContent = label; notify(error?.message || errorText(error), true); }
+      return;
     }
-    if ((id === 'exit-acting' || id === 'exit-acting-top') && acting && !busy) {
+    if (id === 'exit-acting' && acting && !busy) {
       if (!await mayLeave()) return;
       if ((studentLevels.hasUnsaved() || (weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved())) && !await confirm('تغييرات لم تُحفظ', 'هل تريد العودة للوحة الإدارة وترك التغييرات غير المحفوظة؟')) return;
       teardown(); await onExitActing?.(); return;
