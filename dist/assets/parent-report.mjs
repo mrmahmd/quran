@@ -1,5 +1,5 @@
 import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3c';
-import { PERIOD_NAMES, buildPeriods, visiblePeriods, totalOf, shares, latestTrend, movedBy, isUp, adviceFor } from './parent-report-model.mjs?v=periods-ui1';
+import { PERIOD_NAMES, buildPeriods, visiblePeriods, totalOf, shares, latestTrend, movedBy, isUp, adviceFor } from './parent-report-model.mjs?v=periods-ui2';
 import { teacherWhatsappLink } from './parent-contact.mjs?v=1';
 
 // The report shows the periods the administration made visible (parent_report_lookup returns null for
@@ -110,7 +110,7 @@ const ICONS = {
   lock: ['M7 10V8a5 5 0 0 1 10 0v2', 'M6 10h12v10H6Z', 'M12 14v2.5'],
 };
 
-const unitOf = result => result.weeklyChange !== null ? 'آية في الأسبوع' : 'آية';
+const unitOf = () => 'آية';
 // A small chip: how the period moved against the one before it.
 function changeChip(result) {
   if (!result || result.state === 'unavailable') return element('span', 'chip muted', 'لا تتوفر مقارنة');

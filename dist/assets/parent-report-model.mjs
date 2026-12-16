@@ -3,10 +3,8 @@
 import { monthlyAmount, compare } from './monthly-comparison-model.mjs?v=periods3c';
 
 export const PERIOD_NAMES = ['الفترة الأولى', 'الفترة الثانية', 'الفترة الثالثة'];
-// School weeks of the second and third periods this term (period-one-model.mjs periodWeeks).
-// The first period is compared by totals, as in the administration's comparison; later periods by the
-// average ayat per week, because they differ in length.
-export const PERIOD_WEEKS = [null, 4, 8];
+// Parents see each period on its own, and the periods are compared by their ayat directly
+// (not by the average per week used in the administration's comparison): it is what the parent reads.
 
 const EMPTY = Object.freeze({ count: null, label: 'لم يُسجَّل' });
 
@@ -25,9 +23,8 @@ export function buildPeriods(months = []) {
     const previous = periods[index - 1];
     period.change = { memorization: null, revision: null };
     if (!previous || period.state === 'locked') return;
-    const weeks = PERIOD_WEEKS[index - 1] && PERIOD_WEEKS[index] ? [PERIOD_WEEKS[index - 1], PERIOD_WEEKS[index]] : null;
-    period.change.memorization = compare(previous.memorization, period.memorization, weeks);
-    period.change.revision = compare(previous.revision, period.revision, weeks);
+    period.change.memorization = compare(previous.memorization, period.memorization);
+    period.change.revision = compare(previous.revision, period.revision);
   });
   return periods;
 }
@@ -60,8 +57,8 @@ export function latestTrend(periods) {
   return { state: period.change.memorization?.state || 'unavailable', period, previous, result: period.change.memorization };
 }
 
-// How much a comparison moved: ayat per week when the periods are compared by weeks, otherwise ayat.
-export const movedBy = result => result.weeklyChange ?? result.change;
+// How much a comparison moved, in ayat.
+export const movedBy = result => result.change;
 export const isUp = result => result.state === 'new' || (result.state === 'up');
 
 const ADVICE = {

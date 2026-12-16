@@ -32,17 +32,18 @@ test('totals and ring shares count only visible periods and add up to 100', () =
   assert.equal(shares(buildPeriods([{ memorization: none, revision: none }]), 'memorization').total, 0);
 });
 
-test('the third period is compared with the second by ayat per week', () => {
+test('each period is compared with the one before it by ayat, not by the weekly average', () => {
   const periods = buildPeriods([
-    { memorization: amount(78, 1, 30), revision: none },
-    { memorization: amount(78, 31, 38), revision: none }, // 8 ayat in 4 weeks: 2 a week
-    { memorization: amount(79, 1, 24), revision: none }, // 24 ayat in 8 weeks: 3 a week
+    { memorization: amount(39, 1, 75), revision: none },
+    { memorization: amount(38, 43, 88), revision: none },
+    { memorization: amount(37, 38, 182), revision: none }, // 145 ayat, more than the second period
   ]);
   assert.equal(periods[1].change.memorization.state, 'down');
-  assert.equal(periods[1].change.memorization.weeklyChange, null);
+  assert.equal(periods[2].change.memorization.state, 'up');
+  assert.equal(periods[2].change.memorization.weeklyChange, null);
   const trend = latestTrend(periods);
   assert.equal(trend.state, 'up');
-  assert.equal(trend.result.weeklyChange, 1);
+  assert.equal(trend.result.change, 145 - 46);
   assert.equal(adviceFor(periods, 'أحمد').tone, 'up');
 });
 
