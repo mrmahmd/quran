@@ -1,24 +1,13 @@
-import { monthlyAmount, compare } from './monthly-comparison-model.mjs?v=periods3c';
 import { monthlyRangeText, SURAHS } from './monthly-model.mjs?v=periods3c';
-import { revisionFromSurahs } from './revision-surahs.mjs?v=periods3c';
+import { PERIOD_NAMES, buildPeriods, visiblePeriods, totalOf, shares, latestTrend, movedBy, isUp, adviceFor } from './parent-report-model.mjs?v=periods-ui1';
+import { teacherWhatsappLink } from './parent-contact.mjs?v=1';
 
 // The report shows the periods the administration made visible (parent_report_lookup returns null for
-// the others). Hidden or unwritten periods at the end are left out; an earlier visible period with no
-// record shows «لم يُسجَّل».
-const PARTS = ['الفترة الأولى', 'الفترة الثانية', 'الفترة الثالثة'];
-// School weeks of the second and third periods this term (period-one-model.mjs periodWeeks: 1, 4, 8).
-// The first period is compared by totals, as in the administration's comparison; later periods by the
-// average ayat per week, because they differ in length.
-const PERIOD_WEEKS = [null, 4, 8];
-function reportParts(months) {
-  let last = months.length - 1;
-  while (last >= 0 && !months[last]) last -= 1;
-  return months.slice(0, last + 1).map((month, index) => ({ month, name: PARTS[index], index }));
-}
-const pairWeeks = parts => parts.length >= 2 && PERIOD_WEEKS[parts.at(-2).index] ? [PERIOD_WEEKS[parts.at(-2).index], PERIOD_WEEKS[parts.at(-1).index]] : null;
-const both = parts => parts.length === 1 ? parts[0].name : parts.length === 2 ? 'الفترتين' : 'الفترات الثلاث';
+// the others). Periods after the last visible one appear as «not shown yet»; an earlier visible period
+// with no record shows «لم يُسجَّل».
 const perWeek = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 1 });
-import { teacherWhatsappLink } from './parent-contact.mjs?v=1';
+const PERIOD_ORDINAL = ['١', '٢', '٣'];
+const KIND = { memorization: 'الحفظ', revision: 'المراجعة' };
 
 const $ = selector => document.querySelector(selector);
 const form = $('#lookup');
@@ -86,7 +75,7 @@ const preview = (() => {
     months: [
       { memorization: amount(78, 1, 30), revision: amount(80, 1, 26, 79) },
       { memorization: amount(78, 31, 46, 79), revision: amount(83, 1, 42, 80) },
-      null, // the third period: hidden from parents until the administration shows it
+      { memorization: amount(79, 1, 46), revision: amount(84, 1, 25) },
     ],
   };
 })();
@@ -102,105 +91,277 @@ function countUp(node, value) {
   requestAnimationFrame(step);
 }
 
-const totalOf = amounts => amounts.some(a => a.count !== null) ? amounts.reduce((sum, a) => sum + (a.count ?? 0), 0) : null;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+  return node;
+}
+function icon(paths) {
+  const node = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  paths.forEach(d => node.append(svg('path', { d })));
+  return node;
+}
+const ICONS = {
+  memorization: ['M12 3l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.6 6.7 19.5l1.1-6-4.4-4.2 6-.8Z'],
+  revision: ['M20 11a8 8 0 0 0-14.6-4.5L4 8', 'M4 4v4h4', 'M4 13a8 8 0 0 0 14.6 4.5L20 16', 'M20 20v-4h-4'],
+  book: ['M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z', 'M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5'],
+  trend: ['M3 17l6-6 4 4 8-8', 'M15 7h6v6'],
+  lock: ['M7 10V8a5 5 0 0 1 10 0v2', 'M6 10h12v10H6Z', 'M12 14v2.5'],
+};
 
-function kpi({ label, accent, value, unit, note, trend }) {
-  const card = element('div', `kpi${trend ? ' trend' : ''}`);
-  const head = element('span', 'kpi-label');
-  if (accent) { const dot = element('i'); dot.style.setProperty('--accent', accent); head.append(dot); }
-  head.append(label);
+const unitOf = result => result.weeklyChange !== null ? 'آية في الأسبوع' : 'آية';
+// A small chip: how the period moved against the one before it.
+function changeChip(result) {
+  if (!result || result.state === 'unavailable') return element('span', 'chip muted', 'لا تتوفر مقارنة');
+  if (result.state === 'same') return element('span', 'chip same', '= ثابت');
+  const up = isUp(result);
+  const chip = element('span', `chip ${up ? 'up' : 'down'}`);
+  chip.append(element('b', null, up ? '▲' : '▼'), `${up ? 'أكثر' : 'أقل'} ${perWeek.format(Math.abs(movedBy(result)))} ${unitOf(result)}`);
+  return chip;
+}
+
+function kpi({ tone, iconPaths, label, value, unit, note, text }) {
+  const card = element('div', `kpi ${tone}`);
+  const head = element('div', 'kpi-head');
+  const badge = element('span', 'kpi-icon');
+  badge.append(icon(iconPaths));
+  head.append(badge, element('span', 'kpi-label', label));
   const line = element('div', 'kpi-value');
-  if (trend) line.append(element('span', 'trend-arrow', trend));
   const big = element('b', null, value === null ? '—' : '');
   line.append(big);
   if (unit && value !== null) line.append(element('span', null, unit));
   card.append(head, line);
   if (note) card.append(element('small', null, note));
   if (typeof value === 'number') countUp(big, value);
-  else if (value !== null) big.textContent = value;
+  else if (text) big.textContent = text;
   return card;
 }
 
-// How much the latest period moved: ayat per week when the periods are compared by weeks, otherwise ayat.
-const moved = result => result.weeklyChange ?? result.change;
-const unit = (result, up) => result.weeklyChange !== null ? (up ? 'آية في الأسبوع زيادة' : 'آية في الأسبوع أقل') : (up ? 'آية زيادة' : 'آية أقل');
-
-function trendCard(result, parts) {
-  const { state } = result;
-  if (parts.length < 2) return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: 'يظهر عند إضافة فترة ثانية للتقرير' });
-  const [a, b] = parts.slice(-2).map(part => part.name);
-  if (state === 'unavailable') return kpi({ label: 'اتجاه الحفظ', value: '—', trend: '•', note: `يظهر عند تسجيل مقدار ${a} و${b} بالأرقام` });
-  if (state === 'same') return kpi({ label: 'اتجاه الحفظ', value: 'ثابت', trend: '=', note: `نفس المقدار في ${a} و${b}` });
-  const up = state === 'new' || moved(result) > 0;
-  return kpi({ label: 'اتجاه الحفظ', value: perWeek.format(Math.abs(moved(result))), unit: unit(result, up), trend: up ? '↑' : '↓',
-    note: `${b} مقارنة ب${a}${result.weeklyChange !== null ? ' (متوسط الأسبوع)' : ''}` });
+function trendKpi(periods) {
+  const trend = latestTrend(periods);
+  const base = { tone: 'trend', iconPaths: ICONS.trend, label: 'اتجاه الحفظ' };
+  if (trend.state === 'single') return kpi({ ...base, value: '', text: '—', note: 'يظهر عند إضافة فترة ثانية للتقرير' });
+  const pair = `${trend.period.name} مقارنة ب${trend.previous.name}`;
+  if (trend.state === 'unavailable') return kpi({ ...base, value: '', text: '—', note: `يظهر عند تسجيل مقدار ${trend.previous.name} و${trend.period.name} بالأرقام` });
+  if (trend.state === 'same') return kpi({ ...base, value: '', text: '= ثابت', note: pair });
+  const up = isUp(trend.result);
+  const card = kpi({ ...base, value: '', text: `${up ? '▲' : '▼'} ${perWeek.format(Math.abs(movedBy(trend.result)))}`, unit: unitOf(trend.result), note: pair });
+  card.classList.add(up ? 'is-up' : 'is-down');
+  return card;
 }
 
-function deltaBadge(result, parts) {
-  if (parts.length < 2 || result.state === 'unavailable') return element('span', 'delta', 'مقارنة غير متاحة');
-  if (result.state === 'same') return element('span', 'delta', 'ثابت');
-  const up = result.state === 'new' || moved(result) > 0;
-  return element('span', `delta ${up ? 'up' : 'down'}`, `${up ? '↑ أكثر' : '↓ أقل'} ${perWeek.format(Math.abs(moved(result)))} ${result.weeklyChange !== null ? 'آية في الأسبوع' : 'آية'}`);
+function rangeLine(amount) {
+  const muted = amount.count === null && !String(amount.label).startsWith('من');
+  return element('p', `range${muted ? ' muted' : ''}`, amount.label || 'لم يُسجَّل');
 }
 
-function renderTrack(kind, title, icon, parts) {
-  const amounts = parts.map(({ month }) => month ? monthlyAmount(month[kind]) : { count: null, label: 'لم يُسجَّل' });
-  const result = parts.length >= 2 ? compare(amounts.at(-2), amounts.at(-1), pairWeeks(parts)) : { state: 'unavailable', change: null, weeklyChange: null };
-  const section = element('section', `track ${kind}`);
-  const head = element('div', 'track-head');
-  const h3 = element('h3');
-  h3.append(element('span', null, icon), title);
-  head.append(h3, deltaBadge(result, parts));
-  section.append(head);
+function periodCard(period, max) {
+  const card = element('article', `period p${period.index + 1} is-${period.state}`);
+  card.setAttribute('aria-label', period.name);
+  const head = element('header', 'period-head');
+  head.append(element('span', 'period-num', PERIOD_ORDINAL[period.index]));
+  const title = element('div', 'period-title');
+  title.append(element('h4', null, period.name));
+  const statusText = { shown: 'معروضة', empty: 'لم يُسجَّل', locked: 'تُعرض لاحقًا' }[period.state];
+  title.append(element('span', 'period-status', statusText));
+  head.append(title);
+  card.append(head);
 
-  const max = Math.max(1, ...amounts.map(a => a.count ?? 0));
-  if (amounts.some(a => a.count !== null)) {
-    const bars = element('div', 'bars');
-    bars.setAttribute('aria-hidden', 'true');
-    amounts.forEach((a, index) => {
-      const row = element('div', 'bar-row');
-      const bar = element('div', 'bar');
-      const fill = element('i');
-      fill.style.setProperty('--w', `${a.count ? Math.max(4, a.count * 100 / max) : 0}%`);
-      bar.append(fill);
-      row.append(element('span', null, parts[index].name), bar, element('b', null, a.count === null ? '—' : `${number.format(a.count)} آية`));
-      bars.append(row);
-    });
-    section.append(bars);
+  if (period.state === 'locked') {
+    const body = element('div', 'period-locked');
+    const lock = element('span', 'lock-icon');
+    lock.append(icon(ICONS.lock));
+    body.append(lock, element('p', null, 'ستظهر نتيجة هذه الفترة هنا بعد اعتمادها من إدارة المدرسة.'));
+    card.append(body);
+    return card;
   }
 
-  const list = element('div', 'months');
-  amounts.forEach(({ count, label }, index) => {
-    const card = element('div', 'month');
-    const header = element('div', 'month-header');
-    header.append(element('strong', null, parts[index].name));
-    if (count !== null) header.append(element('span', null, `${number.format(count)} آية`));
-    card.append(header, element('p', `range${count === null && !label.startsWith('من') ? ' muted' : ''}`, label));
-    list.append(card);
+  ['memorization', 'revision'].forEach(kind => {
+    const amount = period[kind];
+    const row = element('div', `metric ${kind}`);
+    const top = element('div', 'metric-top');
+    const label = element('span', 'metric-label');
+    const badge = element('i');
+    badge.append(icon(ICONS[kind]));
+    label.append(badge, KIND[kind]);
+    const value = element('span', 'metric-value');
+    if (amount.count === null) value.append(element('b', 'none', '—'));
+    else value.append(element('b', null, number.format(amount.count)), element('small', null, 'آية'));
+    top.append(label, value);
+    const meter = element('div', 'meter');
+    meter.setAttribute('aria-hidden', 'true');
+    const fill = element('i');
+    fill.style.setProperty('--w', `${amount.count ? Math.max(5, amount.count * 100 / max) : 0}%`);
+    meter.append(fill);
+    row.append(top, meter, rangeLine(amount));
+    if (period.index > 0) {
+      const foot = element('div', 'metric-foot');
+      foot.append(element('span', null, `مقارنة ب${PERIOD_NAMES[period.index - 1]}`), changeChip(period.change[kind]));
+      row.append(foot);
+    }
+    card.append(row);
   });
-  section.append(list);
-  return { section, amounts, result };
+  return card;
 }
 
-function cheerText(firstName, result, parts) {
-  if (parts.length < 2) return '';
-  const latest = parts.at(-1).name, { state } = result;
-  if (state === 'up') return `ما شاء الله! زاد حفظ ${firstName} في ${latest}. تشجيعكم سرّ استمراره.`;
-  if (state === 'new') return `بداية مباركة! بدأ ${firstName} الحفظ في ${latest} بـ ${number.format(result.change)} آية.`;
-  if (state === 'same') return `ثبات جميل من ${firstName} على نفس المعدل، بارك الله فيه.`;
-  if (state === 'down') return `قلّ معدل الحفظ قليلًا في ${latest}؛ متابعتكم اليومية في البيت تعيد ${firstName} إلى نشاطه بإذن الله.`;
-  return '';
+// A "nice" top for the column chart axis: 1, 2, 2.5 or 5 times a power of ten.
+function niceTop(value) {
+  if (value <= 10) return 10;
+  const power = 10 ** Math.floor(Math.log10(value));
+  return [1, 2, 2.5, 5, 10].map(step => step * power).find(top => top >= value);
+}
+
+function renderColumns(periods) {
+  const counts = visiblePeriods(periods).flatMap(period => [period.memorization.count ?? 0, period.revision.count ?? 0]);
+  const top = niceTop(Math.max(1, ...counts));
+  const holder = $('#columns');
+  holder.replaceChildren();
+  holder.setAttribute('aria-hidden', 'true');
+  const axis = element('div', 'axis');
+  const plot = element('div', 'plot');
+  [4, 3, 2, 1, 0].forEach(step => {
+    axis.append(element('span', null, number.format(Math.round(top * step / 4))));
+    const line = element('i', `grid-line${step ? '' : ' base'}`);
+    line.style.setProperty('--y', String(step * 25));
+    plot.append(line);
+  });
+  periods.forEach(period => {
+    const group = element('div', `col-group p${period.index + 1} is-${period.state}`);
+    const bars = element('div', 'col-bars');
+    if (period.state === 'locked') {
+      bars.append(element('span', 'col-locked', 'لاحقًا'));
+    } else {
+      ['memorization', 'revision'].forEach((kind, k) => {
+        const count = period[kind].count;
+        const bar = element('div', `col ${kind}`);
+        bar.style.setProperty('--h', `${count ? Math.max(2, count * 100 / top) : 0}%`);
+        bar.style.setProperty('--d', `${period.index * 0.12 + k * 0.06}s`);
+        bar.append(element('b', null, count === null ? '—' : number.format(count)));
+        bars.append(bar);
+      });
+    }
+    group.append(bars, element('span', 'col-label', period.name));
+    plot.append(group);
+  });
+  holder.append(axis, plot);
+
+  const table = $('#columns-table');
+  table.replaceChildren();
+  table.append(Object.assign(element('caption', null, 'عدد آيات الحفظ والمراجعة في كل فترة')));
+  const headRow = element('tr');
+  ['الفترة', 'الحفظ', 'المراجعة'].forEach(text => headRow.append(element('th', null, text)));
+  table.append(headRow);
+  visiblePeriods(periods).forEach(period => {
+    const row = element('tr');
+    row.append(element('th', null, period.name), element('td', null, period.memorization.label), element('td', null, period.revision.label));
+    table.append(row);
+  });
+}
+
+let ringKind = 'memorization';
+let lastPeriods = [];
+function renderRing(periods, kind) {
+  const { total, rows } = shares(periods, kind);
+  const holder = $('#ring');
+  const r = 46, c = 2 * Math.PI * r;
+  const chart = svg('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': total
+    ? `توزيع آيات ${KIND[kind]}: ${rows.map(row => `${row.name} ${row.percent}٪`).join('، ')}`
+    : `لم تُسجَّل آيات ${KIND[kind]} بعد` });
+  chart.append(svg('circle', { class: 'ring-track', cx: 60, cy: 60, r }));
+  const segments = [];
+  if (total) {
+    let offset = 0;
+    const live = rows.filter(row => row.count > 0);
+    const gap = live.length > 1 ? 1.6 : 0;
+    live.forEach(row => {
+      const length = row.count / total * c;
+      const seg = svg('circle', { class: `ring-seg p${row.index + 1}`, cx: 60, cy: 60, r,
+        'stroke-dasharray': `0 ${c}`, 'stroke-dashoffset': `${-offset}` });
+      segments.push([seg, `${Math.max(0.01, length - gap)} ${c}`]);
+      chart.append(seg);
+      offset += length;
+    });
+  }
+  const center = element('div', 'ring-center');
+  center.append(element('b', null, total ? number.format(total) : '—'), element('span', null, total ? `آية ${KIND[kind]}` : 'لا توجد آيات مسجّلة'));
+  holder.replaceChildren(chart, center);
+  const apply = () => segments.forEach(([seg, dash]) => seg.setAttribute('stroke-dasharray', dash));
+  if (reduceMotion) apply(); else requestAnimationFrame(() => requestAnimationFrame(apply));
+
+  const legend = $('#ring-legend');
+  legend.replaceChildren(...periods.map(period => {
+    const row = rows.find(item => item.index === period.index);
+    const li = element('li', `p${period.index + 1}${row ? '' : ' is-locked'}`);
+    li.append(element('i'), element('span', 'lg-name', period.name));
+    if (!row) li.append(element('span', 'lg-value', 'تُعرض لاحقًا'));
+    else {
+      const value = element('span', 'lg-value');
+      value.append(element('b', null, `${number.format(row.percent)}٪`), element('small', null, `${number.format(row.count)} آية`));
+      li.append(value);
+    }
+    return li;
+  }));
+}
+
+document.querySelectorAll('[data-ring]').forEach(tab => tab.addEventListener('click', () => {
+  ringKind = tab.dataset.ring;
+  document.querySelectorAll('[data-ring]').forEach(other => other.setAttribute('aria-selected', String(other === tab)));
+  renderRing(lastPeriods, ringKind);
+}));
+
+// The memorization journey: each period's ayat, with how it moved between consecutive periods.
+function renderJourney(periods) {
+  const holder = $('#journey');
+  holder.replaceChildren(element('p', 'journey-title', 'رحلة الحفظ عبر الفترات'));
+  const track = element('div', 'journey-track');
+  periods.forEach((period, index) => {
+    if (index > 0) {
+      const link = element('div', 'journey-link');
+      link.append(element('i'));
+      if (period.state !== 'locked') link.append(changeChip(period.change.memorization));
+      track.append(link);
+    }
+    const node = element('div', `journey-node p${period.index + 1} is-${period.state}`);
+    const dot = element('span', 'journey-dot', PERIOD_ORDINAL[period.index]);
+    const count = period.memorization.count;
+    node.append(dot, element('strong', null, period.name),
+      element('span', 'journey-value', period.state === 'locked' ? 'تُعرض لاحقًا' : count === null ? period.memorization.label : `${number.format(count)} آية`));
+    track.append(node);
+  });
+  holder.append(track);
+}
+
+function bestPeriodLine(periods, firstName) {
+  const shown = visiblePeriods(periods).filter(period => period.memorization.count);
+  if (shown.length < 2) return '';
+  const best = shown.reduce((a, b) => (b.memorization.count > a.memorization.count ? b : a));
+  return `أكثر فترة حفظ فيها ${firstName}: ${best.name} بـ ${number.format(best.memorization.count)} آية.`;
 }
 
 function surahsCovered(months) {
   const numbers = new Set();
   months.forEach(month => {
     const value = month?.memorization;
-    if (!value || monthlyAmount(value).count === null || !value.range) return;
-    const { from_surah: from, to_surah: to } = value.range;
+    if (!value?.range) return;
+    const from = Number(value.range.from_surah), to = Number(value.range.to_surah);
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < 1) return;
     for (let s = Math.min(from, to); s <= Math.max(from, to); s += 1) numbers.add(s);
   });
   return [...numbers].sort((a, b) => a - b);
+}
+
+function renderAdvice(periods, firstName) {
+  const advice = adviceFor(periods, firstName);
+  const section = $('#sec-advice');
+  section.dataset.tone = advice.tone;
+  $('#advice-title').textContent = advice.title;
+  $('#advice-lead').textContent = advice.lead;
+  $('#advice-tips').replaceChildren(...advice.tips.map(tip => {
+    const li = element('li');
+    li.append(element('strong', null, tip.title), element('p', null, tip.text));
+    return li;
+  }));
 }
 
 const WA_ICON = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3.2a8.7 8.7 0 0 0-7.5 13.1L3.3 20.7l4.5-1.2A8.7 8.7 0 1 0 12 3.2Z"/><path d="M8.9 7.9c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .6.5l.8 1.8c.1.2.1.4 0 .6l-.5.7c-.1.2-.2.3 0 .6.5.9 1.3 1.8 2.3 2.3.3.2.4.1.6-.1l.7-.8c.2-.2.3-.2.6-.1l1.7.8c.3.1.4.2.4.4 0 .5-.2 1.4-1.2 1.8-.9.4-2 .4-3.9-.5a9.4 9.4 0 0 1-3.8-3.7c-.9-1.6-.6-2.9-.2-3.4Z"/></svg>';
@@ -247,32 +408,44 @@ function renderTeacher(teacher, studentFullName, firstName) {
   card.hidden = false;
 }
 
+const surahUnit = n => n === 2 ? 'سورتان' : n >= 3 && n <= 10 ? 'سور' : 'سورة';
+
 function showReport({ name, months, teacher }) {
   const cleanName = String(name).trim();
   const firstName = cleanName.split(/\s+/)[0] || 'ابنكم';
   studentName.textContent = cleanName;
   $('#student-initial').textContent = firstName.charAt(0);
 
-  const parts = reportParts(months);
-  const memorization = renderTrack('memorization', 'الحفظ', '✦', parts);
-  const revision = renderTrack('revision', 'المراجعة', '↻', parts);
-  $('#tracks').replaceChildren(memorization.section, revision.section);
+  const periods = buildPeriods(months);
+  lastPeriods = periods;
+  const shown = visiblePeriods(periods);
+  const memTotal = totalOf(periods, 'memorization'), revTotal = totalOf(periods, 'revision');
+  const surahs = surahsCovered(months);
+  const span = shown.length === 1 ? shown[0].name : shown.length === 2 ? 'الفترتين' : 'الفترات الثلاث';
+  $('#report-sub').textContent = `الفصل الدراسي الأول ١٤٤٨ هـ · ${shown.length === 1 ? 'فترة واحدة معروضة' : `${number.format(shown.length)} فترات معروضة`}`;
 
-  const memTotal = totalOf(memorization.amounts), revTotal = totalOf(revision.amounts);
   $('#kpis').replaceChildren(
-    kpi({ label: `حفظ جديد في ${both(parts)}`, accent: '#00718a', value: memTotal, unit: 'آية', note: memTotal === null ? 'لم يُسجَّل بالأرقام' : `مجموع ${parts.map(part => part.name).join(' و')}` }),
-    kpi({ label: `مراجعة في ${both(parts)}`, accent: '#a8742f', value: revTotal, unit: 'آية', note: revTotal === null ? 'لم يُسجَّل بالأرقام' : `مجموع ${parts.map(part => part.name).join(' و')}` }),
-    trendCard(memorization.result, parts),
+    kpi({ tone: 'mem', iconPaths: ICONS.memorization, label: `حفظ جديد في ${span}`, value: memTotal, unit: 'آية', note: memTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع آيات الحفظ الجديد' }),
+    kpi({ tone: 'rev', iconPaths: ICONS.revision, label: `مراجعة في ${span}`, value: revTotal, unit: 'آية', note: revTotal === null ? 'لم يُسجَّل بالأرقام' : 'مجموع آيات المراجعة' }),
+    kpi({ tone: 'sur', iconPaths: ICONS.book, label: 'سور مرّ عليها في الحفظ', value: surahs.length || null, unit: surahUnit(surahs.length), note: surahs.length ? 'من الحفظ الجديد المسجّل' : 'لم تُسجَّل سور بعد' }),
+    trendKpi(periods),
   );
+  const best = bestPeriodLine(periods, firstName);
+  $('#cheer').textContent = best;
+  $('#cheer').hidden = !best;
 
-  const cheer = cheerText(firstName, memorization.result, parts);
-  $('#cheer').textContent = cheer;
-  $('#cheer').hidden = !cheer;
+  const max = Math.max(1, ...shown.flatMap(period => [period.memorization.count ?? 0, period.revision.count ?? 0]));
+  $('#periods').replaceChildren(...periods.map(period => periodCard(period, max)));
+
+  renderColumns(periods);
+  renderRing(periods, ringKind);
+  renderJourney(periods);
   renderTeacher(teacher, cleanName, firstName);
 
-  const surahs = surahsCovered(months);
   $('#surahs').hidden = !surahs.length;
+  $('#surahs-sub').textContent = surahs.length ? `${number.format(surahs.length)} ${surahUnit(surahs.length)} في ${span}` : '';
   $('#surah-chips').replaceChildren(...surahs.map(n => element('span', null, SURAHS[n - 1]?.name || String(n))));
+  renderAdvice(periods, firstName);
 
   report.hidden = false;
   document.title = `تقرير ${firstName} | يسرناه`;
