@@ -82,5 +82,5 @@ test('a week closed by the administration refuses the teacher', async () => {
   a.sync.edit(id, { memorization: 1 }); await a.sync.flush(); assert.equal(a.sync.state, 'error'); assert.match(a.sync.message, /أغلقت الإدارة/);
   await boss.setWeekOpen(term.id, server.week, true);
   await a.sync.flush(); assert.equal(a.sync.state, 'saved'); a.sync.close();
-  const rings = await boss.schoolWeek(term.id, server.week); assert.equal(rings.length, 19); assert.equal(rings.find(r => r.ring === '5B').approved, true);
+  const rings = await boss.schoolWeek(term.id, server.week); assert.equal(rings.length, 21); assert.equal(rings.find(r => r.ring === '5B').approved, true);
 });

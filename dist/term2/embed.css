@@ -1,0 +1,16 @@
+/* One section of the current dashboard inside the new look (?embed=<section>). Everything is scoped to html.embed. */
+html.embed,html.embed body{background:#EAF4F3!important}
+html.embed #restore-splash,html.embed .page-shell{display:none!important}
+html.embed .dashboard-shell:not(:has(.acting-banner)) :is(.dashboard-topbar,.welcome-banner,.admin-sidebar,.teacher-sidebar,.dashboard-actions,.teacher-workspace-return,#teacher-home,.dashboard-footer,.admin-tabs){display:none!important}
+html.embed .dashboard-shell:not(:has(.acting-banner)) .dashboard-main{max-width:none;width:100%;margin:0;padding:0 2px 18px}
+html.embed .dashboard-shell:not(:has(.acting-banner)) :is(.admin-workspace,.teacher-workspace){display:block!important}
+/* The colours of «الرواق»: flat areas, ink buttons, one colour per kind of page. */
+html.embed{--navy:#16243B;--navy-dark:#16243B;--blue:#17866A;--cyan:#17866A;--purple:#5B56A6;--coral:#F08468;--ink:#16243B;--muted:#4A5B6B;--line:#C9DAD9;--soft:#EAF4F3;scrollbar-color:#8FA3AE transparent}
+html.embed .dashboard-shell{background:none;--card-border:#C9DAD9}
+html.embed .progress-hero{background:#17866A!important}html.embed .kx-hero{background:#1A7685!important}html.embed :is(.monthly-admin-hero,.mc-hero,.r4-hero,.r4-dialog-head:not(.is-locked)){background:#5B56A6!important}
+html.embed :is(.progress-hero,.kx-hero,.monthly-admin-hero,.mc-hero){border-radius:16px!important;box-shadow:none!important}html.embed :is(.progress-hero,.kx-hero,.monthly-admin-hero,.mc-hero)::before,html.embed :is(.progress-hero,.kx-hero,.monthly-admin-hero,.mc-hero)::after{display:none!important}
+html.embed #dashboard-root :is(.solid-button,#preview-teacher-progress,#preview-weekly-all):not(:disabled){background:#16243B!important;color:#fff!important;border-color:#16243B!important;box-shadow:none!important}
+html.embed #dashboard-root :is(#download-champions,.gold-button):not(:disabled){background:#FFD05C!important;color:#33240A!important;border-color:#FFD05C!important;box-shadow:none!important}
+html.embed .dashboard-toolbar{box-shadow:none!important;border:0!important;border-radius:14px!important;margin-top:0!important;background:#fff!important}
+html.embed #dashboard-content>*{box-shadow:none}
+html.embed #dashboard-root :is(.r4-save,#save-honors):not(:disabled){background:#16243B!important;box-shadow:none!important}

@@ -5,6 +5,10 @@ import { isPeriodTwo } from '../assets/monthly-model.mjs';
 import { summarizeMonthlyTeachers } from '../assets/monthly-progress-model.mjs';
 
 const LIVE_PROJECT = 'ufytwtyjdlrgibaskzxg';
+const RETURN_KEY = 'yassarnahu.admin-return'; // shared with assets/app.js
+function adminReturn() {
+  try { const saved = JSON.parse(localStorage.getItem(RETURN_KEY) || 'null'); return saved && typeof saved.refresh_token === 'string' && /^quran\d{2}$/.test(saved.teacher || '') ? saved : null; } catch { return null; }
+}
 const value = async query => { const { data, error } = await query; if (error) throw error; return data; };
 
 export function createApi(createClient, config) {
@@ -40,7 +44,40 @@ export function createApi(createClient, config) {
       }
       throw failure.code === 'invalid_credentials' || /^quran\d{2}$/.test(name) && failure.status === 400 ? new Error('اسم المستخدم أو كلمة المرور غير صحيحة.') : failure;
     },
-    logout: () => client.auth.signOut({ scope: 'local' }),
+    // The same checks as assets/app.js: what this account sees beyond its own ring or the administration's sections.
+    async privileges(role) {
+      const optional = async query => { const { data, error } = await query; if (error) { if (error.code === 'PGRST202') return null; throw error; } return data; };
+      if (role === 'admin') { const can = await optional(client.rpc('my_admin_capabilities')) || {}; return { accounts: can.act_as_teacher === true, support: can.support_inbox === true, control: can.student_control === true, ownRing: can.act_as_teacher === true && can.own_teacher || null }; }
+      const [roster, khairkom] = await Promise.all([optional(client.rpc('is_roster_manager')), optional(client.rpc('khairkom_permissions'))]);
+      return { roster: roster === true, khairkom: khairkom?.view === true, adminReturn: !!adminReturn() };
+    },
+    // «حلقتي» (own-teacher-switch.sql): the administration's session waits on this device, as in assets/app.js.
+    async openOwnRing() {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) throw new Error('انتهت جلسة الإدارة. سجّل الدخول من جديد.');
+      const teacher = await schoolAccountRequest(config, { action: 'switch_own_teacher', access_token: session.access_token });
+      localStorage.setItem(RETURN_KEY, JSON.stringify({ access_token: session.access_token, refresh_token: session.refresh_token, teacher: teacher.teacher }));
+      const { error } = await client.auth.setSession({ access_token: teacher.access_token, refresh_token: teacher.refresh_token });
+      if (error) { localStorage.removeItem(RETURN_KEY); throw new Error('تعذر فتح حلقتك الآن. حاول بعد قليل.'); }
+      return account();
+    },
+    async returnToAdmin() {
+      const saved = adminReturn();
+      if (!saved) throw new Error('لا توجد جلسة إدارة محفوظة على هذا الجهاز. سجّل الدخول بحساب الإدارة.');
+      await client.auth.signOut({ scope: 'local' }); localStorage.removeItem(RETURN_KEY);
+      const { error } = await client.auth.setSession({ access_token: saved.access_token, refresh_token: saved.refresh_token });
+      if (error) throw new Error('انتهت جلسة الإدارة على هذا الجهاز. سجّل الدخول بحساب الإدارة من جديد.');
+      return account();
+    },
+    // Signing out of «حلقتي» signs this device out of both accounts.
+    async logout() {
+      const saved = adminReturn();
+      await client.auth.signOut({ scope: 'local' });
+      if (!saved) return;
+      localStorage.removeItem(RETURN_KEY);
+      const back = await client.auth.setSession({ access_token: saved.access_token, refresh_token: saved.refresh_token });
+      if (!back.error) await client.auth.signOut({ scope: 'local' });
+    },
     onSignedOut: fn => client.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') fn(); }),
     async term() { const terms = await repo.terms(); return terms.find(row => row.active) || null; },
     weekStates: repo.weekStates, context: repo.context, saveWeek: repo.saveWeek, knight: repo.knight, teachers: repo.teachers, setWeekOpen: repo.setWeekOpen,

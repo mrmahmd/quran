@@ -5,6 +5,7 @@ import { hideNewLookButton, offerNewLook } from './look-choice.mjs?v=2';
 window.__yassarnahuReady = true;
 try { sessionStorage.removeItem('yassarnahu-reload'); } catch { /* storage blocked */ }
 const config = window.QURAN_PLATFORM_CONFIG;
+const embedded = document.documentElement.classList.contains('embed') ? new URLSearchParams(location.search).get('embed') : '';
 const client = window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 // «حلقتي» (own-teacher-switch.sql): while the administration account works as its own teacher account, its
 // session waits here on this device so «لوحة الإدارة» returns without a password. A teacher session alone
@@ -66,7 +67,7 @@ async function showAccount(user) {
   if (adminError) throw adminError;
   if (adminAccount?.active) {
     forgetAdminReturn(); // back in the administration session: nothing waits any more
-    if (await offerNewLook(client, user.id, true).catch(() => false)) return;
+    if (!embedded && await offerNewLook(client, user.id, true).catch(() => false)) return;
     // act-as-teacher.sql: only the authorized administration account may open teachers' dashboards.
     const { data: capabilities, error: capabilitiesError } = await client.rpc('my_admin_capabilities');
     if (capabilitiesError && capabilitiesError.code !== 'PGRST202') throw capabilitiesError;
@@ -84,7 +85,7 @@ async function showAccount(user) {
     showMessage(document.querySelector('#login-error'), 'الحساب غير مرتبط بمعلم نشط. تواصل مع الإدارة.');
     return;
   }
-  if (!savedAdminReturn() && await offerNewLook(client, user.id).catch(() => false)) return;
+  if (!embedded && !savedAdminReturn() && await offerNewLook(client, user.id).catch(() => false)) return;
   const { data: managesRosters, error: managerError } = await client.rpc('is_roster_manager');
   if (managerError) throw managerError;
   const { data: nominationAccess, error: nominationError } = await client.rpc('khairkom_permissions');
@@ -108,6 +109,8 @@ async function openDashboard(account, userId) {
   root.hidden = false;
   // The dashboard shows its own loading state: the restore screen goes as soon as it appears.
   document.documentElement.classList.remove('restoring');
+  // A section always opens as itself, not at the place remembered for the full dashboard.
+  if (embedded) try { Object.keys(sessionStorage).filter(key => key.startsWith('yassarnah.place.')).forEach(key => sessionStorage.removeItem(key)); } catch { /* storage blocked */ }
   currentDashboard = await mountDashboard(root, {
     account, repository: createDashboardRepository(client, { readOnly: account.readOnly }),
     // The authorized administration account opens a teacher's dashboard in its own session, and returns.
@@ -150,6 +153,15 @@ async function openDashboard(account, userId) {
       showForm('login');
     },
   });
+  if (embedded && !account.acting_admin) openEmbeddedSection(root);
+}
+// One section for the new look: the same buttons a person presses here, so permissions and checks stay the same.
+function openEmbeddedSection(root) {
+  const button = root.querySelector(`[data-view="${CSS.escape(embedded)}"]`) || (embedded === 'account' ? [...root.querySelectorAll('.dashboard-user button[aria-haspopup="dialog"]')][0] : null);
+  root.querySelector('#dashboard-content').innerHTML = '<div class="empty-state"><span class="loading-ring"></span></div>'; // not the section remembered from before
+  button?.click();
+  root.querySelector('dialog.my-account')?.addEventListener('close', () => parent.postMessage({ yassarnahu: 'close' }, location.origin));
+  parent.postMessage({ yassarnahu: button ? 'ready' : 'missing' }, location.origin);
 }
 
 async function returnToAdmin() {

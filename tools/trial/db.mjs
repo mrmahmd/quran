@@ -19,29 +19,25 @@ export async function createTrialDatabase() {
     create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(), email text unique);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
     grant usage on schema auth, public to anon, authenticated, service_role;
-    grant execute on function auth.uid() to anon, authenticated, service_role;`);
-  for (const file of ['teacher-onboarding', 'dashboard', 'roster-management', 'monthly-and-champions', 'khairkom-nominations',
-    'week-workflow-control', 'independent-knight', 'weekly-teacher-edits']) {
-    try { await db.exec(sql(file)); } catch (error) { throw new Error(`${file}.sql: ${error.message}`); }
-  }
-  // term-skipped-weeks.sql without its one-off data change for the first term.
-  await db.exec(sql('term-skipped-weeks').split('do $$declare before_data')[0] + 'commit;');
-
-  // The rest of what the teacher's current dashboard reads. Files tied to named staff accounts stay out.
+    grant execute on function auth.uid() to anon, authenticated, service_role;
+    create schema extensions; grant usage on schema extensions to anon, authenticated, service_role; create extension if not exists pgcrypto with schema extensions;`);
   await db.exec('create role authenticator nologin');
-  for (const file of ['khairkom-identity-number', 'monthly-four-periods-lock', 'monthly-allow-teacher-edits', 'monthly-partial-drafts', 'monthly-workflow-control',
-    'monthly-nimr-read', 'teacher-appearance', 'teacher-own-roster', 'roster-approval', 'dashboard-viewers', 'teacher-profile', 'student-levels',
-    'monthly-joined-students', 'report-periods', 'roster-request-reasons', 'monthly-admin-edit', 'new-look-trial']) {
-    try { await db.exec(sql(file)); } catch (error) { throw new Error(`${file}.sql: ${error.message}`); }
+  // Every migration behind the platform's sections, in the order the school received them. Left out: one-off data
+  // corrections, and the parents' report (its secret settings live only in the school's project).
+  const FILES = ['teacher-onboarding', 'dashboard', 'roster-management', 'monthly-and-champions', 'independent-knight', 'khairkom-nominations', 'khairkom-identity-number', 'khairkom-test-parts',
+    'week-workflow-control', 'khairkom-supervision', 'khairkom-supervisor-add', 'khairkom-nominee-edit', 'monthly-four-periods-lock', 'monthly-allow-teacher-edits', 'monthly-partial-drafts',
+    'monthly-workflow-control', 'monthly-nimr-read', 'teacher-appearance', 'teacher-own-roster', 'roster-approval', 'weekly-teacher-edits', 'khairkom-periods', 'school-account-recovery',
+    'khairkom-second-month-access', 'khairkom-third-round', 'khairkom-nas-duha', 'nimr-weekly-report', 'dashboard-viewers', 'teacher-profile', 'term-skipped-weeks', 'student-levels', 'act-as-teacher',
+    'nimr-weekly-review', 'parent-support-requests', 'student-control-center', 'monthly-joined-students', 'student-previous-records', 'report-periods', 'roster-request-reasons', 'khairkom-fourth-round',
+    'platform-issues-bulk-unblock', 'khairkom-fourth-round-open', 'monthly-admin-edit', 'teacher-push-notifications', 'khairkom-recitation-levels', 'own-teacher-ring', 'own-teacher-switch', 'new-look-trial'];
+  const only = { 'term-skipped-weeks': text => text.split('do $$declare before_data')[0] + 'commit;', 'student-previous-records': text => text.split('-- parent_report_lookup: after')[0] + 'commit;' };
+  for (const file of FILES) {
+    try { await db.exec((only[file] || (text => text))(sql(file))); } catch (error) { throw new Error(`${file}.sql: ${error.message}`); }
+    // Two supervisors that the Khairkom and weekly-report migrations look for by username.
+    if (file === 'dashboard') await db.exec(`insert into teacher_accounts(username,full_name,class_name,activation_hash) values('quran17','نمر التجريبي','2C','-'),('quran19','عثمان التجريبي','3C','-');
+      create table quran_private.parent_report_settings(singleton boolean primary key default true, hash_key bytea); create table quran_private.parent_report_links(iqama_hash bytea primary key, student_id uuid);`);
   }
-  // From khairkom-periods.sql: enough for the current look to open. Saving nominations is not part of the trial.
-  await db.exec('alter table public.khairkom_nomination_sets add column period_no integer not null default 1');
   // From parent-visibility.sql, whose other half needs the live parent-report settings.
-  // The parts of student-control-center.sql that roster requests use; the control centre itself is the owner's.
-  const part = (from, to, file = 'student-control-center') => { const text = sql(file).replaceAll('\r\n', '\n'), at = text.indexOf(from), end = text.indexOf(to, at); if (at < 0 || end < 0) throw new Error(`${file}.sql: ${from}`); return text.slice(at, end + to.length); };
-  await db.exec(part('create table if not exists quran_private.student_previous_records', '\n);', 'student-previous-records'));
-  await db.exec(part('create table if not exists quran_private.student_control_log', '\n);') + part('create or replace function quran_private.student_has_history', '$$;\n'));
-  await db.exec("create function quran_private.control_bypass() returns boolean language sql stable as 'select false'");
   await db.exec('alter table public.monthly_workflow_access add column parent_visible boolean not null default false');
 
   // The first term as the school runs it: week 4 to week 16 without the November break, and today is its next-to-last week.
@@ -54,13 +50,13 @@ export async function createTrialDatabase() {
     users.set(login, { id, email }); return id;
   };
   await db.query(`insert into admin_accounts(email,activation_hash,auth_user_id,activated_at) values('trial-admin@example.invalid','-',$1,now())`, [await addUser('trial-admin', 'trial-admin@example.invalid')]);
-  for (const [k, name] of TEACHERS.entries()) {
-    const username = `quran${k + 41}`, size = k === 8 ? 14 : k === 9 ? 27 : 10 + (k * 5) % 8;
+  for (const [k, name] of [...TEACHERS, 'نمر', 'عثمان'].entries()) {
+    const username = ['quran17', 'quran19'][k - TEACHERS.length] || `quran${k + 41}`, ring = CLASSES[k] || ['2C', '3C'][k - TEACHERS.length], size = k === 8 ? 14 : k === 9 ? 27 : 10 + (k * 5) % 8;
     const uid = await addUser(username, `${username}@quran-school.invalid`);
-    await db.query(`insert into teacher_accounts(username,full_name,class_name,activation_hash,auth_user_id,activated_at) values($1,$2,$3,'-',$4,now())`, [username, `${name} التجريبي`, CLASSES[k], uid]);
+    await db.query(`insert into teacher_accounts(username,full_name,class_name,activation_hash,auth_user_id,activated_at) values($1,$2,$3,'-',$4,now()) on conflict (username) do update set auth_user_id=excluded.auth_user_id,activated_at=now()`, [username, `${name} التجريبي`, ring, uid]);
     const ids = [];
     for (let n = 0; n < size; n++) ids.push((await db.query(`insert into students(teacher_username,full_name,source_class,created_at) values($1,$2,$3,$4) returning id`,
-      [username, `${FIRST[(n + k * 7) % FIRST.length]} ${LAST[(n + k) % 4]}`, CLASSES[k], shift(-90)])).rows[0].id);
+      [username, `${FIRST[(n + k * 7) % FIRST.length]} ${LAST[(n + k) % 4]}`, ring, shift(-90)])).rows[0].id);
     const past = Array.from({ length: 12 }, (_, n) => shift(7 * n - 84)).filter(day => day !== shift(-28));
     for (const [n, start] of [...past, week].entries()) {
       const w = n + 9;
@@ -85,6 +81,9 @@ export async function createTrialDatabase() {
     const memorized = n ? range(85, 1, 83, 20, 'من سورة البروج آية 1 إلى سورة المطففين آية 20') : range(93, 1, 86, 17, 'من سورة الضحى آية 1 إلى سورة الطارق آية 17');
     await db.query(`insert into monthly_entries(report_id,teacher_username,student_id,memorization,revision) select $1,$2,id,$3::jsonb,$4::jsonb from students where teacher_username=$2`, [id, username, memorized, range(114, 1, 114, 6, 'من سورة الناس آية 1 إلى سورة الناس آية 6')]);
   }
+  // The owner's account has every section; «trial-office» is an ordinary administration account.
+  await db.exec(`update admin_accounts set can_act_as_teacher=true, own_teacher_username='quran49'; insert into quran_private.support_inbox_owners select auth_user_id from admin_accounts`);
+  await db.query(`insert into admin_accounts(email,activation_hash,auth_user_id,activated_at) values('trial-office@example.invalid','-',$1,now())`, [await addUser('trial-office', 'trial-office@example.invalid')]);
   await db.query(`insert into level_periods(term_id,name,starts_on,ends_on,is_open) values($1,'الفترة الأولى',$2,$3,false)`, [term, shift(-80), shift(-20)]);
   await db.exec(`update public.new_look_settings set audience='invited'; insert into public.new_look_teachers(teacher_username,invited) values('quran49',true),('quran50',true)`);
   return { db, users, term, week };

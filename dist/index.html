@@ -7,6 +7,8 @@
     <meta name="description" content="يسرناه، منصة مدارس الأندلس الأهلية لمتابعة حفظ القرآن ومراجعته وتقييم تقدّم الطلاب." />
     <title>يسرناه | مدارس الأندلس الأهلية</title>
     <script>
+      // ?embed=<section>: the new look (term2/) shows one section of this dashboard inside its own frame.
+      if (window.parent !== window && new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
       // A saved session opens the dashboard: show a short loading screen instead of the login form.
       // app.js removes the class when the session is restored or found invalid; 15s is a safety net.
       try {
@@ -51,6 +53,7 @@
     <link rel="stylesheet" href="assets/khairkom-admin.css?v=2" />
     <link rel="stylesheet" href="assets/khairkom-levels.css?v=1" />
     <link rel="stylesheet" href="assets/monthly-editor.css?v=2" />
+    <link rel="stylesheet" href="term2/embed.css?v=1" />
   </head>
   <body>
     <div id="restore-splash" role="status" aria-live="polite"><img src="assets/yassarnahu-1448.png" alt="" /><p>جارٍ فتح لوحتك…</p></div>
@@ -194,7 +197,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
     <script src="assets/supabase-config.js"></script>
     <div id="dashboard-root" hidden></div>
-    <script type="module" src="assets/app.js?v=look2"></script>
+    <script type="module" src="assets/app.js?v=look3"></script>
     <script>
       // GitHub Pages sometimes serves a file empty: app.js then never runs, and the login form would
       // submit natively and reload the home page. Fetch the site's files afresh and reload, twice at most.

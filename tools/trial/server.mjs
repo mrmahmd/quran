@@ -84,6 +84,10 @@ export async function startTrialServer(port = 0) {
       if (hit) fault.times--;
       if (hit && fault.mode === 'offline') return req.socket.destroy();
       if (url.pathname === '/functions/v1/school-account') {
+        if (body.action === 'switch_own_teacher') {
+          const owner = userOf(`Bearer ${body.access_token}`), linked = owner && (await db.query('select * from public.begin_own_teacher_switch($1)', [owner.id])).rows[0];
+          return linked ? send(200, { ...session([...users.values()].find(x => x.id === linked.auth_user_id)), teacher: linked.username }) : send(403, { message: 'هذا الحساب غير مربوط بحساب معلم.' });
+        }
         const name = String(body.username || '').trim().toLowerCase().split('@')[0], user = users.get(name);
         if (body.action !== 'login') return send(400, { message: 'هذه الخدمة غير متاحة في النسخة التجريبية.' });
         return user && body.password === TRIAL_PASSWORD ? send(200, session(user)) : send(403, { message: 'اسم المستخدم أو كلمة المرور غير صحيحة.' });

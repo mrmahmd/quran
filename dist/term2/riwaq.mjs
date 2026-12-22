@@ -1,6 +1,6 @@
 // منصة يسرناه بشكل «الرواق»: الدخول، والاختيار بين الشكلين، ولوحة المعلم، ولوحة الإدارة.
 // ما لم يُنقل بعد إلى هذا الشكل يفتح في الشكل الحالي، بنفس الحساب ومن غير تسجيل دخول جديد.
-import { createApi } from './api.mjs';
+import { createApi } from './api.mjs?v=3';
 import { createWeekSync, isNetworkError } from './week-sync.mjs';
 import { isComplete, scoreTotal, sheetRows, sheetStudents, shortNames } from './week-model.mjs';
 import { SCORE_FIELDS, termWeeks, weekNumber } from '../assets/evaluation-model.mjs';
@@ -30,8 +30,23 @@ const WEEK_NAMES = ['', 'الأول', 'الثاني', 'الثالث', 'الرا�
 const FIELD_NAMES = { ...Object.fromEntries(SCORE_FIELDS.map(f => [f.key, f.label])), bonus_memorization: 'تميّز الحفظ', bonus_revision: 'تميّز المراجعة' };
 const RATING = ['', 'لم يعجبه', 'مقبول', 'أعجبه'];
 const REASONS = [['other_ring', 'ينتقل إلى حلقة أخرى'], ['left_school', 'ترك المدرسة'], ['mistake', 'أُضيف بالخطأ'], ['other', 'سبب آخر']];
-const NAV = { teacher: [['week', 'هذا الأسبوع', 'cal'], ['studs', 'طلابي', 'users'], ['month', 'تقرير الفترة', 'book']], admin: [['today', 'اليوم', 'cal'], ['rings', 'الحلقات', 'grid'], ['reps', 'التقارير', 'chart'], ['set', 'الإعدادات', 'gear']] };
+const NAV = { teacher: [['week', 'هذا الأسبوع', 'cal'], ['studs', 'طلابي', 'users'], ['month', 'تقرير الفترة', 'book'], ['all', 'كل الأقسام', 'grid']], admin: [['today', 'اليوم', 'cal'], ['rings', 'الحلقات', 'users'], ['reps', 'التقارير', 'chart'], ['set', 'الإعدادات', 'gear'], ['all', 'كل الأقسام', 'grid']] };
+// Sections written once for the platform and shown here inside the new look: [id, title, line, icon, tone, who].
+const SECTIONS = {
+  teacher: [
+    ['khairkom', 'ترشيحات خيركم', 'رشّح طلاب حلقتك', 'medal', 'tq'], ['honors', 'التكريم الفصلي', 'اختر المكرّمين', 'star', 'sa'], ['levels', 'مستوى الطالب', 'ممتاز، متوسط، متعثر', 'steps', 'gr'],
+    ['setup', 'أسماء الطلاب', 'تعديل الأسماء والطلبات', 'users', 'co'], ['evaluation', 'التقييم بالتفصيل', 'مع سجل الأسابيع', 'check', 'gr'], ['support', 'الدعم الفني', 'أبلغ عن مشكلة', 'msg', 'pu'], ['account', 'حسابي', 'بياناتك وكلمة المرور', 'lock', 'nk'],
+    ['champions', 'فرسان الأسبوع', 'كل الحلقات', 'star', 'co', p => p.roster], ['khairkomReport', 'مرشحو كل الحلقات', 'تقرير خيركم', 'medal', 'tq', p => p.khairkom],
+    ['nimrWeekly', 'التقرير الأسبوعي', 'اكتبه وأرسله للإدارة', 'file', 'pu', p => p.nimr], ['monthlyReport', 'تقارير كل الحلقات', 'الحفظ والمراجعة', 'book', 'pu', p => p.nimr], ['monthlyProgress', 'إنجاز التقارير', 'من أكمل ومن بقي', 'chart', 'gr', p => p.nimr]],
+  admin: [
+    ['reports', 'نظرة عامة', 'مؤشرات الأسبوع', 'chart', 'gr'], ['evaluation', 'تقييم الحلقة', 'درجات كل طالب', 'check', 'gr'], ['champions', 'فرسان الأسبوع', 'كل الحلقات', 'star', 'co'], ['honors', 'التكريم الفصلي', 'قوائم المكرّمين', 'star', 'sa'],
+    ['monthlyProgress', 'إنجاز التقارير', 'من أكمل ومن بقي', 'chart', 'pu'], ['monthly', 'تقارير الحلقات', 'الحفظ والمراجعة', 'book', 'pu'], ['monthlyComparison', 'مقارنة الفترات', 'بين فترتين', 'swap', 'pu'], ['levels', 'مستوى الطلاب', 'ممتاز، متوسط، متعثر', 'steps', 'gr'],
+    ['khairkom', 'ترشيحات خيركم', 'المرشحون والمستويات', 'medal', 'tq'], ['rosterRequests', 'طلبات الطلاب', 'إضافة ونقل وحذف', 'users', 'co'], ['setup', 'قوائم الطلاب', 'الأسماء والفصول', 'users', 'co'], ['nimrWeekly', 'تقرير أ. النمر', 'التقرير الأسبوعي', 'file', 'pu'],
+    ['teacherAccounts', 'حسابات المعلمين', 'الدخول وكلمات المرور', 'lock', 'nk', p => p.accounts], ['supportInbox', 'طلبات أولياء الأمور', 'الدعم الفني', 'msg', 'tq', p => p.support], ['platformIssues', 'مشاكل المنصة', 'رسائل المعلمين', 'msg', 'co', p => p.support],
+    ['studentControl', 'التحكم في الطلاب', 'نقل واستعادة وحذف', 'gear', 'nk', p => p.control], ['account', 'حسابي', 'كلمة المرور', 'lock', 'nk']],
+};
 
+let can = {}, section = '', switching = false;
 let api, me = null, term = null, weeks = [], week = '', states = [], months = [], month = '', monthStates = [];
 let view = '', sub = '', cur = null, pickedStudent = '', busy = false, ticket = 0, quiet = false, undo = null, toastTimer;
 let data = null, sync = null, monthly = null, starts = new Map(), changes = [], exceptions = [], period = null, level = null, requests = [], look = { audience: 'none', teachers: [] };
@@ -75,7 +90,6 @@ const pressed = on => `aria-pressed="${!!on}"`;
 const go = (text, action = '', value = '', extra = '') => `<button class="go" ${action ? `type="button" data-a="${action}" data-v="${esc(value)}"` : ''} ${extra}>${text}</button>`;
 const locked = text => go(i('lock') + text, '', '', 'type="button" disabled');
 const done = text => go(i('check') + text, '', '', 'type="button" disabled');
-const oldLink = text => `<a class="go" href="${OLD}">${text}</a>`;
 const door = (img, body, base, { style = '', form = '' } = {}) => `<${form ? `form id="${form}" novalidate` : 'section'} class="door ogee" style="${style}"><img class="sky" src="${P[img]}" alt=""><div class="in">${body}</div>${base}</${form ? 'form' : 'section'}>`;
 const head = (small, title, extra = '') => `<div class="top"><div><p>${small}</p><h1>${title}</h1></div>${extra}</div>`;
 const arch = (action, id, tone, title, lines, { on = null, fill = null, label = '' } = {}) => `<button class="ar ${tone}" data-a="${action}" data-v="${esc(id)}" ${fill != null ? `style="--f:${fill}%"` : ''} ${on == null ? '' : pressed(on)} ${label ? `aria-label="${esc(label)}"` : ''}><b>${esc(title)}</b>${lines.map(x => `<small>${esc(x)}</small>`).join('')}</button>`;
@@ -86,7 +100,7 @@ const monthSelect = () => `<select class="wk" id="month" aria-label="الفتر�
 const SAVE = { saved: 'كل التغييرات محفوظة', pending: 'يُحفظ الآن…', saving: 'يُحفظ الآن…', offline: 'محفوظ على هذا الجهاز، ويُرسل عند عودة الإنترنت', conflict: 'درجات تغيّرت من جهاز آخر', error: 'لم يُحفظ' };
 const saveLine = () => { const s = sync.state; return `<span class="sv ${s}">${sync.approved && sync.dirty && s === 'pending' ? 'تعديلات لم تُحفظ بعد' : s === 'error' ? esc(sync.message) : SAVE[s]}</span>`; };
 
-const bar = () => `<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<button class="btn l sw1" data-a="toOld">${i('swap')}الشكل الحالي</button>`}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div><button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button></div></header>`;
+const bar = () => `<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] || view === 'section' && n[0] === 'all' ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<button class="btn l sw1" data-a="toOld">${i('swap')}الشكل الحالي</button>`}${can.ownRing ? `<button class="btn sw1" data-a="ownRing">${i('users')}حلقتي</button>` : ''}${can.adminReturn ? `<button class="btn sw1" data-a="toAdmin">${i('gear')}لوحة الإدارة</button>` : ''}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div><button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button></div></header>`;
 
 // ---------- المعلم ----------
 function weekPage() {
@@ -99,7 +113,7 @@ function weekPage() {
   ${step(100, '#FFD05C', '#FFF3D2', '#33240A', 'columns', 'اعتماد الأسبوع', `<p>${ok ? 'وصلت النتائج إلى الإدارة.' : 'تصل النتائج إلى الإدارة بعد اعتمادك.'}</p>`, ok ? sync.dirty ? go('احفظ التعديلات', 'approve', '', busy ? 'disabled' : '') : done('تم الاعتماد') : !edit ? locked('الأسبوع مغلق') : full ? go(busy ? 'لحظة واحدة…' : 'اعتمد الأسبوع', 'approve', '', busy ? 'disabled' : '') : locked('بعد اكتمال التقييم'))}
   ${step(92, '#F08468', '#FDE5DF', '#2A0B04', 'cairo', 'فارس الأسبوع', knight ? `<div class="val">${esc(names.get(knight.id) || knight.full_name)}</div><p>${ar(scoreTotal(sync.rows.get(knight.id) || {}) ?? '–')} من ١٢ هذا الأسبوع</p>` : '<p>اختيارك وحدك، والدرجات للمساعدة فقط.</p>', !ok ? locked('بعد الاعتماد') : edit ? go(knight ? 'غيّر الفارس' : 'اختر الفارس', 'knight') : done(knight ? 'تم اختياره' : 'الأسبوع مغلق'), '58%')}
   ${step(84, '#5B56A6', '#E8E7F6', '#fff', 'madinah', 'تقرير الفترة', `${written ? `<div class="val">${ar(written)} <small>من ${ar(rows.length)}</small></div>` : ""}<p>${monthlyLabel(term, month)}${written ? "" : "، لم تبدأ بعد"}</p>`, go(written === rows.length ? 'راجع التقارير' : written ? 'أكمل التقارير' : 'ابدأ التقارير', 'go', 'month'))}
-  ${step(76, '#3DB8C8', '#DBF2F6', '#04242D', 'zayed', 'ترشيحات خيركم', '<p>تُفتح في الشكل الحالي</p>', oldLink('افتح الترشيحات'))}</div></div></div>`;
+  ${step(76, '#3DB8C8', '#DBF2F6', '#04242D', 'zayed', 'ترشيحات خيركم', '<p>رشّح طلاب حلقتك واختر أجزاء الاختبار.</p>', go('افتح الترشيحات', 'section', 'khairkom'))}</div></div></div>`;
 }
 function evalPage() {
   const list = roster(), d = doneCount(), edit = canEdit(), ok = sync.approved, off = edit ? '' : 'disabled';
@@ -152,17 +166,36 @@ function ringsPage() {
 function reportsPage() {
   const c = TONE[report], sum = k => school.reduce((n, r) => n + r[k], 0), of = r => report === 0 ? [r.done, r.size] : report === 1 ? [r.knight ? 1 : 0, 1] : [r.monthDone, r.monthTotal];
   const total = report === 0 ? `${ar(sum('done'))} من ${students(sum('size'))}` : report === 1 ? cnt(school.filter(r => r.knight).length, 'فارس واحد', 'فارسان', 'فرسان', 'فارسًا') : `${ar(sum('monthDone'))} من ${students(sum('monthTotal'))}`;
-  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><p><a href="${OLD}">خيركم والمستويات والتقارير التفصيلية في الشكل الحالي</a></p>`, go('اطبع التقرير', 'print'), { style: `--b:${c[0]};--bt:${c[1]}` })}
+  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><button class="btn x" data-a="go" data-v="all">خيركم والمستويات والتقارير التفصيلية</button>`, go('اطبع التقرير', 'print'), { style: `--b:${c[0]};--bt:${c[1]}` })}
   <div class="side">${head(report === 2 ? monthSelect() : weekSelect(), REPORTS[report][0], `<h2>${total}</h2>`)}<div class="rep" tabindex="0" aria-label="جدول التقرير"><table style="--c:${c[0]}"><thead><tr><th>الحلقة</th><th>المعلم</th>${report === 1 ? '<th>الفارس</th>' : `<th style="width:38%">الإنجاز</th><th>العدد</th>${report === 0 ? '<th>المتوسط</th>' : ''}`}</tr></thead><tbody>${school.map(r => { const [a, b] = of(r); return `<tr><td><b>${esc(r.ring)}</b></td><td>${esc(r.name)}</td>${report === 1 ? `<td>${esc(r.knight || 'لم يُختر بعد')}</td>` : `<td><i style="--v:${b ? a / b * 100 : 0}%"></i></td><td>${ar(a)} من ${ar(b)}</td>${report === 0 ? `<td>${r.average == null ? '–' : ar(r.average.toFixed(1))}</td>` : ''}`}</tr>`; }).join('')}</tbody></table></div></div></div>`;
 }
 function settingsPage() {
   const from = moveFrom || school[0]?.username, option = (r, on) => `<option value="${r.username}" ${on ? 'selected' : ''}>${esc(r.ring)}، ${esc(r.name)}</option>`, guest = u => look.teachers.find(t => t.teacher_username === u) || {}, invited = look.teachers.filter(t => t.invited).length;
   const sw = (id, title, text, on, color) => `<button class="sw" role="switch" aria-checked="${on}" data-a="${id}" style="--c:${color}" ${busy ? 'disabled' : ''}><span>${title}<small>${text}</small></span><i></i></button>`;
   return `<div class="sc">${door('cairo', `<h1>انقل طالبًا</h1><label>من حلقة<select name="from" id="moveFrom">${school.map(r => option(r, r.username === from)).join('')}</select></label><label>الطالب<select name="student">${movers.map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join('') || '<option value="">لا طلاب في هذه الحلقة</option>'}</select></label><label>إلى حلقة<select name="to"><option value="">اختر الحلقة</option>${school.filter(r => r.username !== from).map(r => option(r, false)).join('')}</select></label>`, go('انقل الطالب', '', '', busy || !movers.length ? 'disabled' : ''), { form: 'tf' })}
-  <div class="side">${head('الإعدادات', 'ما المفتوح للمعلمين الآن؟', `${look.audience === 'invited' ? `<span class="sv">${invited ? `${cnt(invited, 'معلم مدعو', 'معلمان مدعوان', 'معلمين مدعوين', 'معلمًا مدعوًا')}` : 'لم تدعُ أحدًا بعد'}</span>` : ''}<a class="btn l" href="${OLD}">الحسابات والدعم الفني</a>`)}<div class="sws three">${sw('weekOpen', weekTitle(week), isOpen(week) ? 'مفتوح للتقييم' : 'مغلق', isOpen(week), 'var(--gr)')}${sw('monthOpen', monthlyLabel(term, month), monthOpen(month) ? 'تقريرها مفتوح' : 'تقريرها مغلق', monthOpen(month), 'var(--pu)')}<div class="sw aud"><span>تجربة الشكل الجديد</span><div class="seg" role="group" aria-label="لمن تُفتح تجربة الشكل الجديد">${[['none', 'مغلقة'], ['invited', 'لمن أختارهم'], ['all', 'للجميع']].map(([v, t]) => `<button data-a="audience" data-v="${v}" ${pressed(look.audience === v)} ${busy ? 'disabled' : ''}>${t}</button>`).join('')}</div></div></div>
+  <div class="side">${head('الإعدادات', 'ما المفتوح للمعلمين الآن؟', `${look.audience === 'invited' ? `<span class="sv">${invited ? `${cnt(invited, 'معلم مدعو', 'معلمان مدعوان', 'معلمين مدعوين', 'معلمًا مدعوًا')}` : 'لم تدعُ أحدًا بعد'}</span>` : ''}<button class="btn l" data-a="go" data-v="all">الحسابات والدعم الفني</button>`)}<div class="sws three">${sw('weekOpen', weekTitle(week), isOpen(week) ? 'مفتوح للتقييم' : 'مغلق', isOpen(week), 'var(--gr)')}${sw('monthOpen', monthlyLabel(term, month), monthOpen(month) ? 'تقريرها مفتوح' : 'تقريرها مغلق', monthOpen(month), 'var(--pu)')}<div class="sw aud"><span>تجربة الشكل الجديد</span><div class="seg" role="group" aria-label="لمن تُفتح تجربة الشكل الجديد">${[['none', 'مغلقة'], ['invited', 'لمن أختارهم'], ['all', 'للجميع']].map(([v, t]) => `<button data-a="audience" data-v="${v}" ${pressed(look.audience === v)} ${busy ? 'disabled' : ''}>${t}</button>`).join('')}</div></div></div>
   <div class="rep" tabindex="0" aria-label="آراء المعلمين في الشكل الجديد"><table><thead><tr><th>المعلم</th><th>الحلقة</th><th>التجربة</th><th>يستخدم الآن</th><th>رأيه</th><th style="width:28%">ملاحظته</th></tr></thead><tbody>${[...school].sort((a, b) => !!guest(b.username).invited - !!guest(a.username).invited).map(r => { const t = guest(r.username); return `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.ring)}</td><td><button class="btn s ${t.invited ? '' : 'x'}" data-a="invite" data-v="${r.username}" ${pressed(t.invited)} aria-label="${t.invited ? 'ألغِ دعوة' : 'ادعُ'} ${esc(r.name)}" ${busy ? 'disabled' : ''}>${t.invited ? i('check') + 'مدعو' : 'ادعُه'}</button></td><td>${t.tried_at ? t.look === 'new' ? 'الجديد' : 'الحالي' : 'لم يجرّب'}</td><td>${RATING[t.rating] || '–'}</td><td><small>${esc(t.note || '–')}</small></td></tr>`; }).join('')}</tbody></table></div></div></div>`;
 }
-const PAGES = { week: weekPage, studs: studentsPage, month: monthPage, today: todayPage, rings: ringsPage, reps: reportsPage, set: settingsPage };
+// ---------- كل الأقسام ----------
+const sections = () => SECTIONS[me.role].filter(s => !s[5] || s[5](can));
+function allPage() {
+  const list = sections();
+  return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="wall secs" style="--n:${list.length > 12 ? 6 : list.length > 8 ? 5 : 4}">${list.map(s => `<button class="ar t-${s[4]}" data-a="section" data-v="${s[0]}">${i(s[3])}<b>${s[1]}</b><small>${s[2]}</small></button>`).join('')}</div></div>`;
+}
+const sectionPage = () => `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p><iframe title="${SECTIONS[me.role].find(s => s[0] === section)[1]}" src="../?embed=${section}"></iframe></div></div>`;
+// A section keeps unsaved work inside its frame: ask before leaving it, with the section's own check.
+async function mayLeave() {
+  const frame = $('#slot iframe'); if (!frame) return true;
+  try { const event = new Event('beforeunload', { cancelable: true }); frame.contentWindow.dispatchEvent(event); if (!event.defaultPrevented) return true; } catch { return true; }
+  return confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟', 'انتقل دون حفظ', 'ابقَ هنا');
+}
+addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== $('#slot iframe')?.contentWindow) return;
+  if (event.data?.yassarnahu === 'ready') $('#slot').classList.add('ready');
+  if (event.data?.yassarnahu === 'close') ACTIONS.go('all');
+  if (event.data?.yassarnahu === 'missing') { toast('هذا القسم غير متاح لحسابك'); ACTIONS.go('all'); }
+});
+const PAGES = { all: allPage, section: sectionPage, week: weekPage, studs: studentsPage, month: monthPage, today: todayPage, rings: ringsPage, reps: reportsPage, set: settingsPage };
 
 // ---------- الدخول والاختيار ----------
 function login(message = '') {
@@ -180,6 +213,7 @@ const wait = (text, retry = false) => { $('#root').innerHTML = `<section class="
 
 function render() {
   if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
+  if (view === 'section' && $('#slot')?.dataset.section === section) return; // redrawing would reload the frame
   const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.wall.many'].map(q => $(q)?.scrollTop || 0);
   $('#root').innerHTML = `<div class="app">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
   ['#sheet', '.rep', '.wall.many'].forEach((q, k) => { if ($(q)) $(q).scrollTop = scroll[k]; });
@@ -219,7 +253,8 @@ async function load() {
   [states, monthStates] = await Promise.all([api.weekStates(term.id), api.monthStates(term.id)]);
   if (!weeks.includes(week)) week = weeks.filter(w => w <= today()).at(-1) || weeks[0];
   if (!months.includes(month)) month = months.filter(m => m <= today()).at(-1) || months[0];
-  const next = me.role === 'teacher' ? await loadTeacher() : await loadSchool(); if (turn !== ticket) return;
+  const [next, allowed] = await Promise.all([me.role === 'teacher' ? loadTeacher() : loadSchool(), api.privileges(me.role)]); if (turn !== ticket) return;
+  can = { ...allowed, nimr: me.username === 'quran17' };
   if (me.role === 'teacher') { takeTeacher(next); openWeek(week); } else takeSchool(next);
   view ||= NAV[me.role][0][0];
   render();
@@ -233,6 +268,11 @@ async function enter(account) {
   if (!allowed || memory === 'old') return location.assign(OLD);
   if (memory !== 'new' && !chosenHere()) return choose();
   wait('جارٍ الفتح…'); await load();
+}
+async function switchAccount(work) { // «حلقتي» and back
+  sync?.close(); sync = null; switching = true; wait('جارٍ الفتح…');
+  try { const account = await work(); reset(); switching = false; if (account) { me = account; setChosen(true); } await enter(account || { role: 'none' }); }
+  catch (error) { switching = false; wait(errorText(error), true); }
 }
 // عند العودة للصفحة: أحدث حالة محفوظة، دون المساس بما لم يُرسل بعد.
 async function refresh() {
@@ -248,7 +288,7 @@ async function refresh() {
   } catch (error) { if (expired(error)) signedOut(); }
 }
 function reset() { sync?.close(); sync = null; me = null; data = null; view = ''; sub = ''; ticket++; clear(); }
-function signedOut() { if (!me) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
+function signedOut() { if (!me || switching) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
 async function guarded(work) {
   if (busy) return false; busy = true; render(); let ok = false;
   try { await work(); ok = true; } catch (error) { if (expired(error)) signedOut(); else if (error.code !== 'conflict') toast(errorText(error)); }
@@ -298,7 +338,9 @@ async function decide(id, approve) {
 }
 
 const ACTIONS = {
-  go(v) { if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') loadMovers().then(render, error => toast(errorText(error))); },
+  section(v) { section = v; open('section'); },
+  ownRing() { return switchAccount(() => api.openOwnRing()); }, toAdmin() { return switchAccount(() => api.returnToAdmin()); },
+  go(v) { if (view === 'section') refresh(); if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') loadMovers().then(render, error => toast(errorText(error))); },
   undo() { const back = undo; clear(); back?.(); }, retry() { start(); },
   look(v) { const keep = $('#keep').checked; rememberLook(me.id, keep ? v : null); setChosen(v === 'new'); if (me.role === 'teacher') api.saveLook(v).catch(() => {}); if (v === 'old') return location.assign(OLD); wait('جارٍ الفتح…'); load().catch(error => wait(errorText(error), true)); },
   toOld() { rememberLook(me.id, null); setChosen(false); location.assign(OLD); },
@@ -363,7 +405,7 @@ const ACTIONS = {
     setChosen(false); reset(); await api.logout(); login();
   },
 };
-document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
+document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if (view === 'section' && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin'].includes(b.dataset.a)) mayLeave().then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
 document.addEventListener('change', async event => {
   const { id, value } = event.target;
   try {
