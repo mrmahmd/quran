@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="منصة يسرناه لمتابعة حلقات القرآن في مدارس الأندلس الأهلية.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#EAF4F3">
+  <title>يسرناه | مدارس الأندلس الأهلية</title>
+  <link rel="icon" type="image/png" href="../app/icons/icon-192.png">
+  <link rel="preload" as="image" href="img/logo-color.webp">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap">
+  <link rel="stylesheet" href="../assets/monthly-editor.css">
+  <link rel="stylesheet" href="riwaq.css">
+</head>
+<body>
+  <div id="trial" class="trial" hidden>نسخة تجريبية، ولا تمس بيانات المدرسة</div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="ogee" clipPathUnits="objectBoundingBox"><path d="M0 1V.26C0 .15 .2 .07 .5 0C.8 .07 1 .15 1 .26V1Z"/></clipPath></svg>
+  <div id="root"><section class="wait"><img src="img/logo-color.webp" alt="شعار يسرناه"><p role="status">جارٍ الفتح…</p></section></div>
+  <dialog id="dlg" aria-label="تأكيد"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>يلزم تفعيل جافا سكربت لفتح المنصة.</noscript>
+  <script src="../assets/supabase-config.js"></script>
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
+  <script type="module" src="riwaq.mjs"></script>
+  <script>
+    // GitHub Pages sometimes serves a file empty (see ../index.html). Fetch the files afresh once, then offer the current look.
+    setTimeout(async function () {
+      if (window.__riwaqReady) return;
+      var key = 'yassarnahu-riwaq-reload', tried = '1';
+      try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (error) { /* storage blocked */ }
+      if (!tried) {
+        try { await Promise.all(['riwaq.mjs', 'api.mjs', 'week-sync.mjs', 'week-model.mjs', 'ui-data.mjs', 'riwaq.css', 'config.js'].map(function (file) { return fetch(file, { cache: 'reload' }); })); } catch (error) { /* offline */ }
+        return location.reload();
+      }
+      document.querySelector('#root').innerHTML = '<section class="wait"><p role="alert">تعذر فتح الشكل الجديد الآن.</p><p><a href="../?look=old">افتح الشكل الحالي</a></p></section>';
+    }, 7000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+// منصة يسرناه بشكل «الرواق»: الدخول، والاختيار بين الشكلين، ولوحة المعلم، ولوحة الإدارة.
+// ما لم يُنقل بعد إلى هذا الشكل يفتح في الشكل الحالي، بنفس الحساب ومن غير تسجيل دخول جديد.
+import { createApi } from './api.mjs';
+import { createWeekSync, isNetworkError } from './week-sync.mjs';
+import { isComplete, scoreTotal, sheetRows, sheetStudents, shortNames } from './week-model.mjs';
+import { SCORE_FIELDS, termWeeks, weekNumber } from '../assets/evaluation-model.mjs';
+import { isPeriodTwo, mergeMonthlyRoster, monthlyAbsent, monthlyLabel, monthlyProblem, monthlyStudentPayload, reportMonths, rosterMonth } from '../assets/monthly-model.mjs';
+import { amountSummary, openMonthlyEditor } from '../assets/monthly-editor.mjs';
+import { startMemorization } from '../assets/period-two-model.mjs';
+import { needsStart } from '../assets/period-two-view.mjs';
+import { monthHistoryOnly } from '../assets/class-change.mjs';
+import { LEVELS, levelLabel } from '../assets/student-levels-model.mjs';
+import { rememberLook, rememberedLook } from '../assets/look-choice.mjs';
+import { AYAT, ICONS } from './ui-data.mjs';
+
+window.__riwaqReady = true; // index.html offers the current look when this file never runs
+const $ = query => document.querySelector(query);
+const ar = value => String(value).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫');
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const i = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+Object.assign(ICONS, { cal: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5M9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6' });
+const cnt = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : `${ar(n)} ${n >= 3 && n <= 10 ? few : many}`;
+const students = n => cnt(n, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا');
+const rings = n => n ? cnt(n, 'حلقة واحدة', 'حلقتان', 'حلقات', 'حلقة') : 'لا حلقات';
+const day = date => new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+const P = Object.fromEntries(['door', 'zayed', 'cairo', 'madinah', 'columns', 'mushaf', 'old-look', 'new-look'].map(n => [n, `img/riwaq/${n}.webp`]));
+const LOGO = 'img/logo-color.webp', SCHOOL = 'img/school-color.webp', OLD = '../?look=old';
+const WEEK_NAMES = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر', 'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر', 'السادس عشر', 'السابع عشر', 'الثامن عشر'];
+const FIELD_NAMES = { ...Object.fromEntries(SCORE_FIELDS.map(f => [f.key, f.label])), bonus_memorization: 'تميّز الحفظ', bonus_revision: 'تميّز المراجعة' };
+const RATING = ['', 'لم يعجبه', 'مقبول', 'أعجبه'];
+const REASONS = [['other_ring', 'ينتقل إلى حلقة أخرى'], ['left_school', 'ترك المدرسة'], ['mistake', 'أُضيف بالخطأ'], ['other', 'سبب آخر']];
+const NAV = { teacher: [['week', 'هذا الأسبوع', 'cal'], ['studs', 'طلابي', 'users'], ['month', 'تقرير الفترة', 'book']], admin: [['today', 'اليوم', 'cal'], ['rings', 'الحلقات', 'grid'], ['reps', 'التقارير', 'chart'], ['set', 'الإعدادات', 'gear']] };
+
+let api, me = null, term = null, weeks = [], week = '', states = [], months = [], month = '', monthStates = [];
+let view = '', sub = '', cur = null, pickedStudent = '', busy = false, ticket = 0, quiet = false, undo = null, toastTimer;
+let data = null, sync = null, monthly = null, starts = new Map(), changes = [], exceptions = [], period = null, level = null, requests = [], look = { audience: 'none', teachers: [] };
+let school = [], ringId = '', filter = 'all', report = 0, moveFrom = '', movers = [], rating = 0;
+
+const errorText = error => isNetworkError(error) ? 'تعذر الاتصال بالإنترنت. تأكد من الشبكة ثم أعد المحاولة.'
+  : /[\u0600-\u06ff]/.test(error?.message || '') ? error.message : 'حدث خطأ غير متوقع. أعد المحاولة بعد قليل.';
+const expired = error => error?.status === 401 || ['PGRST301', 'PGRST303', 'bad_jwt', 'refresh_token_not_found', 'session_not_found'].includes(error?.code);
+const weekTitle = value => { const n = weekNumber(term, weeks.indexOf(value)); return `الأسبوع ${WEEK_NAMES[n] || ar(n)}`; };
+const isOpen = value => states.find(row => row.week_start === value)?.is_open !== false;
+const canEdit = () => isOpen(week) && week <= today();
+const monthOpen = value => monthStates.find(row => row.month_start === value)?.is_open !== false;
+const roster = () => sheetStudents(data.students, data.evaluations, sync.review);
+const complete = s => isComplete(sync.rows.get(s.id) || {});
+const doneCount = () => roster().filter(complete).length;
+const active = () => data.students.filter(s => s.active);
+const student = id => data.students.find(s => s.id === id);
+const monthOptions = () => ({ requireRange: monthly?.rangeRequired, periodTwo: isPeriodTwo(term, month) });
+const monthRows = () => mergeMonthlyRoster(data.students, monthly?.entries || [], [], { historyOnly: monthHistoryOnly(changes, me.username, month), month: rosterMonth(exceptions, me.username, month) });
+const monthDone = row => !monthlyProblem(row, monthOptions());
+const first = name => name.replace(/^أ\.\s*/, '').split(' ')[0];
+
+function toast(text, back) { undo = back || null; $('#toast').innerHTML = `<div>${esc(text)}${back ? '<button data-a="undo">تراجع</button>' : ''}</div>`; clearTimeout(toastTimer); toastTimer = setTimeout(clear, 6000); }
+const clear = () => { undo = null; $('#toast').innerHTML = ''; };
+// Resolves with the pressed button's value ('' when closed) and the form's fields.
+function ask(html, { need = () => '' } = {}) {
+  const box = $('#dlg'); box.innerHTML = `<form method="dialog">${html}<p class="bad" id="dbad" role="alert" hidden></p></form>`;
+  return new Promise(done => {
+    const form = box.firstElementChild, fields = () => Object.fromEntries(new FormData(form));
+    form.onsubmit = event => { const value = event.submitter?.value || '', problem = value === 'no' ? '' : need(fields(), value); if (problem) { event.preventDefault(); $('#dbad').hidden = false; $('#dbad').textContent = problem; } };
+    box.onclose = () => done({ value: box.returnValue === 'no' ? '' : box.returnValue, ...fields() });
+    box.returnValue = ''; box.showModal();
+  });
+}
+const buttons = (yes, no = 'رجوع') => `<div class="act" style="margin-top:18px"><button class="btn" value="yes">${yes}</button><button class="btn x" value="no" formnovalidate>${no}</button></div>`;
+const confirm = async (title, text, yes, no) => (await ask(`<h2>${title}</h2><p>${text}</p>${buttons(yes, no)}`)).value === 'yes';
+
+// ---------- أجزاء الرواق ----------
+const ayah = `<p class="ayah">${AYAT.qamar[0]}<small>${AYAT.qamar[1]}</small></p>`;
+const pressed = on => `aria-pressed="${!!on}"`;
+const go = (text, action = '', value = '', extra = '') => `<button class="go" ${action ? `type="button" data-a="${action}" data-v="${esc(value)}"` : ''} ${extra}>${text}</button>`;
+const locked = text => go(i('lock') + text, '', '', 'type="button" disabled');
+const done = text => go(i('check') + text, '', '', 'type="button" disabled');
+const oldLink = text => `<a class="go" href="${OLD}">${text}</a>`;
+const door = (img, body, base, { style = '', form = '' } = {}) => `<${form ? `form id="${form}" novalidate` : 'section'} class="door ogee" style="${style}"><img class="sky" src="${P[img]}" alt=""><div class="in">${body}</div>${base}</${form ? 'form' : 'section'}>`;
+const head = (small, title, extra = '') => `<div class="top"><div><p>${small}</p><h1>${title}</h1></div>${extra}</div>`;
+const arch = (action, id, tone, title, lines, { on = null, fill = null, label = '' } = {}) => `<button class="ar ${tone}" data-a="${action}" data-v="${esc(id)}" ${fill != null ? `style="--f:${fill}%"` : ''} ${on == null ? '' : pressed(on)} ${label ? `aria-label="${esc(label)}"` : ''}><b>${esc(title)}</b>${lines.map(x => `<small>${esc(x)}</small>`).join('')}</button>`;
+const key = items => `<div class="key">${items.map(([color, text]) => `<span><i style="--c:${color}"></i>${text}</span>`).join('')}</div>`;
+const columns = n => n > 15 ? 6 : 5;
+const weekSelect = () => `<select class="wk" id="week" aria-label="الأسبوع">${weeks.filter(w => w <= today() || w === week).map(w => `<option value="${w}" ${w === week ? 'selected' : ''}>${weekTitle(w)}، ${day(w)}${isOpen(w) ? '' : ' (مغلق)'}</option>`).join('')}</select>`;
+const monthSelect = () => `<select class="wk" id="month" aria-label="الفترة">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''} ${m > today() ? 'disabled' : ''}>${monthlyLabel(term, m)}${monthOpen(m) ? '' : ' (مغلقة)'}</option>`).join('')}</select>`;
+const SAVE = { saved: 'كل التغييرات محفوظة', pending: 'يُحفظ الآن…', saving: 'يُحفظ الآن…', offline: 'محفوظ على هذا الجهاز، ويُرسل عند عودة الإنترنت', conflict: 'درجات تغيّرت من جهاز آخر', error: 'لم يُحفظ' };
+const saveLine = () => { const s = sync.state; return `<span class="sv ${s}">${sync.approved && sync.dirty && s === 'pending' ? 'تعديلات لم تُحفظ بعد' : s === 'error' ? esc(sync.message) : SAVE[s]}</span>`; };
+
+const bar = () => `<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<a class="btn l sw1" href="../">${i('swap')}الشكل الحالي</a>`}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div><button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button></div></header>`;
+
+// ---------- المعلم ----------
+function weekPage() {
+  const list = roster(), names = shortNames(list), all = list.length, d = doneCount(), full = all > 0 && d === all, edit = canEdit(), ok = sync.approved;
+  const knight = student(sync.review?.knight_student_id), rows = [...monthRows().values()], written = rows.filter(monthDone).length;
+  const title = !all ? 'لم تُضف أسماء طلابك بعد' : ok ? sync.dirty ? 'لديك تعديلات لم تُحفظ' : knight ? 'اكتمل أسبوعك، بارك الله فيك' : 'اعتُمد الأسبوع، اختر الفارس' : !isOpen(week) ? 'هذا الأسبوع مغلق' : full ? 'الكل جاهز، بقي اعتمادك' : `بقي ${students(all - d)} وتكتمل الحلقة`;
+  const step = (h, c, t, bt, img, name, body, base, at = '50%') => `<section class="step ogee" style="--h:${h}%;--c:${c};--t:${t};--b:${c};--bt:${bt};--p:${at}"><img src="${P[img]}" alt=""><div class="tx"><h2>${name}</h2>${body}</div>${base}</section>`;
+  return `<div class="sc">${door('door', `<h1>قيّم طلابك</h1>${all ? `<div class="big">${d ? `${ar(d)} <small>من ${ar(all)}</small>` : ar(all)}${d ? "" : ` <small>${all >= 3 && all <= 10 ? "طلاب" : "طالبًا"}</small>`}</div>` : ""}<div class="chips">${list.map(s => `<button class="${complete(s) ? 'ok' : ''}" data-a="eval" data-v="${s.id}" aria-label="${esc(s.full_name)}، ${complete(s) ? 'تم تقييمه' : 'لم يُقيّم بعد'}">${esc(names.get(s.id))}</button>`).join('')}</div>`, all ? go(!edit ? 'اعرض الدرجات' : ok ? 'اعرض الدرجات أو عدّلها' : full ? 'راجع الدرجات' : 'أكمل التقييم', 'eval') : go('اطلب إضافة طلابك', 'add'), { style: '--b:var(--gr)' })}
+  <div class="side">${head(`${weekSelect()} ${saveLine()}`, title)}<div class="steps">
+  ${step(100, '#FFD05C', '#FFF3D2', '#33240A', 'columns', 'اعتماد الأسبوع', `<p>${ok ? 'وصلت النتائج إلى الإدارة.' : 'تصل النتائج إلى الإدارة بعد اعتمادك.'}</p>`, ok ? sync.dirty ? go('احفظ التعديلات', 'approve', '', busy ? 'disabled' : '') : done('تم الاعتماد') : !edit ? locked('الأسبوع مغلق') : full ? go(busy ? 'لحظة واحدة…' : 'اعتمد الأسبوع', 'approve', '', busy ? 'disabled' : '') : locked('بعد اكتمال التقييم'))}
+  ${step(92, '#F08468', '#FDE5DF', '#2A0B04', 'cairo', 'فارس الأسبوع', knight ? `<div class="val">${esc(names.get(knight.id) || knight.full_name)}</div><p>${ar(scoreTotal(sync.rows.get(knight.id) || {}) ?? '–')} من ١٢ هذا الأسبوع</p>` : '<p>اختيارك وحدك، والدرجات للمساعدة فقط.</p>', !ok ? locked('بعد الاعتماد') : edit ? go(knight ? 'غيّر الفارس' : 'اختر الفارس', 'knight') : done(knight ? 'تم اختياره' : 'الأسبوع مغلق'), '58%')}
+  ${step(84, '#5B56A6', '#E8E7F6', '#fff', 'madinah', 'تقرير الفترة', `${written ? `<div class="val">${ar(written)} <small>من ${ar(rows.length)}</small></div>` : ""}<p>${monthlyLabel(term, month)}${written ? "" : "، لم تبدأ بعد"}</p>`, go(written === rows.length ? 'راجع التقارير' : written ? 'أكمل التقارير' : 'ابدأ التقارير', 'go', 'month'))}
+  ${step(76, '#3DB8C8', '#DBF2F6', '#04242D', 'zayed', 'ترشيحات خيركم', '<p>تُفتح في الشكل الحالي</p>', oldLink('افتح الترشيحات'))}</div></div></div>`;
+}
+function evalPage() {
+  const list = roster(), d = doneCount(), edit = canEdit(), ok = sync.approved, off = edit ? '' : 'disabled';
+  const actions = edit ? ok ? sync.dirty ? `<button class="btn l" data-a="discard">تراجع عن التعديلات</button><button class="btn" data-a="approve" ${d === list.length && !busy ? '' : 'disabled'}>احفظ التعديلات</button>` : '' : d < list.length ? '<button class="btn l" data-a="full">درجة كاملة للباقين</button>' : `<button class="btn" data-a="approve" ${busy ? 'disabled' : ''}>اعتمد الأسبوع</button>` : '';
+  return `<div class="full">${head(`تقييم ${weekTitle(week)}، حلقة ${esc(me.ring)}، ${saveLine()}`, `${ar(d)} من ${students(list.length)}`, `<div class="act">${actions}<button class="btn ${d === list.length && edit && !(ok && !sync.dirty) ? 'l' : ''}" data-a="back">ارجع للأسبوع</button></div>`)}
+  <div class="sheet" id="sheet" tabindex="0" aria-label="جدول التقييم"><table><thead><tr><th>الطالب</th>${SCORE_FIELDS.map(f => `<th>${f.label} <small>من ${ar(f.max)}</small></th>`).join('')}<th>تميّز إضافي</th><th>المجموع</th></tr></thead><tbody>${list.map(s => { const r = sync.rows.get(s.id), full = complete(s); return `<tr id="r${s.id}" class="${cur === s.id ? 'cur' : full ? 'ok' : ''}"><td>${esc(s.full_name)}</td>${SCORE_FIELDS.map(f => `<td><div class="pt" role="group" aria-label="${f.label}، ${esc(s.full_name)}">${Array.from({ length: f.max + 1 }, (_, p) => `<button data-a="pt" data-v="${s.id}" data-k="${f.key}" data-p="${p}" ${pressed(r[f.key] === p)} ${off}>${ar(p)}</button>`).join('')}</div></td>`).join('')}<td>${[['bonus_memorization', 'الحفظ'], ['bonus_revision', 'المراجعة']].map(([k, t]) => `<button class="ex" data-a="pt" data-v="${s.id}" data-k="${k}" data-p="${r[k] ? 0 : 1}" ${pressed(r[k])} ${off}>${t}</button>`).join('')}</td><td class="tot">${full ? ar(scoreTotal(r)) : '–'} <small>من ١٢</small></td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+function knightPage() {
+  const list = roster().filter(complete).sort((a, b) => scoreTotal(sync.rows.get(b.id)) - scoreTotal(sync.rows.get(a.id)) || a.full_name.localeCompare(b.full_name, 'ar')), names = shortNames(list);
+  return `<div class="full">${head('مرتبون من الأعلى درجة', 'من فارس هذا الأسبوع؟', '<button class="btn l" data-a="back">رجوع</button>')}<div class="wall ${list.length > 14 ? 'many' : ''}" style="--n:7">${list.map(s => arch('pick', s.id, 'k', names.get(s.id), [`${ar(scoreTotal(sync.rows.get(s.id)))} من ١٢`], { on: s.id === sync.review?.knight_student_id, label: s.full_name })).join('')}</div></div>`;
+}
+const levelOf = id => level?.levels.find(row => row.student_id === id);
+function studentsPage() {
+  const list = active(), names = shortNames(list), s = list.find(x => x.id === pickedStudent) || list[0];
+  if (!s) return `<div class="sc">${door('columns', '<h1>لا طلاب بعد</h1><p>أرسل أسماء طلابك، وتظهر هنا بعد موافقة الإدارة.</p>', go('اطلب إضافة طلاب', 'add'))}<div class="side">${head(`حلقة ${esc(me.ring)}`, 'طلابي')}</div></div>`;
+  const r = sync.rows.get(s.id) || {}, approved = new Set(data.reviews.filter(x => x.status === 'submitted').map(x => x.id)), marks = data.evaluations.filter(e => e.student_id === s.id && approved.has(e.review_id) && e.total != null), waiting = requests.find(q => q.status === 'pending' && q.student_id === s.id), now = levelOf(s.id)?.level;
+  return `<div class="sc">${door('columns', `<h1>${esc(s.full_name)}</h1>${period ? `<div class="seg" role="group" aria-label="مستوى الطالب، ${esc(period.name)}">${LEVELS.map(l => `<button data-a="level" data-v="${s.id}" data-k="${l.key}" ${pressed(now === l.key)} ${period.is_open ? '' : 'disabled'}>${l.label}</button>`).join('')}</div>` : ''}<dl>${SCORE_FIELDS.map(f => `<div><dt>${f.label}</dt><dd>${r[f.key] == null ? 'لم يُقيّم' : `${ar(r[f.key])} من ${ar(f.max)}`}</dd></div>`).join('')}<div><dt>متوسطه السابق</dt><dd>${marks.length ? `${ar((marks.reduce((n, e) => n + e.total, 0) / marks.length).toFixed(1).replace('.0', ''))} من ١٢` : 'لا يوجد بعد'}</dd></div></dl><div class="act" style="justify-content:center"><button class="btn x" data-a="toMonth" data-v="${s.id}">تقرير الفترة</button>${waiting ? '<button class="btn x" disabled>طلبه عند الإدارة</button>' : `<button class="btn x" data-a="leave" data-v="${s.id}">اطلب نقله</button>`}</div>`, sync.rows.has(s.id) ? go(!canEdit() ? 'اعرض درجاته' : complete(s) ? 'عدّل تقييمه' : 'قيّمه الآن', 'eval', s.id) : locked('خارج هذا الأسبوع'), { style: '--b:var(--gr);--sky:31%' })}
+  <div class="side">${head(`حلقة ${esc(me.ring)}`, students(list.length), `<div class="act" style="align-items:center;gap:20px">${key([['var(--gr)', 'تم تقييمه'], ['#fff', 'لم يُقيّم']])}<button class="btn" data-a="add">اطلب إضافة طالب</button></div>`)}<div class="wall ${list.length > 18 ? 'many' : ''}" style="--n:${columns(list.length)}">${list.map(x => arch('stud', x.id, complete(x) ? 'g' : 'w', names.get(x.id), [period ? levelLabel(levelOf(x.id)?.level) : complete(x) ? `${ar(scoreTotal(sync.rows.get(x.id)))} من ١٢` : 'لم يُقيّم'], { on: x.id === s.id, label: x.full_name })).join('')}</div></div></div>`;
+}
+function monthPage() {
+  const map = monthRows(), list = [...map.keys()].map(student), names = shortNames(list), s = list.find(x => x.id === pickedStudent) || list.find(x => !monthDone(map.get(x.id))) || list[0], written = list.filter(x => monthDone(map.get(x.id))).length;
+  const side = `<div class="side">${head(monthSelect(), !list.length ? 'لا طلاب في هذه الفترة' : written === list.length ? 'اكتملت كل التقارير' : `بقي ${students(list.length - written)}`, key([['var(--pu)', 'كُتب'], ['#fff', 'لم يُكتب']]))}<div class="wall ${list.length > 18 ? 'many' : ''}" style="--n:${columns(list.length)}">${list.map(x => arch('mon', x.id, monthDone(map.get(x.id)) ? 'pl' : 'w', names.get(x.id), [monthlyAbsent(map.get(x.id)) ? 'غائب' : monthDone(map.get(x.id)) ? 'كُتب' : 'لم يُكتب'], { on: x.id === s?.id, label: x.full_name })).join('')}</div></div>`;
+  if (!s) return `<div class="sc">${door('madinah', `<h1>${monthlyLabel(term, month)}</h1>`, locked('لا يوجد تقرير'))}${side}</div>`;
+  pickedStudent = s.id;
+  const row = map.get(s.id), edit = monthOpen(month), full = monthDone(row), line = (kind, title) => { const a = amountSummary(row[kind], kind); return `<div class="amt"><span>${title}</span><b>${esc(ar(a.text))}</b>${a.count ? `<small>${cnt(a.count, 'آية واحدة', 'آيتان', 'آيات', 'آية')}</small>` : ''}</div>`; };
+  return `<div class="sc">${door('madinah', `<h1>${esc(s.full_name)}</h1>${monthlyAbsent(row) ? '<p>مسجّل غائبًا في هذه الفترة.</p>' : line('memorization', 'ما حفظه') + line('revision', 'ما راجعه')}${row.note ? `<p>${esc(row.note)}</p>` : ''}`, go(!edit ? 'اعرض التقرير' : full ? 'عدّل التقرير' : 'اكتب التقرير', 'report', s.id), { style: '--b:var(--pu);--sky:40%' })}${side}</div>`;
+}
+
+// ---------- الإدارة ----------
+const TONE = [['#17866A', '#fff'], ['#F08468', '#2A0B04'], ['#5B56A6', '#fff'], ['#3DB8C8', '#04242D']];
+const REPORTS = [['التقييم الأسبوعي', 'check'], ['فارس الأسبوع', 'star'], ['تقرير الفترة', 'book']];
+const ringArch = (r, on) => arch('ring', r.username, `${r.approved ? 'g' : 'y'}${r.ring.length > 3 ? ' long' : ''}`, r.ring, [first(r.name), r.approved ? 'اعتمدت' : `${ar(r.done)} من ${ar(r.size)}`], { on, fill: r.approved ? null : r.size ? Math.round(r.done / r.size * 100) : 0, label: `حلقة ${r.ring}، ${r.name}، ${r.approved ? 'اعتمدت' : `${ar(r.done)} من ${ar(r.size)}`}` });
+const RINGKEY = key([['var(--gr)', 'اعتمدت'], ['var(--sa)', 'بدأت'], ['#fff', 'لم تبدأ']]);
+function todayPage() {
+  const late = school.filter(r => !r.approved), ok = school.length - late.length, wait = requests.filter(q => q.status === 'pending'), ringOf = u => school.find(r => r.username === u);
+  const what = q => `${{ add: 'إضافة', archive: q.reason === 'other_ring' ? 'نقل' : 'حذف', restore: 'استعادة' }[q.kind]} ${esc(q.student_name)}`;
+  const shown = wait.slice(0, 3);
+  return `<div class="sc">${door('door', `<h1>${late.length || wait.length ? 'يحتاج تدخلك' : 'لا شيء ينتظرك'}</h1><div>${late.length ? `<div class="row"><div><b>${rings(late.length)} لم تعتمد</b><small>${late.slice(0, 8).map(r => esc(r.ring)).join('، ')}${late.length > 8 ? '…' : ''}</small></div></div>` : ''}${shown.map(q => `<div class="row"><div><b>${what(q)}</b><small>حلقة ${esc(ringOf(q.teacher_username)?.ring)}، ${esc(ringOf(q.teacher_username)?.name)}</small></div><div class="act"><button class="btn s" data-a="accept" data-v="${q.id}" aria-label="قبول ${what(q)}" ${busy ? 'disabled' : ''}>قبول</button><button class="btn s x" data-a="reject" data-v="${q.id}" aria-label="رفض ${what(q)}" ${busy ? 'disabled' : ''}>رفض</button></div></div>`).join('')}${wait.length > 3 ? `<div class="row"><div><small>و${cnt(wait.length - 3, 'طلب آخر', 'طلبان آخران', 'طلبات أخرى', 'طلبًا آخر')} بعدها</small></div></div>` : ''}</div>`, late.length ? go('اعرض الحلقات المتأخرة', 'late') : done('اعتمدت كل الحلقات'))}
+  <div class="side">${head(weekSelect(), !school.length ? 'لا توجد حلقات بعد' : !late.length ? 'اعتمدت كل الحلقات' : ok ? `${rings(ok)} اعتمدت، و${rings(late.length)} تنتظر` : 'لم تعتمد أي حلقة بعد', RINGKEY)}<div class="wall ${school.length > 20 ? 'many' : ''}" style="--n:${school.length > 18 ? 10 : 9}">${school.map(r => ringArch(r)).join('')}</div>
+  <div class="bases three">${[[ok, `من ${ar(school.length)} حلقة`], [school.filter(r => r.knight).length, 'فارسًا'], [school.filter(r => r.monthTotal && r.monthDone === r.monthTotal).length, `من ${ar(school.length)} حلقة`]].map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}"><span>${i(REPORTS[k][1])}${REPORTS[k][0]}</span>${x[0] ? `<b>${ar(x[0])}</b> <small>${x[1]}</small>` : "<b>لم يبدأ</b>"}</button>`).join('')}</div></div></div>`;
+}
+const FILTERS = { all: ['الكل', () => true], ok: ['اعتمدت', r => r.approved], go: ['بدأت', r => !r.approved && r.done > 0], no: ['لم تبدأ', r => !r.approved && !r.done] };
+const LATE = r => !r.approved;
+function ringsPage() {
+  const list = school.filter(filter === 'late' ? LATE : FILTERS[filter][1]), r = list.find(x => x.username === ringId) || list[0] || school[0], seen = look.teachers.find(t => t.teacher_username === r?.username);
+  if (!r) return `<div class="full">${head('الحلقات', 'لا توجد حلقات بعد')}</div>`;
+  return `<div class="sc">${door('zayed', `<h1>حلقة ${esc(r.ring)}</h1><p>${esc(r.name)}</p><dl><div><dt>تم تقييمهم</dt><dd>${ar(r.done)} من ${ar(r.size)}</dd></div><div><dt>المتوسط</dt><dd>${r.average == null ? 'لا يوجد بعد' : `${ar(r.average.toFixed(1))} من ١٢`}</dd></div><div><dt>الفارس</dt><dd>${esc(r.knight || 'لم يُختر')}</dd></div><div><dt>${monthlyLabel(term, month)}</dt><dd>${ar(r.monthDone)} من ${ar(r.monthTotal)}</dd></div><div><dt>الشكل الذي يستخدمه</dt><dd>${seen?.look === 'new' ? 'الجديد' : 'الحالي'}</dd></div></dl>`, go('اعرض طلابها', 'roster', r.username))}
+  <div class="side">${head(weekSelect(), filter === 'all' ? rings(school.length) : list.length ? `${rings(list.length)} ${filter === 'late' ? 'لم تعتمد' : ''}` : 'لا توجد حلقات', `<div class="seg" role="group" aria-label="تصفية الحلقات">${Object.entries(FILTERS).map(([k, v]) => `<button data-a="filter" data-v="${k}" ${pressed(filter === k)}>${v[0]}</button>`).join('')}</div>`)}<div class="wall ${list.length > 21 ? 'many' : ''}" style="--n:${list.length > 18 ? 7 : 6};${list.length > 21 ? '' : 'grid-template-rows:repeat(3,1fr)'}">${list.map(x => ringArch(x, x.username === r.username)).join('')}</div></div></div>`;
+}
+function reportsPage() {
+  const c = TONE[report], sum = k => school.reduce((n, r) => n + r[k], 0), of = r => report === 0 ? [r.done, r.size] : report === 1 ? [r.knight ? 1 : 0, 1] : [r.monthDone, r.monthTotal];
+  const total = report === 0 ? `${ar(sum('done'))} من ${students(sum('size'))}` : report === 1 ? cnt(school.filter(r => r.knight).length, 'فارس واحد', 'فارسان', 'فرسان', 'فارسًا') : `${ar(sum('monthDone'))} من ${students(sum('monthTotal'))}`;
+  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><p><a href="../">خيركم والمستويات والتقارير التفصيلية في الشكل الحالي</a></p>`, go('اطبع التقرير', 'print'), { style: `--b:${c[0]};--bt:${c[1]}` })}
+  <div class="side">${head(report === 2 ? monthSelect() : weekSelect(), REPORTS[report][0], `<h2>${total}</h2>`)}<div class="rep" tabindex="0" aria-label="جدول التقرير"><table style="--c:${c[0]}"><thead><tr><th>الحلقة</th><th>المعلم</th>${report === 1 ? '<th>الفارس</th>' : `<th style="width:38%">الإنجاز</th><th>العدد</th>${report === 0 ? '<th>المتوسط</th>' : ''}`}</tr></thead><tbody>${school.map(r => { const [a, b] = of(r); return `<tr><td><b>${esc(r.ring)}</b></td><td>${esc(r.name)}</td>${report === 1 ? `<td>${esc(r.knight || 'لم يُختر بعد')}</td>` : `<td><i style="--v:${b ? a / b * 100 : 0}%"></i></td><td>${ar(a)} من ${ar(b)}</td>${report === 0 ? `<td>${r.average == null ? '–' : ar(r.average.toFixed(1))}</td>` : ''}`}</tr>`; }).join('')}</tbody></table></div></div></div>`;
+}
+function settingsPage() {
+  const from = moveFrom || school[0]?.username, option = (r, on) => `<option value="${r.username}" ${on ? 'selected' : ''}>${esc(r.ring)}، ${esc(r.name)}</option>`, guest = u => look.teachers.find(t => t.teacher_username === u) || {}, invited = look.teachers.filter(t => t.invited).length;
+  const sw = (id, title, text, on, color) => `<button class="sw" role="switch" aria-checked="${on}" data-a="${id}" style="--c:${color}" ${busy ? 'disabled' : ''}><span>${title}<small>${text}</small></span><i></i></button>`;
+  return `<div class="sc">${door('cairo', `<h1>انقل طالبًا</h1><label>من حلقة<select name="from" id="moveFrom">${school.map(r => option(r, r.username === from)).join('')}</select></label><label>الطالب<select name="student">${movers.map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join('') || '<option value="">لا طلاب في هذه الحلقة</option>'}</select></label><label>إلى حلقة<select name="to"><option value="">اختر الحلقة</option>${school.filter(r => r.username !== from).map(r => option(r, false)).join('')}</select></label>`, go('انقل الطالب', '', '', busy || !movers.length ? 'disabled' : ''), { form: 'tf' })}
+  <div class="side">${head('الإعدادات', 'ما المفتوح للمعلمين الآن؟', `${look.audience === 'invited' ? `<span class="sv">${invited ? `${cnt(invited, 'معلم مدعو', 'معلمان مدعوان', 'معلمين مدعوين', 'معلمًا مدعوًا')}` : 'لم تدعُ أحدًا بعد'}</span>` : ''}<a class="btn l" href="../">الحسابات والدعم الفني</a>`)}<div class="sws three">${sw('weekOpen', weekTitle(week), isOpen(week) ? 'مفتوح للتقييم' : 'مغلق', isOpen(week), 'var(--gr)')}${sw('monthOpen', monthlyLabel(term, month), monthOpen(month) ? 'تقريرها مفتوح' : 'تقريرها مغلق', monthOpen(month), 'var(--pu)')}<div class="sw aud"><span>تجربة الشكل الجديد</span><div class="seg" role="group" aria-label="لمن تُفتح تجربة الشكل الجديد">${[['none', 'مغلقة'], ['invited', 'لمن أختارهم'], ['all', 'للجميع']].map(([v, t]) => `<button data-a="audience" data-v="${v}" ${pressed(look.audience === v)} ${busy ? 'disabled' : ''}>${t}</button>`).join('')}</div></div></div>
+  <div class="rep" tabindex="0" aria-label="آراء المعلمين في الشكل الجديد"><table><thead><tr><th>المعلم</th><th>الحلقة</th><th>التجربة</th><th>يستخدم الآن</th><th>رأيه</th><th style="width:28%">ملاحظته</th></tr></thead><tbody>${[...school].sort((a, b) => !!guest(b.username).invited - !!guest(a.username).invited).map(r => { const t = guest(r.username); return `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.ring)}</td><td><button class="btn s ${t.invited ? '' : 'x'}" data-a="invite" data-v="${r.username}" ${pressed(t.invited)} aria-label="${t.invited ? 'ألغِ دعوة' : 'ادعُ'} ${esc(r.name)}" ${busy ? 'disabled' : ''}>${t.invited ? i('check') + 'مدعو' : 'ادعُه'}</button></td><td>${t.tried_at ? t.look === 'new' ? 'الجديد' : 'الحالي' : 'لم يجرّب'}</td><td>${RATING[t.rating] || '–'}</td><td><small>${esc(t.note || '–')}</small></td></tr>`; }).join('')}</tbody></table></div></div></div>`;
+}
+const PAGES = { week: weekPage, studs: studentsPage, month: monthPage, today: todayPage, rings: ringsPage, reps: reportsPage, set: settingsPage };
+
+// ---------- الدخول والاختيار ----------
+function login(message = '') {
+  const parts = [['#17866A', '#fff', 'zayed', 'التقييم الأسبوعي', 76, '50%', 'أقواس جامع الشيخ زايد'], ['#F08468', '#2A0B04', 'cairo', 'فارس الأسبوع', 88, '58%', 'مآذن القاهرة'], ['#5B56A6', '#fff', 'madinah', 'التقرير الشهري', 79, '50%', 'مظلات المسجد النبوي'], ['#FFD05C', '#33240A', 'columns', 'التكريم الفصلي', 64, '50%', 'أعمدة مسجد حجرية']];
+  $('#root').innerHTML = `<main class="rw"><form class="door ogee" id="login" novalidate><img class="sky" src="${P.door}" alt=""><div class="lg"><img class="sch" src="${SCHOOL}" alt="مدارس الأندلس الأهلية"><h1>تسجيل الدخول</h1><div id="bad" role="alert">${message ? `<p class="bad">${esc(message)}</p>` : ''}</div><label>اسم المستخدم<input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next"></label><label class="pw">كلمة المرور<input id="pass" name="password" type="password" autocomplete="current-password" enterkeyhint="go"><button type="button" data-a="peek" aria-label="إظهار كلمة المرور" aria-pressed="false">${i('eye')}</button></label><div class="two"><a href="../#recover">نسيت كلمة المرور؟</a><a href="../">أول مرة؟ فعّل حسابك</a></div></div><button class="go" id="enter">دخول</button></form>
+  <section class="arc" aria-label="أقسام المنصة">${parts.map(p => `<figure class="ogee" style="--h:${p[4]}%;--c:${p[0]};--t:${p[1]};--p:${p[5]}"><img src="${P[p[2]]}" alt="${p[6]}"><figcaption>${p[3]}</figcaption></figure>`).join('')}<img class="mu" src="${P.mushaf}" alt="مصحف مفتوح على حامل خشبي"></section>
+  <section class="wel"><img class="logo" src="${LOGO}" alt="شعار يسرناه">${ayah}<p>لمتابعة حفظ القرآن ومراجعته، وتقييم تقدّم الطلاب وتكريمهم</p></section></main>`;
+}
+function choose() {
+  const side = (cls, img, title, shot, alt, text, base) => `<section class="door ogee ${cls}">${img ? `<img class="sky" src="${img}" alt="">` : ''}<div class="in"><h1>${title}</h1><img class="shot" src="${shot}" alt="${alt}"><p>${text}</p></div>${base}</section>`;
+  $('#root').innerHTML = `<main class="rw ch">${side('new', P.door, 'الشكل الجديد', P['new-look'], 'صورة من لوحة المعلم في الشكل الجديد', 'خطوات الأسبوع كلها في صفحة واحدة', go('جرّب الشكل الجديد', 'look', 'new', 'style="--b:var(--gr)"'))}${side('old', '', 'الشكل الحالي', P['old-look'], 'صورة من المنصة بشكلها الحالي', 'نفس الشاشات التي اعتدت عليها', go('ادخل بالشكل الحالي', 'look', 'old'))}
+  <section class="wel"><img class="logo" src="${LOGO}" alt="شعار يسرناه"><h1>أهلًا أ. ${esc(first(me.name))}، بأي شكل تحب أن تعمل؟</h1><p>طلابك ودرجاتك واحدة في الشكلين، وترجع لأيهما في أي وقت.</p><label class="rem"><input type="checkbox" id="keep">تذكّر اختياري</label></section></main>`;
+}
+const wait = (text, retry = false) => { $('#root').innerHTML = `<section class="wait"><img src="${LOGO}" alt="شعار يسرناه"><p role="${retry ? 'alert' : 'status'}">${esc(text)}</p>${retry ? `<div class="act"><button class="btn" data-a="retry">أعد المحاولة</button><a class="btn l" href="${OLD}">افتح الشكل الحالي</a></div>` : ''}</section>`; };
+
+function render() {
+  if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
+  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.wall.many'].map(q => $(q)?.scrollTop || 0);
+  $('#root').innerHTML = `<div class="app">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
+  ['#sheet', '.rep', '.wall.many'].forEach((q, k) => { if ($(q)) $(q).scrollTop = scroll[k]; });
+  if (tag) [...document.querySelectorAll(`#root [data-a="${tag.a}"]`)].find(b => b.dataset.v === tag.v && b.dataset.k === tag.k && (b.dataset.p === tag.p || tag.k?.startsWith('bonus')))?.focus({ preventScroll: true });
+}
+
+// ---------- البيانات ----------
+function openWeek(value) {
+  sync?.flush(); sync?.close(); week = value; cur = null;
+  // The same key as before: marks typed offline on this device are never lost between versions.
+  const own = createWeekSync({ api, teacher: me.username, term: term.id, week, storage: localStorage, key: `yassarnahu-term2:${me.id}:${term.id}:${week}`, onChange: () => { if (sync === own) changed(); } });
+  sync = own; own.open(data);
+}
+let asking = false;
+async function changed() {
+  render();
+  if (sync.state !== 'conflict' || asking) return;
+  asking = true; const own = sync, names = new Map(data.students.map(s => [s.id, s.full_name]));
+  const mine = await confirm('تغيّرت درجات من جهاز آخر', `</p><div class="cf">${own.conflicts.map(c => `<div><b>${esc(names.get(c.student_id))}</b>، ${FIELD_NAMES[c.key]}<br><small>هنا ${c.mine == null ? 'بلا درجة' : ar(c.mine)}، وفي الجهاز الآخر ${c.theirs == null ? 'بلا درجة' : ar(c.theirs)}</small></div>`).join('')}</div><p>`, 'اعتمد درجات هذا الجهاز', 'اعتمد الجهاز الآخر');
+  asking = false; own.resolve(mine);
+}
+async function loadTeacher() {
+  const [context, reportData, periods, sent, next, moved, rules] = await Promise.all([api.context(me.username, term.id), api.monthly(me.username, term.id, month), api.levelPeriods(term.id), api.rosterRequests(),
+    isPeriodTwo(term, month) ? api.memorizationContinuations(me.username, term.id) : {}, api.classChanges(), api.rosterExceptions()]);
+  const now = today(), open = periods.filter(p => p.is_open), chosen = open.find(p => p.starts_on <= now && p.ends_on >= now) || open.at(-1) || null;
+  return { next, moved, rules, context, reportData, chosen, sheet: chosen ? await api.levelSheet(me.username, chosen.id) : null, sent };
+}
+function takeTeacher(next) { starts = new Map(Object.entries(next.next || {})); changes = next.moved; exceptions = next.rules; data = next.context; monthly = next.reportData; period = next.chosen; level = next.sheet; requests = next.sent; }
+async function loadSchool() { const [rows, sent, teachers, audience] = await Promise.all([api.schoolWeek(term.id, week, month), api.rosterRequests(), api.lookTeachers(), api.lookAudience()]); return { rows, sent, look: { audience, teachers } }; }
+function takeSchool(next) { school = next.rows; requests = next.sent; look = next.look; }
+async function loadMovers() { const id = moveFrom || school[0]?.username; movers = id ? await api.ringStudents(id) : []; }
+async function load() {
+  const turn = ++ticket;
+  term = await api.term();
+  if (!term) throw new Error('لم تُجهّز الإدارة الترم الدراسي بعد.');
+  weeks = termWeeks(term); months = reportMonths(term);
+  [states, monthStates] = await Promise.all([api.weekStates(term.id), api.monthStates(term.id)]);
+  if (!weeks.includes(week)) week = weeks.filter(w => w <= today()).at(-1) || weeks[0];
+  if (!months.includes(month)) month = months.filter(m => m <= today()).at(-1) || months[0];
+  const next = me.role === 'teacher' ? await loadTeacher() : await loadSchool(); if (turn !== ticket) return;
+  if (me.role === 'teacher') { takeTeacher(next); openWeek(week); } else takeSchool(next);
+  view ||= NAV[me.role][0][0];
+  render();
+}
+const chosenHere = () => { try { return sessionStorage.getItem('yassarnahu-look-new') === me.id; } catch { return false; } };
+const setChosen = on => { try { on ? sessionStorage.setItem('yassarnahu-look-new', me.id) : sessionStorage.removeItem('yassarnahu-look-new'); } catch { /* storage blocked */ } };
+async function enter(account) {
+  if (account.role === 'none') return location.assign('../'); // report viewers and unlinked accounts belong to the current look
+  me = account; view = ''; sub = ''; week = ''; month = '';
+  if (me.role === 'teacher') {
+    const memory = rememberedLook(me.id), allowed = await api.lookAllowed();
+    if (!allowed || memory === 'old') return location.assign(OLD);
+    if (memory !== 'new' && !chosenHere()) return choose();
+  }
+  wait('جارٍ الفتح…'); await load();
+}
+// عند العودة للصفحة: أحدث حالة محفوظة، دون المساس بما لم يُرسل بعد.
+async function refresh() {
+  if (!me || !term || !view || busy) return;
+  const turn = ticket, at = [week, month].join();
+  try {
+    const [nextStates, nextMonths] = await Promise.all([api.weekStates(term.id), api.monthStates(term.id)]);
+    if (me.role === 'teacher' && sync.dirty) await sync.flush();
+    const next = me.role === 'teacher' ? await loadTeacher() : await loadSchool();
+    if (turn !== ticket || at !== [week, month].join() || busy) return;
+    states = nextStates; monthStates = nextMonths;
+    if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); }
+  } catch (error) { if (expired(error)) signedOut(); }
+}
+function reset() { sync?.close(); sync = null; me = null; data = null; view = ''; sub = ''; ticket++; clear(); }
+function signedOut() { if (!me) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
+async function guarded(work) {
+  if (busy) return false; busy = true; render(); let ok = false;
+  try { await work(); ok = true; } catch (error) { if (expired(error)) signedOut(); else if (error.code !== 'conflict') toast(errorText(error)); }
+  finally { busy = false; render(); }
+  return ok;
+}
+const open = (next, page = '') => { clear(); view = next; sub = page; render(); scrollTo(0, 0); };
+
+// The report itself is written in the platform's own editor (monthly-editor.mjs), with the same rules in every period.
+async function sendReport(rows) {
+  try { await api.saveMonthly({ p_teacher: me.username, p_term: term.id, p_month: month, p_rows: rows, p_version: monthly.report?.version || 0 }); }
+  catch (error) { if (expired(error)) signedOut(); else monthly = await api.monthly(me.username, term.id, month).catch(() => monthly); throw new Error(errorText(error)); }
+  monthly = await api.monthly(me.username, term.id, month);
+}
+function openReport(id) {
+  const scope = month, map = monthRows(), list = [...map.keys()].map(student), saved = sid => monthly.entries.some(e => e.student_id === sid) && monthDone(monthRows().get(sid));
+  openMonthlyEditor({
+    students: list, index: list.findIndex(s => s.id === id), saved, options: monthOptions(), canEdit: monthOpen(month), periodLabel: monthlyLabel(term, month), continuation: sid => starts.get(sid) || null,
+    // A new third-period row begins from the student's last recorded point.
+    getRow: sid => { const row = monthRows().get(sid), start = starts.get(sid); return start && start.state !== 'choose' && !monthlyAbsent(row) && needsStart(row.memorization) ? { ...row, memorization: startMemorization(start) } : row; },
+    onSave: async (sid, row, { applyRevisionToAll } = {}) => {
+      if (scope !== month) throw new Error('تغيّرت الفترة المعروضة. أغلق النافذة وأعد المحاولة.');
+      const rows = monthRows(); rows.set(sid, row);
+      await sendReport(monthlyStudentPayload(rows.values(), monthly.entries, sid, monthOptions()));
+      toast(`حُفظ تقرير ${student(sid).full_name}`); render();
+      if (applyRevisionToAll) await spreadRevision(sid, row.revision);
+    },
+    onClosed: () => { const next = [...monthRows()].find(([, r]) => !monthDone(r)); if (monthDone(monthRows().get(pickedStudent) || {}) && next) pickedStudent = next[0]; render(); },
+  });
+}
+async function spreadRevision(source, revision) {
+  const rows = monthRows(), targets = [...rows].filter(([id, r]) => id !== source && !monthlyAbsent(r) && !r.revision.none);
+  if (!targets.length) return toast('لا يوجد طلاب آخرون حاضرون لتطبيق السور عليهم');
+  const other = targets.filter(([, r]) => r.revision.surahs?.length && JSON.stringify(r.revision.surahs) !== JSON.stringify(revision.surahs)).length;
+  if (!await confirm('تطبيق السور على باقي الطلاب؟', `تُسجَّل نفس سور المراجعة لـ ${students(targets.length)}.${other ? ` منهم ${students(other)} لهم سور مختلفة وستُستبدل.` : ''} لا يتغيّر الغائبون ولا من اخترت لهم «لا توجد مراجعة».`, 'طبّق على الجميع')) return;
+  for (const [id, r] of targets) rows.set(id, { ...r, revision: structuredClone(revision) });
+  try { await sendReport([...rows.values()]); toast(`طُبّقت السور على ${students(targets.length)}`); } catch (error) { toast(error.message); }
+  render();
+}
+async function decide(id, approve) {
+  const q = requests.find(x => x.id === id); let choice = {}, note = '';
+  if (approve && q.reason === 'other_ring') {
+    const answer = await ask(`<h2>إلى أي حلقة ينتقل ${esc(q.student_name)}؟</h2><label>الحلقة<select name="to"><option value="">اختر الحلقة</option>${school.filter(r => r.username !== q.teacher_username).map(r => `<option value="${r.username}">${esc(r.ring)}، ${esc(r.name)}</option>`).join('')}</select></label><div class="act" style="margin-top:18px;flex-wrap:wrap"><button class="btn" value="yes">انقله</button><button class="btn x" value="only">احذفه من حلقته فقط</button><button class="btn x" value="no">رجوع</button></div>`, { need: (f, value) => value === 'only' || f.to ? '' : 'اختر الحلقة التي ينتقل إليها.' });
+    if (!answer.value) return; choice = answer.value === 'only' ? { archiveOnly: true } : { transferTo: answer.to };
+  } else if (!approve) { const answer = await ask(`<h2>رفض طلب ${esc(q.student_name)}؟</h2><label>السبب، ويظهر للمعلم<textarea name="note" rows="2" maxlength="500"></textarea></label>${buttons('ارفض الطلب')}`); if (!answer.value) return; note = answer.note || ''; }
+  await guarded(async () => { await api.decideRosterRequest(id, approve, note, choice); takeSchool(await loadSchool()); toast(approve ? 'قُبل الطلب' : 'رُفض الطلب'); });
+}
+
+const ACTIONS = {
+  go(v) { if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') loadMovers().then(render, error => toast(errorText(error))); },
+  undo() { const back = undo; clear(); back?.(); }, retry() { start(); },
+  look(v) { const keep = $('#keep').checked; rememberLook(me.id, keep ? v : null); setChosen(v === 'new'); api.saveLook(v).catch(() => {}); if (v === 'old') return location.assign(OLD); wait('جارٍ الفتح…'); load().catch(error => wait(errorText(error), true)); },
+  async swap() {
+    rating = 0;
+    const answer = await ask(`<h2>ما رأيك في الشكل الجديد؟</h2><div class="seg" role="group" aria-label="رأيك">${[[3, 'أعجبني'], [2, 'مقبول'], [1, 'لم يعجبني']].map(([v, t]) => `<button type="button" data-a="rate" data-v="${v}" aria-pressed="false">${t}</button>`).join('')}</div><label style="margin-top:14px">ملاحظتك، إن وُجدت<textarea name="note" rows="3" maxlength="500"></textarea></label><div class="act" style="margin-top:16px;flex-wrap:wrap"><button class="btn" value="send">أرسل رأيي</button><button class="btn x" value="old">ارجع للشكل الحالي</button><button class="btn x" value="no">إغلاق</button></div>`, { need: (f, value) => rating || f.note.trim() || value === 'old' ? '' : 'اختر رأيك أو اكتب ملاحظة.' });
+    if (!answer.value) return;
+    const has = rating || answer.note.trim();
+    if (answer.value === 'old') { await sync.flush(); if (sync.dirty && !await confirm('لديك درجات لم تُرسل', 'ستبقى محفوظة على هذا الجهاز، وتُرسل عندما تفتح الشكل الجديد مرة أخرى.', 'انتقل الآن', 'ابقَ هنا')) return; await api.saveLook('old', rating || null, has ? answer.note : null).catch(() => {}); rememberLook(me.id, null); setChosen(false); return location.assign(OLD); }
+    await guarded(async () => { await api.saveLook('new', rating || null, answer.note); toast('وصل رأيك إلى الإدارة، شكرًا لك'); });
+  },
+  rate(v) { rating = +v; document.querySelectorAll('#dlg [data-a=rate]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); },
+  // المعلم
+  eval(v) { clear(); cur = v || roster().find(s => !complete(s))?.id || null; open('week', 'eval'); if (cur) document.getElementById(`r${cur}`)?.scrollIntoView({ block: 'center' }); },
+  pt(v, k, b) { cur = v; sync.edit(v, { [k]: +b.dataset.p }); },
+  full() {
+    const rest = roster().filter(s => !complete(s)), old = rest.map(s => ({ ...sync.rows.get(s.id) })), all = Object.fromEntries(SCORE_FIELDS.map(f => [f.key, f.max]));
+    const many = rows => { quiet = true; for (const { student_id, ...marks } of rows) sync.edit(student_id, marks); quiet = false; render(); };
+    cur = null; many(rest.map(s => ({ student_id: s.id, ...all }))); toast('سُجلت الدرجة الكاملة للباقين', () => many(old));
+  },
+  back() { sync.flush(); open('week'); }, knight() { open('week', 'knight'); },
+  approve() { const before = sync.approved; return guarded(async () => { await sync.submit(); data = await api.context(me.username, term.id); sub = ''; toast(before ? 'حُفظت التعديلات' : 'اعتُمد الأسبوع ووصلت النتائج إلى الإدارة'); }); },
+  async discard() { if (await confirm('تراجع عن التعديلات؟', 'ترجع الدرجات كما هي محفوظة عند الإدارة.', 'نعم، تراجع')) sync.discard(); },
+  pick(v) { if (!canEdit()) return; return guarded(async () => { await sync.saveKnight(v); data = await api.context(me.username, term.id); sub = ''; toast(`${student(v).full_name} فارس الأسبوع`); }); },
+  stud(v) { pickedStudent = v; if (view === 'studs' && !sub) render(); else open('studs'); }, mon(v) { pickedStudent = v; render(); }, report(v) { openReport(v); }, toMonth(v) { pickedStudent = v; open('month'); },
+  async level(v, k) {
+    if (levelOf(v)?.level === k) return; let note = '';
+    if (k === 'struggling') { const answer = await ask(`<h2>ما سبب تعثر ${esc(student(v).full_name)}؟</h2><label>السبب<textarea name="note" rows="2" maxlength="300">${esc(levelOf(v)?.note)}</textarea></label>${buttons('احفظ المستوى')}`, { need: f => f.note.trim() ? '' : 'اكتب سبب التعثر.' }); if (!answer.value) return; note = answer.note.trim(); }
+    await guarded(async () => {
+      try { await api.saveStudentLevels({ p_teacher: me.username, p_period: period.id, p_rows: [{ student_id: v, level: k, note }], p_version: level.sheet?.version || 0 }); toast(`مستوى ${student(v).full_name}: ${levelLabel(k)}`); }
+      finally { level = await api.levelSheet(me.username, period.id); }
+    });
+  },
+  async add() {
+    const answer = await ask(`<h2>إضافة طلاب إلى حلقة ${esc(me.ring)}</h2><label>اكتب كل اسم في سطر<textarea name="names" rows="4"></textarea></label>${buttons('أرسل الطلب')}`, { need: f => f.names.trim() ? '' : 'اكتب اسم طالب واحد على الأقل.' });
+    if (!answer.value) return; const list = answer.names.split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+    await guarded(async () => { await api.requestRosterAdditions(list.map(full_name => ({ full_name })), me.username); requests = await api.rosterRequests(); toast('وصل الطلب إلى الإدارة'); });
+  },
+  async leave(v) {
+    const s = student(v), answer = await ask(`<h2>لماذا يخرج ${esc(s.full_name)} من حلقتك؟</h2><label>السبب<select name="reason">${REASONS.map(r => `<option value="${r[0]}">${r[1]}</option>`).join('')}</select></label><label style="margin-top:12px">ملاحظة للإدارة<textarea name="note" rows="2" maxlength="300"></textarea></label>${buttons('أرسل الطلب')}`, { need: f => f.reason === 'other' && !f.note.trim() ? 'اكتب السبب في الملاحظة.' : '' });
+    if (!answer.value) return;
+    await guarded(async () => { await api.requestRosterStatus(v, false, answer.reason, answer.note.trim()); requests = await api.rosterRequests(); toast('وصل الطلب إلى الإدارة'); });
+  },
+  // الإدارة
+  ring(v) { ringId = v; if (view === 'rings') return render(); filter = 'all'; open('rings'); }, filter(v) { filter = v; render(); }, late() { filter = 'late'; ringId = ''; open('rings'); },
+  rep(v) { report = +v; if (view === 'reps') render(); else open('reps'); }, print() { print(); },
+  async roster(v) { const r = school.find(x => x.username === v); try { const list = await api.ringStudents(v); await ask(`<h2>طلاب حلقة ${esc(r.ring)}</h2><div class="cf">${list.map((s, k) => `<div>${ar(k + 1)}. ${esc(s.full_name)}</div>`).join('') || 'لا طلاب في هذه الحلقة'}</div><div class="act"><button class="btn x" value="no">إغلاق</button></div>`); } catch (error) { toast(errorText(error)); } },
+  accept(v) { return decide(v, true); }, reject(v) { return decide(v, false); },
+  async weekOpen() { const to = !isOpen(week); if (!to && !await confirm(`إغلاق ${weekTitle(week)}؟`, 'لن يستطيع المعلمون تعديل تقييم هذا الأسبوع حتى تفتحه من جديد.', 'أغلق الأسبوع')) return; await guarded(async () => { await api.setWeekOpen(term.id, week, to); states = await api.weekStates(term.id); toast(to ? 'فُتح الأسبوع للمعلمين' : 'أُغلق الأسبوع'); }); },
+  async monthOpen() { const to = !monthOpen(month), name = monthlyLabel(term, month); if (!to && !await confirm(`إغلاق تقرير ${name}؟`, 'لن يستطيع المعلمون كتابة تقارير هذه الفترة حتى تفتحها من جديد.', 'أغلق التقرير')) return; await guarded(async () => { await api.setMonthOpen(term.id, month, to); monthStates = await api.monthStates(term.id); toast(to ? 'فُتح التقرير للمعلمين' : 'أُغلق التقرير'); }); },
+  async audience(v) {
+    if (v === look.audience) return;
+    if (v === 'none' && !await confirm('إغلاق تجربة الشكل الجديد؟', 'يدخل كل المعلمين إلى الشكل الحالي، ولا يتأثر أي شيء حفظوه.', 'أغلق التجربة')) return;
+    if (v === 'all' && !await confirm('فتح التجربة لكل المعلمين؟', `تظهر صفحة الاختيار لكل معلمي ${rings(school.length)} عند دخولهم.`, 'افتحها للجميع')) return;
+    await guarded(async () => { await api.setLookAudience(v); look.audience = await api.lookAudience(); toast({ none: 'أُغلقت التجربة', invited: 'التجربة الآن لمن تدعوهم فقط', all: 'فُتحت التجربة لكل المعلمين' }[v]); });
+  },
+  invite(v) { const to = !look.teachers.find(t => t.teacher_username === v)?.invited, r = school.find(x => x.username === v); return guarded(async () => { await api.inviteToLook(v, to); look.teachers = await api.lookTeachers(); toast(to ? `دُعي ${r.name} إلى التجربة` : `أُلغيت دعوة ${r.name}`); }); },
+  peek(_, __, button) { const input = $('#pass'), show = input.type === 'password'; input.type = show ? 'text' : 'password'; button.setAttribute('aria-pressed', show); button.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'); },
+  async logout() {
+    await sync?.flush();
+    if (sync?.dirty && !await confirm('لديك درجات لم تُرسل', 'ستبقى محفوظة على هذا الجهاز، وتُرسل عندما تدخل منه بحسابك مرة أخرى.', 'اخرج', 'ابقَ هنا')) return;
+    setChosen(false); reset(); await api.logout(); login();
+  },
+};
+document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
+document.addEventListener('change', async event => {
+  const { id, value } = event.target;
+  try {
+    if (id === 'week') { if (me.role === 'teacher') { openWeek(value); render(); } else { week = value; await load(); } }
+    else if (id === 'month') { month = value; pickedStudent = ''; await load(); }
+    else if (id === 'moveFrom') { moveFrom = value; await loadMovers(); render(); }
+  } catch (error) { if (expired(error)) signedOut(); else wait(errorText(error), true); }
+});
+document.addEventListener('input', event => {
+  if (event.target.id !== 'q') return;
+  const q = event.target.value.trim().toLowerCase(), list = (me.role === 'teacher' ? active().map(s => ['stud', s.id, s.full_name]) : school.map(r => ['ring', r.username, `${r.name}، ${r.ring}`])).filter(x => x[2].toLowerCase().includes(q)).slice(0, 6);
+  $('#res').innerHTML = q ? `<div class="res">${list.map(x => `<button data-a="${x[0]}" data-v="${esc(x[1])}">${esc(x[2])}</button>`).join('') || '<p>لا توجد نتيجة</p>'}</div>` : '';
+});
+document.addEventListener('submit', async event => {
+  const form = event.target; if (!['login', 'tf'].includes(form.id)) return; // dialogs handle their own forms
+  event.preventDefault(); if (busy) return;
+  if (form.id === 'tf') {
+    const { student: id, to } = Object.fromEntries(new FormData(form)), s = movers.find(x => x.id === id), target = school.find(r => r.username === to);
+    if (!target) return toast('اختر الحلقة التي ينتقل إليها الطالب');
+    if (!await confirm(`نقل ${esc(s.full_name)}؟`, `ينتقل إلى حلقة ${esc(target.ring)} مع ${esc(target.name)}، وتبقى درجاته السابقة محفوظة.`, 'انقل الطالب')) return;
+    return guarded(async () => { await api.manageStudent({ p_id: s.id, p_name: s.full_name, p_teacher: to, p_active: true }); takeSchool(await loadSchool()); await loadMovers(); toast(`انتقل ${s.full_name} إلى حلقة ${target.ring}`); });
+  }
+  const user = $('#user').value.trim(), pass = $('#pass').value, bad = text => { $('#bad').innerHTML = `<p class="bad">${esc(text)}</p>`; };
+  if (!user || !pass) return bad('اكتب اسم المستخدم وكلمة المرور.');
+  busy = true; $('#enter').disabled = true; $('#enter').textContent = 'جارٍ الدخول…'; $('#bad').innerHTML = '';
+  let account; try { account = await api.login(user, pass); } catch (error) { bad(errorText(error)); }
+  busy = false; if (!account) { $('#enter').disabled = false; $('#enter').textContent = 'دخول'; $('#pass').focus(); return; }
+  try { await enter(account); } catch (error) { wait(errorText(error), true); }
+});
+addEventListener('online', () => sync?.flush());
+addEventListener('pagehide', () => sync?.flush());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); else sync?.flush(); });
+
+async function start() {
+  const config = window.YASSARNAHU_TERM2 || {};
+  $('#trial').hidden = config.trial !== true;
+  if (!config.supabaseUrl) return wait('قاعدة بيانات التجربة لم تُربط بعد.');
+  try { api ??= createApi(window.supabase.createClient, config); api.listening ??= (api.onSignedOut(signedOut), true); const account = await api.account(); if (account) await enter(account); else login(); }
+  catch (error) { if (expired(error)) { await api?.logout(); login(); } else wait(errorText(error), true); }
+}
+start();
