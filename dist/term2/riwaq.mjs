@@ -19,7 +19,8 @@ const $ = query => document.querySelector(query);
 const ar = value => String(value).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫');
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const i = name => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
-Object.assign(ICONS, { cal: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5M9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6' });
+Object.assign(ICONS, { cal: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5M9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+  user: 'M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7', cup: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 14v6M8 20h8', inbox: 'M4 13 7 5h10l3 8v6H4zM4 13h5l1 3h4l1-3h5', box: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4', alert: 'M12 4 2.500 20h19zM12 10v5M12 17.500v.2' });
 const cnt = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : `${ar(n)} ${n >= 3 && n <= 10 ? few : many}`;
 const students = n => cnt(n, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا');
 const rings = n => n ? cnt(n, 'حلقة واحدة', 'حلقتان', 'حلقات', 'حلقة') : 'لا حلقات';
@@ -39,13 +40,17 @@ const SECTIONS = {
     ['setup', 'أسماء الطلاب', 'تعديل الأسماء والطلبات', 'users', 'co', p => !p.acting], ['evaluation', 'التقييم بالتفصيل', 'مع سجل الأسابيع', 'check', 'gr'], ['support', 'الدعم الفني', 'أبلغ عن مشكلة', 'msg', 'pu'], ['account', 'حسابي', 'بياناتك وكلمة المرور', 'lock', 'nk', p => !p.acting],
     ['champions', 'فرسان الأسبوع', 'كل الحلقات', 'star', 'co', p => p.roster], ['khairkomReport', 'مرشحو كل الحلقات', 'تقرير خيركم', 'medal', 'tq', p => p.khairkom],
     ['nimrWeekly', 'التقرير الأسبوعي', 'اكتبه وأرسله للإدارة', 'file', 'pu', p => p.nimr], ['monthlyReport', 'تقارير كل الحلقات', 'الحفظ والمراجعة', 'book', 'pu', p => p.nimr], ['monthlyProgress', 'إنجاز التقارير', 'من أكمل ومن بقي', 'chart', 'gr', p => p.nimr]],
+  // In the order of GROUPS. «حسابي» has no group: it opens from the header.
   admin: [
-    ['reports', 'تقارير الأسبوع', 'ملفات PDF وحالة المعلمين', 'file', 'gr'], ['evaluation', 'تقييم الحلقة', 'درجات كل طالب', 'check', 'gr'], ['champions', 'فرسان الأسبوع', 'كل الحلقات', 'star', 'co'], ['honors', 'التكريم الفصلي', 'قوائم المكرّمين', 'star', 'sa'],
-    ['monthlyProgress', 'إنجاز التقارير', 'من أكمل ومن بقي', 'chart', 'pu'], ['monthly', 'تقارير الحلقات', 'الحفظ والمراجعة', 'book', 'pu'], ['monthlyComparison', 'مقارنة الفترات', 'بين فترتين', 'swap', 'pu'], ['levels', 'مستوى الطلاب', 'ممتاز، متوسط، متعثر', 'steps', 'gr'],
-    ['khairkom', 'ترشيحات خيركم', 'المرشحون والمستويات', 'medal', 'tq'], ['rosterRequests', 'طلبات الطلاب', 'إضافة ونقل وحذف', 'users', 'co'], ['setup', 'قوائم الطلاب', 'الأسماء والفصول', 'users', 'co'], ['nimrWeekly', 'تقرير أ. النمر', 'التقرير الأسبوعي', 'file', 'pu'],
-    ['teacherAccounts', 'حسابات المعلمين', 'الدخول وكلمات المرور', 'lock', 'nk', p => p.accounts], ['supportInbox', 'طلبات أولياء الأمور', 'الدعم الفني', 'msg', 'tq', p => p.support], ['platformIssues', 'مشاكل المنصة', 'رسائل المعلمين', 'msg', 'co', p => p.support],
-    ['studentControl', 'التحكم في الطلاب', 'نقل واستعادة وحذف', 'gear', 'nk', p => p.control], ['account', 'حسابي', 'كلمة المرور', 'lock', 'nk']],
+    ['reports', 'إنجاز الأسبوع', 'من اعتمد، وملفات PDF', 'chart', 'gr'], ['champions', 'فرسان الأسبوع', 'أسماء كل الحلقات', 'star', 'gr'], ['evaluation', 'درجات الطلاب', 'تقييم كل حلقة', 'check', 'gr'], ['nimrWeekly', 'تقرير أ. النمر', 'مراجعة واعتماد', 'file', 'gr'],
+    ['monthlyProgress', 'إنجاز الفترة', 'من أكمل ومن بقي', 'cal', 'pu'], ['monthly', 'الحفظ والمراجعة', 'تقرير كل حلقة', 'book', 'pu'], ['monthlyComparison', 'مقارنة الفترات', 'بين فترتين', 'swap', 'pu'], ['levels', 'مستوى الطلاب', 'ممتاز، متوسط، متعثر', 'steps', 'pu'],
+    ['honors', 'التكريم الفصلي', 'قوائم المكرّمين', 'cup', 'sa'], ['khairkom', 'ترشيحات خيركم', 'المرشحون والمستويات', 'medal', 'sa'],
+    ['rosterRequests', 'طلبات المعلمين', 'إضافة ونقل وحذف', 'inbox', 'co'], ['setup', 'قوائم الطلاب', 'إضافة وتعديل الأسماء', 'users', 'co'], ['studentControl', 'النقل والأرشيف', 'وحذف الأسماء المكررة', 'box', 'co', p => p.control],
+    ['supportInbox', 'رسائل أولياء الأمور', 'الدعم الفني', 'msg', 'tq', p => p.support], ['platformIssues', 'رسائل المعلمين', 'مشاكل المنصة', 'alert', 'tq', p => p.support],
+    ['teacherAccounts', 'حسابات المعلمين', 'الدخول وكلمات المرور', 'lock', 'nk', p => p.accounts], ['account', 'حسابي', 'كلمة المرور', 'user', '']],
 };
+// The administration's sections by subject, one colour each: [title, tone].
+const GROUPS = [['متابعة الأسبوع', 'gr'], ['تقارير الفترة', 'pu'], ['التكريم والترشيح', 'sa'], ['الطلاب', 'co'], ['الرسائل', 'tq'], ['الحسابات', 'nk']];
 
 let can = {}, section = '', switching = false;
 let api, me = null, term = null, weeks = [], week = '', states = [], months = [], month = '', monthStates = [];
@@ -104,7 +109,7 @@ const saveLine = () => { const s = sync.state; return `<span class="sv ${s}">${s
 
 // The administration working in a teacher's ring (act-as-teacher.sql): always told whose ring it is.
 const actingBar = () => me.acting ? `<div class="acting" role="status"><span>أنت داخل لوحة <b>${esc(me.name)}</b>، حلقة ${esc(me.ring)}. كل ما تحفظه يُحفظ في حلقته.</span><button class="btn l" data-a="exitActing">${i('gear')}العودة للوحة الإدارة</button></div>` : '';
-const bar = () => `${actingBar()}<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] || view === 'section' && n[0] === 'all' ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.acting ? '' : me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<button class="btn l sw1" data-a="toOld">${i('swap')}الشكل الحالي</button>`}${can.ownRing ? `<button class="btn sw1" data-a="ownRing">${i('users')}حلقتي</button>` : ''}${can.adminReturn || can.adminLink ? `<button class="btn sw1" data-a="toAdmin">${i('gear')}لوحة الإدارة</button>` : ''}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div>${me.acting ? '' : `<button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button>`}</div></header>`;
+const bar = () => `${actingBar()}<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] || view === 'section' && n[0] === 'all' && !(me.role === 'admin' && section === 'account') ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.acting ? '' : me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<button class="btn l sw1" data-a="toOld">${i('swap')}الشكل الحالي</button>`}${can.ownRing ? `<button class="btn sw1" data-a="ownRing">${i('users')}حلقتي</button>` : ''}${can.adminReturn || can.adminLink ? `<button class="btn sw1" data-a="toAdmin">${i('gear')}لوحة الإدارة</button>` : ''}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div>${me.role === 'admin' ? `<button class="ic" data-a="section" data-v="account" title="${esc(me.name)}: حسابي وكلمة المرور" aria-label="حسابي وكلمة المرور" ${view === 'section' && section === 'account' ? 'aria-current="page"' : ''}>${i('user')}</button>` : ''}${me.acting ? '' : `<button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button>`}</div></header>`;
 
 // ---------- المعلم ----------
 function weekPage() {
@@ -209,9 +214,11 @@ function settingsPage() {
 }
 // ---------- كل الأقسام ----------
 const sections = () => SECTIONS[me.role].filter(s => !s[5] || s[5](can));
+const tile = s => `<button class="tl t-${s[4]}" data-a="section" data-v="${s[0]}">${i(s[3])}<b>${s[1]}</b><small>${s[2]}</small></button>`;
 function allPage() {
   const list = sections();
-  return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="secs ${list.length <= 8 ? 'few' : ''}" style="--n:${list.length > 12 ? 7 : list.length > 8 ? 6 : Math.ceil(list.length / 2)}">${list.map(s => `<button class="tl t-${s[4]}" data-a="section" data-v="${s[0]}">${i(s[3])}<b>${s[1]}</b><small>${s[2]}</small></button>`).join('')}</div></div>`;
+  if (me.role === 'admin') return `<div class="full">${head('لوحة الإدارة', 'كل الأقسام')}<div class="grps">${GROUPS.map(([title, tone]) => [title, tone, list.filter(s => s[4] === tone)]).filter(g => g[2].length).map(([title, tone, items]) => `<section class="grp t-${tone}" style="--k:${items.length}" aria-labelledby="g-${tone}"><h2 id="g-${tone}">${title}</h2><div>${items.map(tile).join('')}</div></section>`).join('')}</div></div>`;
+  return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="secs ${list.length <= 8 ? 'few' : ''}" style="--n:${list.length > 12 ? 7 : list.length > 8 ? 6 : Math.ceil(list.length / 2)}">${list.map(tile).join('')}</div></div>`;
 }
 const sectionPage = () => `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p></div></div>`;
 // One frame for all the sections, opened ahead of time and kept: moving to a section is then immediate.
