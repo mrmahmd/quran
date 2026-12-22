@@ -1,6 +1,6 @@
 // منصة يسرناه بشكل «الرواق»: الدخول، والاختيار بين الشكلين، ولوحة المعلم، ولوحة الإدارة.
 // ما لم يُنقل بعد إلى هذا الشكل يفتح في الشكل الحالي، بنفس الحساب ومن غير تسجيل دخول جديد.
-import { createApi } from './api.mjs?v=4';
+import { createApi } from './api.mjs?v=5';
 import { createWeekSync, isNetworkError } from './week-sync.mjs';
 import { isComplete, scoreTotal, sheetRows, sheetStudents, shortNames } from './week-model.mjs';
 import { SCORE_FIELDS, termWeeks, weekNumber } from '../assets/evaluation-model.mjs';
@@ -35,7 +35,7 @@ const NAV = { teacher: [['week', 'هذا الأسبوع', 'cal'], ['studs', 'ط�
 const SECTIONS = {
   teacher: [
     ['khairkom', 'ترشيحات خيركم', 'رشّح طلاب حلقتك', 'medal', 'tq'], ['honors', 'التكريم الفصلي', 'اختر المكرّمين', 'star', 'sa'], ['levels', 'مستوى الطالب', 'ممتاز، متوسط، متعثر', 'steps', 'gr'],
-    ['setup', 'أسماء الطلاب', 'تعديل الأسماء والطلبات', 'users', 'co'], ['evaluation', 'التقييم بالتفصيل', 'مع سجل الأسابيع', 'check', 'gr'], ['support', 'الدعم الفني', 'أبلغ عن مشكلة', 'msg', 'pu'], ['account', 'حسابي', 'بياناتك وكلمة المرور', 'lock', 'nk'],
+    ['setup', 'أسماء الطلاب', 'تعديل الأسماء والطلبات', 'users', 'co', p => !p.acting], ['evaluation', 'التقييم بالتفصيل', 'مع سجل الأسابيع', 'check', 'gr'], ['support', 'الدعم الفني', 'أبلغ عن مشكلة', 'msg', 'pu'], ['account', 'حسابي', 'بياناتك وكلمة المرور', 'lock', 'nk', p => !p.acting],
     ['champions', 'فرسان الأسبوع', 'كل الحلقات', 'star', 'co', p => p.roster], ['khairkomReport', 'مرشحو كل الحلقات', 'تقرير خيركم', 'medal', 'tq', p => p.khairkom],
     ['nimrWeekly', 'التقرير الأسبوعي', 'اكتبه وأرسله للإدارة', 'file', 'pu', p => p.nimr], ['monthlyReport', 'تقارير كل الحلقات', 'الحفظ والمراجعة', 'book', 'pu', p => p.nimr], ['monthlyProgress', 'إنجاز التقارير', 'من أكمل ومن بقي', 'chart', 'gr', p => p.nimr]],
   admin: [
@@ -101,7 +101,9 @@ const monthSelect = () => `<select class="wk" id="month" aria-label="الفتر�
 const SAVE = { saved: 'كل التغييرات محفوظة', pending: 'يُحفظ الآن…', saving: 'يُحفظ الآن…', offline: 'محفوظ على هذا الجهاز، ويُرسل عند عودة الإنترنت', conflict: 'درجات تغيّرت من جهاز آخر', error: 'لم يُحفظ' };
 const saveLine = () => { const s = sync.state; return `<span class="sv ${s}">${sync.approved && sync.dirty && s === 'pending' ? 'تعديلات لم تُحفظ بعد' : s === 'error' ? esc(sync.message) : SAVE[s]}</span>`; };
 
-const bar = () => `<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] || view === 'section' && n[0] === 'all' ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<button class="btn l sw1" data-a="toOld">${i('swap')}الشكل الحالي</button>`}${can.ownRing ? `<button class="btn sw1" data-a="ownRing">${i('users')}حلقتي</button>` : ''}${can.adminReturn ? `<button class="btn sw1" data-a="toAdmin">${i('gear')}لوحة الإدارة</button>` : ''}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div><button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button></div></header>`;
+// The administration working in a teacher's ring (act-as-teacher.sql): always told whose ring it is.
+const actingBar = () => me.acting ? `<div class="acting" role="status"><span>أنت داخل لوحة <b>${esc(me.name)}</b>، حلقة ${esc(me.ring)}. كل ما تحفظه يُحفظ في حلقته.</span><button class="btn l" data-a="exitActing">${i('gear')}العودة للوحة الإدارة</button></div>` : '';
+const bar = () => `${actingBar()}<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] || view === 'section' && n[0] === 'all' ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.acting ? '' : me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<button class="btn l sw1" data-a="toOld">${i('swap')}الشكل الحالي</button>`}${can.ownRing ? `<button class="btn sw1" data-a="ownRing">${i('users')}حلقتي</button>` : ''}${can.adminReturn || can.adminLink ? `<button class="btn sw1" data-a="toAdmin">${i('gear')}لوحة الإدارة</button>` : ''}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div>${me.acting ? '' : `<button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button>`}</div></header>`;
 
 // ---------- المعلم ----------
 function weekPage() {
@@ -129,10 +131,10 @@ function knightPage() {
 const levelOf = id => level?.levels.find(row => row.student_id === id);
 function studentsPage() {
   const list = active(), names = shortNames(list), s = list.find(x => x.id === pickedStudent) || list[0];
-  if (!s) return `<div class="sc">${door('columns', '<h1>لا طلاب بعد</h1><p>أرسل أسماء طلابك، وتظهر هنا بعد موافقة الإدارة.</p>', go('اطلب إضافة طلاب', 'add'))}<div class="side">${head(`حلقة ${esc(me.ring)}`, 'طلابي')}</div></div>`;
+  if (!s) return `<div class="sc">${door('columns', '<h1>لا طلاب بعد</h1><p>أرسل أسماء طلابك، وتظهر هنا بعد موافقة الإدارة.</p>', me.acting ? locked('تُضاف من لوحة الإدارة') : go('اطلب إضافة طلاب', 'add'))}<div class="side">${head(`حلقة ${esc(me.ring)}`, 'طلابي')}</div></div>`;
   const r = sync.rows.get(s.id) || {}, approved = new Set(data.reviews.filter(x => x.status === 'submitted').map(x => x.id)), marks = data.evaluations.filter(e => e.student_id === s.id && approved.has(e.review_id) && e.total != null), waiting = requests.find(q => q.status === 'pending' && q.student_id === s.id), now = levelOf(s.id)?.level;
-  return `<div class="sc">${door('columns', `<h1>${esc(s.full_name)}</h1>${period ? `<div class="seg" role="group" aria-label="مستوى الطالب، ${esc(period.name)}">${LEVELS.map(l => `<button data-a="level" data-v="${s.id}" data-k="${l.key}" ${pressed(now === l.key)} ${period.is_open ? '' : 'disabled'}>${l.label}</button>`).join('')}</div>` : ''}<dl>${SCORE_FIELDS.map(f => `<div><dt>${f.label}</dt><dd>${r[f.key] == null ? 'لم يُقيّم' : `${ar(r[f.key])} من ${ar(f.max)}`}</dd></div>`).join('')}<div><dt>متوسطه السابق</dt><dd>${marks.length ? `${ar((marks.reduce((n, e) => n + e.total, 0) / marks.length).toFixed(1).replace('.0', ''))} من ١٢` : 'لا يوجد بعد'}</dd></div></dl><div class="act" style="justify-content:center"><button class="btn x" data-a="toMonth" data-v="${s.id}">تقرير الفترة</button>${waiting ? '<button class="btn x" disabled>طلبه عند الإدارة</button>' : `<button class="btn x" data-a="leave" data-v="${s.id}">اطلب نقله</button>`}</div>`, sync.rows.has(s.id) ? go(!canEdit() ? 'اعرض درجاته' : complete(s) ? 'عدّل تقييمه' : 'قيّمه الآن', 'eval', s.id) : locked('خارج هذا الأسبوع'), { style: '--b:var(--gr);--sky:31%' })}
-  <div class="side">${head(`حلقة ${esc(me.ring)}`, students(list.length), `<div class="act" style="align-items:center;gap:20px">${key([['var(--gr)', 'تم تقييمه'], ['#fff', 'لم يُقيّم']])}<button class="btn" data-a="add">اطلب إضافة طالب</button></div>`)}<div class="wall ${list.length > 18 ? 'many' : ''}" style="--n:${columns(list.length)}">${list.map(x => arch('stud', x.id, complete(x) ? 'g' : 'w', names.get(x.id), [period ? levelLabel(levelOf(x.id)?.level) : complete(x) ? `${ar(scoreTotal(sync.rows.get(x.id)))} من ١٢` : 'لم يُقيّم'], { on: x.id === s.id, label: x.full_name })).join('')}</div></div></div>`;
+  return `<div class="sc">${door('columns', `<h1>${esc(s.full_name)}</h1>${period ? `<div class="seg" role="group" aria-label="مستوى الطالب، ${esc(period.name)}">${LEVELS.map(l => `<button data-a="level" data-v="${s.id}" data-k="${l.key}" ${pressed(now === l.key)} ${period.is_open ? '' : 'disabled'}>${l.label}</button>`).join('')}</div>` : ''}<dl>${SCORE_FIELDS.map(f => `<div><dt>${f.label}</dt><dd>${r[f.key] == null ? 'لم يُقيّم' : `${ar(r[f.key])} من ${ar(f.max)}`}</dd></div>`).join('')}<div><dt>متوسطه السابق</dt><dd>${marks.length ? `${ar((marks.reduce((n, e) => n + e.total, 0) / marks.length).toFixed(1).replace('.0', ''))} من ١٢` : 'لا يوجد بعد'}</dd></div></dl><div class="act" style="justify-content:center"><button class="btn x" data-a="toMonth" data-v="${s.id}">تقرير الفترة</button>${waiting ? '<button class="btn x" disabled>طلبه عند الإدارة</button>' : me.acting ? '' : `<button class="btn x" data-a="leave" data-v="${s.id}">اطلب نقله</button>`}</div>`, sync.rows.has(s.id) ? go(!canEdit() ? 'اعرض درجاته' : complete(s) ? 'عدّل تقييمه' : 'قيّمه الآن', 'eval', s.id) : locked('خارج هذا الأسبوع'), { style: '--b:var(--gr);--sky:31%' })}
+  <div class="side">${head(`حلقة ${esc(me.ring)}`, students(list.length), `<div class="act" style="align-items:center;gap:20px">${key([['var(--gr)', 'تم تقييمه'], ['#fff', 'لم يُقيّم']])}${me.acting ? '' : '<button class="btn" data-a="add">اطلب إضافة طالب</button>'}</div>`)}<div class="wall ${list.length > 18 ? 'many' : ''}" style="--n:${columns(list.length)}">${list.map(x => arch('stud', x.id, complete(x) ? 'g' : 'w', names.get(x.id), [period ? levelLabel(levelOf(x.id)?.level) : complete(x) ? `${ar(scoreTotal(sync.rows.get(x.id)))} من ١٢` : 'لم يُقيّم'], { on: x.id === s.id, label: x.full_name })).join('')}</div></div></div>`;
 }
 function monthPage() {
   const map = monthRows(), list = [...map.keys()].map(student), names = shortNames(list), s = list.find(x => x.id === pickedStudent) || list.find(x => !monthDone(map.get(x.id))) || list[0], written = list.filter(x => monthDone(map.get(x.id))).length;
@@ -205,9 +207,9 @@ function settingsPage() {
 const sections = () => SECTIONS[me.role].filter(s => !s[5] || s[5](can));
 function allPage() {
   const list = sections();
-  return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="secs" style="--n:${list.length > 12 ? 7 : list.length > 8 ? 6 : 5}">${list.map(s => `<button class="tl t-${s[4]}" data-a="section" data-v="${s[0]}">${i(s[3])}<b>${s[1]}</b><small>${s[2]}</small></button>`).join('')}</div></div>`;
+  return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="secs ${list.length <= 8 ? 'few' : ''}" style="--n:${list.length > 12 ? 7 : list.length > 8 ? 6 : Math.ceil(list.length / 2)}">${list.map(s => `<button class="tl t-${s[4]}" data-a="section" data-v="${s[0]}">${i(s[3])}<b>${s[1]}</b><small>${s[2]}</small></button>`).join('')}</div></div>`;
 }
-const sectionPage = () => `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p><iframe title="${SECTIONS[me.role].find(s => s[0] === section)[1]}" src="../?embed=${section}"></iframe></div></div>`;
+const sectionPage = () => `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p><iframe title="${SECTIONS[me.role].find(s => s[0] === section)[1]}" src="../?embed=${section}${me.acting ? `&as=${encodeURIComponent(me.username)}` : ''}"></iframe></div></div>`;
 // A section keeps unsaved work inside its frame: ask before leaving it, with the section's own check.
 async function mayLeave() {
   const frame = $('#slot iframe'); if (!frame) return true;
@@ -217,6 +219,7 @@ async function mayLeave() {
 addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== $('#slot iframe')?.contentWindow) return;
   if (event.data?.yassarnahu === 'ready') $('#slot').classList.add('ready');
+  if (event.data?.yassarnahu === 'act' && me?.role === 'admin' && can.accounts) actFor(event.data.teacher);
   if (event.data?.yassarnahu === 'close') ACTIONS.go('all');
   if (event.data?.yassarnahu === 'missing') { toast('هذا القسم غير متاح لحسابك'); ACTIONS.go('all'); }
 });
@@ -240,7 +243,7 @@ function render() {
   if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
   if (view === 'section' && $('#slot')?.dataset.section === section) return; // redrawing would reload the frame
   const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.ctl'].map(q => $(q)?.scrollTop || 0);
-  $('#root').innerHTML = `<div class="app">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
+  $('#root').innerHTML = `<div class="app ${me.acting ? 'as' : ''}">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
   ['#sheet', '.rep', '.ctl'].forEach((q, k) => { if ($(q)) $(q).scrollTop = scroll[k]; });
   if (tag) [...document.querySelectorAll(`#root [data-a="${tag.a}"]`)].find(b => b.dataset.v === tag.v && b.dataset.k === tag.k && (b.dataset.p === tag.p || tag.k?.startsWith('bonus')))?.focus({ preventScroll: true });
 }
@@ -249,7 +252,7 @@ function render() {
 function openWeek(value) {
   sync?.flush(); sync?.close(); week = value; cur = null;
   // The same key as before: marks typed offline on this device are never lost between versions.
-  const own = createWeekSync({ api, teacher: me.username, term: term.id, week, storage: localStorage, key: `yassarnahu-term2:${me.id}:${term.id}:${week}`, onChange: () => { if (sync === own) changed(); } });
+  const own = createWeekSync({ api, teacher: me.username, term: term.id, week, storage: localStorage, key: `yassarnahu-term2:${me.id}:${me.acting ? `as-${me.username}:` : ''}${term.id}:${week}`, onChange: () => { if (sync === own) changed(); } });
   sync = own; own.open(data);
 }
 let asking = false;
@@ -280,7 +283,7 @@ async function load() {
   if (!weeks.includes(week)) week = weeks.filter(w => w <= today()).at(-1) || weeks[0];
   if (!months.includes(month)) month = months.filter(m => m <= today()).at(-1) || months[0];
   const [next, allowed] = await Promise.all([me.role === 'teacher' ? loadTeacher() : loadSchool(), api.privileges(me.role)]); if (turn !== ticket) return;
-  can = { ...allowed, nimr: me.username === 'quran17' };
+  can = { ...(me.acting ? { acting: true } : allowed), nimr: me.username === 'quran17' };
   if (me.role === 'teacher') { takeTeacher(next); openWeek(week); } else takeSchool(next);
   view ||= NAV[me.role][0][0];
   render();
@@ -299,6 +302,16 @@ async function switchAccount(work) { // «حلقتي» and back
   sync?.close(); sync = null; switching = true; wait('جارٍ الفتح…');
   try { const account = await work(); reset(); switching = false; if (account) { me = account; setChosen(true); } await enter(account || { role: 'none' }); }
   catch (error) { switching = false; wait(errorText(error), true); }
+}
+// «فتح لوحته»: the same administration session works in the teacher's ring; the opening is recorded before this runs.
+async function moveTo(account, page = '') {
+  reset(); me = account; week = ''; month = ''; pickedStudent = ''; view = page; wait('جارٍ الفتح…');
+  try { await load(); scrollTo(0, 0); } catch (error) { if (expired(error)) signedOut(); else wait(errorText(error), true); }
+}
+function actFor(username) {
+  const r = school.find(x => x.username === username);
+  if (!r) { toast('هذا المعلم غير نشط'); return ACTIONS.go('all'); }
+  return moveTo({ id: me.id, role: 'teacher', acting: true, boss: me, username, name: r.name, ring: r.ring });
 }
 // عند العودة للصفحة: أحدث حالة محفوظة، دون المساس بما لم يُرسل بعد.
 async function refresh() {
@@ -366,8 +379,23 @@ async function decide(id, approve) {
 const unfinished = v => { const p = control?.months[v]; return p?.remaining ? ` لم يكمل ${teachersN(p.remaining)} من ${ar(p.total)} تقارير هذه الفترة بعد.` : ''; };
 const ACTIONS = {
   section(v) { section = v; open('section'); },
-  ownRing() { return switchAccount(() => api.openOwnRing()); }, toAdmin() { return switchAccount(() => api.returnToAdmin()); },
+  ownRing() { return switchAccount(() => api.openOwnRing()); }, async toAdmin() {
+    await sync?.flush();
+    if (sync?.dirty && !await confirm('لديك درجات لم تُرسل', 'ستبقى محفوظة على هذا الجهاز، وتُرسل عندما تفتح حلقتك منه مرة أخرى.', 'انتقل الآن', 'ابقَ هنا')) return;
+    if (can.adminReturn) return switchAccount(() => api.returnToAdmin());
+    const answer = await ask(`<h2>لوحة الإدارة</h2><p>ادخل بحساب الإدارة. وترجع لحلقتك بعدها من زر «حلقتي» دون كلمة مرور.</p><label>اسم مستخدم الإدارة أو البريد<input name="user" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>كلمة المرور<input name="pass" type="password" dir="ltr" autocomplete="current-password"></label>${buttons('افتح لوحة الإدارة')}`, { need: f => f.user.trim() && f.pass ? '' : 'اكتب اسم المستخدم وكلمة المرور.' });
+    if (!answer.value) return;
+    let account; switching = true;
+    await guarded(async () => { account = await api.openAdmin(answer.user.trim(), answer.pass); });
+    switching = false;
+    if (account) return switchAccount(async () => account);
+  },
   go(v) { if (view === 'section') refresh(); if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') { const fail = error => { if (expired(error)) signedOut(); else toast(errorText(error)); }; loadMovers().then(render, fail); loadControl().then(render, fail); } },
+  async exitActing() {
+    await sync?.flush();
+    if (sync?.dirty && !await confirm('لديك درجات لم تُرسل', 'ستبقى محفوظة على هذا الجهاز، وتُرسل عندما تفتح لوحة هذا المعلم منه مرة أخرى.', 'ارجع للإدارة', 'ابقَ هنا')) return;
+    section = 'teacherAccounts'; return moveTo(me.boss, 'section');
+  },
   undo() { const back = undo; clear(); back?.(); }, retry() { start(); },
   look(v) { const keep = $('#keep').checked; rememberLook(me.id, keep ? v : null); setChosen(v === 'new'); if (me.role === 'teacher') api.saveLook(v).catch(() => {}); if (v === 'old') return location.assign(OLD); wait('جارٍ الفتح…'); load().catch(error => wait(errorText(error), true)); },
   toOld() { rememberLook(me.id, null); setChosen(false); location.assign(OLD); },
@@ -447,7 +475,7 @@ const ACTIONS = {
     setChosen(false); reset(); await api.logout(); login();
   },
 };
-document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if (view === 'section' && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin'].includes(b.dataset.a)) mayLeave().then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
+document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if (view === 'section' && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin', 'exitActing'].includes(b.dataset.a)) mayLeave().then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
 document.addEventListener('change', async event => {
   const { id, value } = event.target;
   try {
@@ -479,7 +507,18 @@ document.addEventListener('submit', async event => {
 });
 addEventListener('online', () => sync?.flush());
 addEventListener('pagehide', () => sync?.flush());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); else sync?.flush(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refresh(); newer(); } else sync?.flush(); });
+// A page left open for days keeps its old files: on coming back to it, a newer published version opens by itself,
+// only from a resting page (no unsaved marks, no dialog, no section frame, no acting for a teacher).
+const VERSION = new URL(import.meta.url).searchParams.get('v');
+async function newer() {
+  const resting = () => me && view && view !== 'section' && !sub && !busy && !me.acting && !sync?.dirty && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
+  if (!VERSION || !resting()) return;
+  try {
+    const page = await (await fetch('./', { cache: 'reload' })).text(), latest = page.match(/riwaq\.mjs\?v=(\d+)/)?.[1];
+    if (latest && +latest > +VERSION && resting()) location.reload();
+  } catch { /* offline: this version keeps working */ }
+}
 
 async function start() {
   const config = window.YASSARNAHU_TERM2 || {};

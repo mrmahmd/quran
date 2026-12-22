@@ -32,24 +32,24 @@ export function createApi(createClient, config) {
     account,
     async login(username, password) {
       // The same steps as the current login page: an Arabic keyboard may type the digits as ٠-٩.
-      const name = username.toLowerCase(), english = password.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06f0));
+      const name = username.trim().toLowerCase(), direct = name.includes('@') ? name : /^quran\d{2}$/.test(name) ? `${name}@quran-school.invalid` : '', english = password.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06f0));
       let failure;
       for (const secret of new Set([password, english])) {
         try {
-          const { error } = /^quran\d{2}$/.test(name) ? await client.auth.signInWithPassword({ email: `${name}@quran-school.invalid`, password: secret })
+          const { error } = direct ? await client.auth.signInWithPassword({ email: direct, password: secret }) // an e-mail works here as in the current look
             : await client.auth.setSession(await schoolAccountRequest(config, { action: 'login', username: name, password: secret }));
           if (!error) return account();
           failure = error;
         } catch (error) { failure = error; }
       }
-      throw failure.code === 'invalid_credentials' || /^quran\d{2}$/.test(name) && failure.status === 400 ? new Error('اسم المستخدم أو كلمة المرور غير صحيحة.') : failure;
+      throw failure.code === 'invalid_credentials' || direct && failure.status === 400 ? new Error('اسم المستخدم أو كلمة المرور غير صحيحة.') : failure;
     },
     // The same checks as assets/app.js: what this account sees beyond its own ring or the administration's sections.
     async privileges(role) {
       const optional = async query => { const { data, error } = await query; if (error) { if (error.code === 'PGRST202') return null; throw error; } return data; };
       if (role === 'admin') { const can = await optional(client.rpc('my_admin_capabilities')) || {}; return { accounts: can.act_as_teacher === true, support: can.support_inbox === true, control: can.student_control === true, ownRing: can.act_as_teacher === true && can.own_teacher || null }; }
-      const [roster, khairkom] = await Promise.all([optional(client.rpc('is_roster_manager')), optional(client.rpc('khairkom_permissions'))]);
-      return { roster: roster === true, khairkom: khairkom?.view === true, adminReturn: !!adminReturn() };
+      const [roster, khairkom, linked] = await Promise.all([optional(client.rpc('is_roster_manager')), optional(client.rpc('khairkom_permissions')), optional(client.rpc('has_linked_admin'))]);
+      return { roster: roster === true, khairkom: khairkom?.view === true, adminReturn: !!adminReturn(), adminLink: linked === true };
     },
     // «حلقتي» (own-teacher-switch.sql): the administration's session waits on this device, as in assets/app.js.
     async openOwnRing() {
@@ -68,6 +68,14 @@ export function createApi(createClient, config) {
       const { error } = await client.auth.setSession({ access_token: saved.access_token, refresh_token: saved.refresh_token });
       if (error) throw new Error('انتهت جلسة الإدارة على هذا الجهاز. سجّل الدخول بحساب الإدارة من جديد.');
       return account();
+    },
+    // From the linked teacher account, signed in directly: the administration account's own name and password.
+    // Anything else leaves the teacher signed in as before.
+    async openAdmin(username, password) {
+      const { data: { session } } = await client.auth.getSession(), next = await this.login(username, password);
+      if (next?.role === 'admin') return next;
+      if (session) await client.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
+      throw new Error('هذا ليس حساب إدارة. اكتب بيانات حساب الإدارة.');
     },
     // Signing out of «حلقتي» signs this device out of both accounts.
     async logout() {

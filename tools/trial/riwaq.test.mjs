@@ -6,6 +6,7 @@ import { startTrialServer } from './server.mjs';
 import { TRIAL_PASSWORD } from './db.mjs';
 import { createApi } from '../../dist/term2/api.mjs';
 import { shortNames } from '../../dist/term2/week-model.mjs';
+import { termWeeks } from '../../dist/assets/evaluation-model.mjs';
 import { startMemorization } from '../../dist/assets/period-two-model.mjs';
 import { revisionFromSurahs } from '../../dist/assets/revision-surahs.mjs';
 import { isPeriodTwo, mergeMonthlyRoster, monthlyRangeText, monthlyStudentPayload, reportMonths } from '../../dist/assets/monthly-model.mjs';
@@ -115,4 +116,26 @@ test('settings: any week or period opens and closes, parents see a period, and t
   await boss.setMonthParentVisible(term.id, months[0], true); assert.equal(await seen(), true); await boss.setMonthParentVisible(term.id, months[0], false); assert.equal(await seen(), false);
   await assert.rejects(api.setMonthParentVisible(term.id, months[0], true), says(/إدارة المدرسة فقط/), `${me.username} may not`);
   await assert.rejects(api.setWeekOpen(term.id, old, true), says(/إدارة المدرسة فقط/));
+});
+test('acting for a teacher: the allowed administration account saves in that ring; the other accounts may not', async () => {
+  const { createWeekSync } = await import('../../dist/term2/week-sync.mjs'), { api: boss, me, term } = await as('trial-admin'), other = (await as('trial-office')).api;
+  assert.deepEqual([me.role, (await boss.privileges('admin')).accounts, (await other.privileges('admin')).accounts], ['admin', true, false]);
+  const week = termWeeks(term).filter(w => w <= new Date().toISOString().slice(0, 10)).at(-1);
+  const ring = (await boss.schoolWeek(term.id, week)).find(r => !r.approved).username, { api: teacher } = await as(ring);
+  const mark = async (api, value) => {
+    const sync = createWeekSync({ api, teacher: ring, term: term.id, week, storage: memory(), key: 'as' }), data = await api.context(ring, term.id);
+    sync.open(data); const id = [...sync.rows.keys()][0]; sync.edit(id, { commitment: value }); await sync.flush(); const { dirty } = sync; sync.close(); return { id, dirty };
+  };
+  const { id, dirty } = await mark(boss, 1); assert.equal(dirty, false);
+  const saved = await teacher.context(ring, term.id), review = saved.reviews.find(r => r.week_start === week);
+  assert.equal(saved.evaluations.find(e => e.review_id === review.id && e.student_id === id).commitment, 1, 'the teacher sees the mark in the ring');
+  assert.equal((await mark(other, 2)).dirty, true, 'refused by the database, so it stays unsent');
+});
+test('the linked teacher sees «لوحة الإدارة», which still needs the administration account itself', async () => {
+  const { api } = await as('quran49'), other = (await as('quran50')).api;
+  assert.deepEqual([(await api.privileges('teacher')).adminLink, (await other.privileges('teacher')).adminLink], [true, false]);
+  await assert.rejects(api.openAdmin('trial-admin', 'wrong-password')); assert.equal((await api.account()).username, 'quran49');
+  await assert.rejects(api.openAdmin('quran50', TRIAL_PASSWORD), says(/ليس حساب إدارة/)); assert.equal((await api.account()).username, 'quran49', 'the teacher stays signed in');
+  assert.equal((await api.openAdmin((await server.db.query("select email from admin_accounts where own_teacher_username='quran49' limit 1")).rows[0].email, TRIAL_PASSWORD)).role, 'admin', 'the full e-mail works too');
+  assert.equal((await api.openAdmin('trial-admin', TRIAL_PASSWORD)).role, 'admin'); assert.equal((await api.account()).role, 'admin');
 });

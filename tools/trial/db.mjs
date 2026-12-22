@@ -29,7 +29,7 @@ export async function createTrialDatabase() {
     'monthly-workflow-control', 'monthly-nimr-read', 'teacher-appearance', 'teacher-own-roster', 'roster-approval', 'weekly-teacher-edits', 'khairkom-periods', 'school-account-recovery',
     'khairkom-second-month-access', 'khairkom-third-round', 'khairkom-nas-duha', 'nimr-weekly-report', 'dashboard-viewers', 'teacher-profile', 'term-skipped-weeks', 'student-levels', 'act-as-teacher',
     'nimr-weekly-review', 'parent-support-requests', 'student-control-center', 'monthly-joined-students', 'student-previous-records', 'report-periods', 'roster-request-reasons', 'khairkom-fourth-round',
-    'platform-issues-bulk-unblock', 'khairkom-fourth-round-open', 'monthly-admin-edit', 'teacher-push-notifications', 'khairkom-recitation-levels', 'own-teacher-ring', 'own-teacher-switch', 'new-look-trial'];
+    'platform-issues-bulk-unblock', 'khairkom-fourth-round-open', 'monthly-admin-edit', 'teacher-push-notifications', 'khairkom-recitation-levels', 'own-teacher-ring', 'own-teacher-switch', 'own-teacher-admin-link', 'new-look-trial'];
   const only = { 'term-skipped-weeks': text => text.split('do $$declare before_data')[0] + 'commit;', 'student-previous-records': text => text.split('-- parent_report_lookup: after')[0] + 'commit;' };
   for (const file of FILES) {
     try { await db.exec((only[file] || (text => text))(sql(file))); } catch (error) { throw new Error(`${file}.sql: ${error.message}`); }

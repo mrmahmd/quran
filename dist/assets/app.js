@@ -71,7 +71,17 @@ async function showAccount(user) {
     // act-as-teacher.sql: only the authorized administration account may open teachers' dashboards.
     const { data: capabilities, error: capabilitiesError } = await client.rpc('my_admin_capabilities');
     if (capabilitiesError && capabilitiesError.code !== 'PGRST202') throw capabilitiesError;
-    await openDashboard({ role: 'admin', email: adminAccount.email, act_as_teacher: capabilities?.act_as_teacher === true, support_inbox: capabilities?.support_inbox === true, student_control: capabilities?.student_control === true, own_teacher: capabilities?.act_as_teacher === true ? capabilities?.own_teacher || null : null }, user.id);
+    const adminView = { role: 'admin', email: adminAccount.email, act_as_teacher: capabilities?.act_as_teacher === true, support_inbox: capabilities?.support_inbox === true, student_control: capabilities?.student_control === true, own_teacher: capabilities?.act_as_teacher === true ? capabilities?.own_teacher || null : null };
+    // ?embed=<section>&as=<teacher>: the new look shows a teacher's section to the administration account acting for that teacher.
+    const actFor = embedded ? new URLSearchParams(location.search).get('as') : '';
+    if (actFor) {
+      const { data: row, error: rowError } = adminView.act_as_teacher ? await client.from('teacher_accounts').select('username, full_name, class_name, ring_name').eq('username', actFor).eq('active', true).maybeSingle() : { data: null };
+      if (rowError) throw rowError;
+      if (!row) { parent.postMessage({ yassarnahu: 'missing' }, location.origin); return; }
+      await openDashboard({ ...row, active: true, role: 'teacher', acting_admin: true, in_frame: true, return_account: adminView }, user.id);
+      return;
+    }
+    await openDashboard(adminView, user.id);
     return;
   }
   const { data, error } = await client.from('teacher_accounts')
@@ -114,7 +124,8 @@ async function openDashboard(account, userId) {
   currentDashboard = await mountDashboard(root, {
     account, repository: createDashboardRepository(client, { readOnly: account.readOnly }),
     // The authorized administration account opens a teacher's dashboard in its own session, and returns.
-    onActAsTeacher: account.act_as_teacher ? teacher => openDashboard({
+    // Inside the new look, the page around this frame opens its own teacher dashboard.
+    onActAsTeacher: account.act_as_teacher ? teacher => embedded ? parent.postMessage({ yassarnahu: 'act', teacher: teacher.username }, location.origin) : openDashboard({
       username: teacher.username, full_name: teacher.full_name, class_name: teacher.class_name, ring_name: teacher.ring_name,
       active: true, role: 'teacher', acting_admin: true, return_account: account,
     }, userId) : undefined,
@@ -153,7 +164,8 @@ async function openDashboard(account, userId) {
       showForm('login');
     },
   });
-  if (embedded && !account.acting_admin) openEmbeddedSection(root);
+  if (embedded && account.in_frame) root.querySelector('.acting-banner')?.remove(); // the page around the frame shows it
+  if (embedded && (!account.acting_admin || account.in_frame)) openEmbeddedSection(root);
 }
 // One section for the new look: the same buttons a person presses here, so permissions and checks stay the same.
 function openEmbeddedSection(root) {

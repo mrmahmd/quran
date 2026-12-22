@@ -183,7 +183,23 @@ nav button{white-space:nowrap}@media(max-width:1180px) and (min-width:901px){.ba
 .tl:hover{transform:translateY(-3px);box-shadow:0 10px 20px #16243b33}.tl:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .tl .i{width:clamp(30px,21cqi,46px);height:clamp(30px,21cqi,46px);margin-bottom:7cqi}
 .tl b{font-size:clamp(19px,13.4cqi,31px);font-weight:700;line-height:1.35;text-wrap:balance}.tl small{font-size:clamp(15.5px,9.4cqi,20px);font-weight:500;line-height:1.45;margin-top:4px;text-wrap:balance}
-@media(min-width:901px) and (min-height:1000px){.secs{--n:6!important}}
-@media(min-width:901px) and (max-width:1250px){.secs{--n:5!important}}
+@media(min-width:901px) and (min-height:1000px){.secs:not(.few){--n:6!important}}
+@media(min-width:901px) and (max-width:1250px){.secs:not(.few){--n:5!important}}
 @media(max-width:900px){.secs{--n:2!important;gap:12px}}
 @media(prefers-reduced-motion:reduce){.tl{transition:none}.tl:hover{transform:none}}
+/* الإدارة داخل حلقة معلم */
+.app.as{grid-template-rows:auto auto minmax(0,1fr)}
+.acting{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;background:#7A3E00;color:#fff;border-radius:0 0 16px 16px;padding:9px 20px;font-size:17px;line-height:1.6}.acting b{color:#FFE1A8}.acting .btn{white-space:nowrap}
+@media(max-width:900px){.acting{flex-wrap:wrap;font-size:15.5px;padding:10px 14px}}
+/* صفحة أسبوع المعلم: مسافة واضحة بين الهيدر والمحتوى */
+@media(min-width:901px){.app:has(.wkp) .bar{margin-bottom:76px}}
+@media(min-width:901px) and (max-height:900px){.app:has(.wkp) .bar{margin-bottom:64px}}
+@media(min-width:901px) and (max-height:780px){.app:has(.wkp) .bar{margin-bottom:44px}}
+/* أقسام قليلة (المعلم): صفان متوازنان، والمربع يكبر مع ارتفاع الشاشة */
+@media(min-width:901px){
+.secs.few{--g:18px;--s:clamp(190px,calc((100dvh - var(--strip,0px) - 310px)/2),340px);display:flex;flex-wrap:wrap;justify-content:center;gap:var(--g);width:min(100%,calc(var(--n)*var(--s) + (var(--n) - 1)*var(--g) + 6px));margin:0 auto}
+.as .secs.few{--s:clamp(180px,calc((100dvh - var(--strip,0px) - 370px)/2),340px)}
+.few .tl{flex:0 0 min(var(--s),calc((100% - (var(--n) - 1)*var(--g))/var(--n)));border-radius:28px}
+.few .tl .i{width:clamp(38px,20cqi,64px);height:clamp(38px,20cqi,64px)}.few .tl b{font-size:clamp(21px,12cqi,36px)}.few .tl small{font-size:clamp(16px,7.6cqi,23px)}
+.full:has(.few) .top{justify-content:center;text-align:center}
+}
