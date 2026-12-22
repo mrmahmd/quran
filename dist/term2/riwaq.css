@@ -144,7 +144,7 @@ nav button{white-space:nowrap}@media(max-width:1180px) and (min-width:901px){.ba
 .sq[aria-pressed=true]{outline:4px solid var(--ink);outline-offset:3px}
 .mt{display:block;height:7px;border-radius:7px;background:#16243b26;overflow:hidden}.mt::before{content:"";display:block;height:100%;width:var(--v);border-radius:7px;background:currentColor}
 .score{display:flex;align-items:center;gap:14px;line-height:1.45}.score>b{font-size:46px;line-height:1.1;color:var(--gr)}.score>div{width:210px}.score span{font-weight:600;font-size:17px}.score small{color:var(--mut);font-size:14px;white-space:nowrap}.score .mt{color:var(--gr);margin:3px 0}
-.bases .mt{margin-top:7px;background:#ffffff4d}
+.bases .mt{margin-top:7px;background:#ffffff4d}.bases:has(+.wall){margin:0 0 18px}
 .adm>.door{clip-path:none;border-radius:22px;overflow:hidden}
 @media(min-width:901px){
 .bar{margin-bottom:44px}nav button{font-size:17px}
