@@ -1,4 +1,4 @@
-import { brandLockup } from './brand.mjs';
+import { sheetHeader } from './report-sheet.mjs?v=1';
 import { monthlyLabel, reportMonths } from './monthly-model.mjs?v=periods3c';
 import { periodWeeks } from './period-one-model.mjs?v=periods3c';
 import { ayatByMonth, buildMonthlyComparison, comparisonKinds, hasRecordedComparison, memorizationOutlierLimit, summarizeMonthlyComparison } from './monthly-comparison-model.mjs?v=periods3c';
@@ -240,9 +240,8 @@ function juzStudents(rows, teachers) {
 }
 
 function printReport({ title, months, term, summary, juz, charts = '', notice = '' }) {
-  return `<article class="report-document mc-document" lang="ar" dir="rtl">
-    <header class="mc-print-header"><div class="mc-print-brand">${brandLockup()}</div>
-      <div><h1>${escape(title)}</h1><p>${escape(term.name)} · ${partNames(months)}</p></div></header>
+  return `<article class="report-document mc-document rs t-purple" lang="ar" dir="rtl">
+    ${sheetHeader({ kicker: 'تقارير الفترة', title, meta: [term.name, partNames(months)] })}
     ${notice}
     ${summary ? teacherSummary(summary) : ''}
     ${charts}

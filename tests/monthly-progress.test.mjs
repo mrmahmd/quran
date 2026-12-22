@@ -10,7 +10,7 @@ test('monthly completion uses current roster, saved rows and absence rather than
  assert.equal(p.total,3);assert.equal(p.completed,1);assert.equal(p.percent,33);assert.equal(p.partial,1);assert.equal(p.pending,1);assert.equal(p.empty,1);assert.equal(p.rows[1].status,'draft');
  assert.equal(p.completed+p.partial+p.pending,p.total);
  data.students.push({id:'new',full_name:'new',teacher_username:'done',active:true});p=summarizeMonthlyTeachers(teachers,data);assert.equal(p.completed,0);assert.equal(p.rows[0].percent,50);
- const html=buildMonthlyReport({term:{name:'term'},label:'الشهر الأول',teachers,data});assert.match(html,/الشهر الأول/);assert.match(html,/التقارير الشهرية/);assert.match(html,/alandalus-logo/);assert.match(html,/تقارير جزئية/);assert.match(html,/لم يحفظوا تقريرًا/);
+ const html=buildMonthlyReport({term:{name:'term'},label:'الشهر الأول',teachers,data});assert.match(html,/الشهر الأول/);assert.match(html,/تقارير الفترة/);assert.match(html,/logo-color/);assert.match(html,/school-color/);assert.match(html,/تقارير جزئية/);assert.match(html,/لم يحفظوا تقريرًا/);
  const detail=buildMonthlyReport({term:{name:'term'},label:'الشهر الأول',teachers,data,teacherUsername:'done'});assert.match(detail,/غائب — لم يحضر/);assert.match(detail,/new/);assert.doesNotMatch(detail,/>missing</);
 });
 

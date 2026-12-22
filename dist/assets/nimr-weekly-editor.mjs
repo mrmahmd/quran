@@ -1,11 +1,11 @@
 // Mohamed al-Nimr writes his weekly report, sends it to the administration and reads its reply
 // (nimr-weekly-report.sql, nimr-weekly-review.sql). The administration's side is nimr-weekly-board.mjs.
 import { termWeeks, weekEnd, weekNumber } from './evaluation-model.mjs?v=breaks1';
-import { formatSelection, narrativeBlock, narrativeDate, parseNarrative } from './nimr-weekly-model.mjs?v=review1';
+import { formatSelection, narrativeBlock, narrativeDate, parseNarrative } from './nimr-weekly-model.mjs?v=sheets1';
 import {
   arabicNumber, escapeHtml, formattedText, lastDecision, ownerCanEdit, ownerCanSend, ownerHasNewReply,
   ownerStatusLine, reportStatus, statusMeta, threadEntries, threadMarkup,
-} from './nimr-weekly-review-model.mjs?v=1';
+} from './nimr-weekly-review-model.mjs?v=2';
 
 const shortDate = date => new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
 const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
@@ -270,7 +270,7 @@ export function createNimrWeeklyEditor({ repo, author, showPdf, confirm, confirm
       approvedAt: reportStatus(item) === 'accepted' ? item.decided_at : null };
     working = true; updateControls(); notice('جارٍ تجهيز ملف PDF…');
     try {
-      const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=nasfirst');
+      const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=sheets1');
       const output = await prepareNarrativePdf(details, exporting.body);
       if (draft !== exporting) return;
       if (panel.isConnected) showPdf(output, 'التقرير-الأسبوعي-' + details.weekNumber + '-' + week + '.pdf');

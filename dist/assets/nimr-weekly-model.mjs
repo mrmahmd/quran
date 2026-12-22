@@ -1,4 +1,4 @@
-import { brandLockup, platformName } from './brand.mjs';
+import { sheetFooter, sheetHeader } from './report-sheet.mjs?v=1';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,
   character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[character]);
@@ -72,16 +72,9 @@ export function narrativeBlock(block, tokens=block.tokens, continued=false) {
 const approvalDay = value => new Intl.DateTimeFormat('ar-EG', {dateStyle:'long', timeZone:'Asia/Riyadh', calendar:'gregory'}).format(new Date(value));
 
 export function narrativePage({term,week,end,weekNumber,author,approvedAt}) {
-  return `<article class="narrative-sheet" dir="rtl">
-    <header class="narrative-paper-header">
-      <div class="narrative-paper-brand">${brandLockup()}</div>
-      <div><h1>التقرير الأسبوعي</h1><p>إعداد المعلم ${escapeHtml(author)}</p></div>
-    </header>
-    <table class="narrative-paper-dates" aria-label="الأسبوع والتاريخ">
-      <thead><tr><th scope="col">الأسبوع</th><th scope="col">من</th><th scope="col">إلى</th></tr></thead>
-      <tbody><tr><td>${number(weekNumber)}</td><td>${narrativeDate(week)}</td><td>${narrativeDate(end)}</td></tr></tbody>
-    </table>
+  return `<article class="narrative-sheet rs t-purple" dir="rtl">
+    ${sheetHeader({kicker:'متابعة الأسبوع',title:'التقرير الأسبوعي',subtitle:`إعداد المعلم ${author}`,meta:[term.name,`الأسبوع ${number(weekNumber)}`,`${narrativeDate(week)} إلى ${narrativeDate(end)}`]})}
     <div class="narrative-paper-body"></div>
-    <footer class="narrative-paper-footer"><span>${platformName} · ${escapeHtml(term.name)}</span>${approvedAt ? `<span class="narrative-approved">✓ اعتمدته الإدارة بتاريخ ${approvalDay(approvedAt)}</span>` : ''}<b data-narrative-page></b></footer>
+    ${sheetFooter(approvedAt ? `<span class="narrative-approved">✓ اعتمدته الإدارة بتاريخ ${approvalDay(approvedAt)}</span>` : '')}
   </article>`;
 }

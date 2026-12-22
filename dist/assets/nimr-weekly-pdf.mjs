@@ -1,15 +1,15 @@
-import { narrativeBlock, narrativePage, parseNarrative } from './nimr-weekly-model.mjs?v=review1';
-import { createA4ReportPdf } from './khairkom-teachers-report.mjs?v=nasfirst';
+import { narrativeBlock, narrativePage, parseNarrative } from './nimr-weekly-model.mjs?v=sheets1';
+import { numberSheets, sheetsPdf } from './report-sheet.mjs?v=1';
 
 export async function prepareNarrativePdf(details, value) {
-  await Promise.all([400,600,800].map(weight => document.fonts.load(weight+' 24px Alexandria','التقرير الأسبوعي')));
+  await Promise.all([400,600,800].map(weight => document.fonts.load(weight+' 24px AlexandriaReport','التقرير الأسبوعي')));
   const blocks = parseNarrative(value);
   if (!blocks.length) throw new Error('اكتب نص التقرير أولًا.');
 
   const host=document.createElement('div');
-  host.className='nominee-export-host';
+  host.className='rs-host';
   const pages=document.createElement('div');
-  pages.className='narrative-pages';
+  pages.className='rs-pages';
   host.append(pages);
   document.body.append(host);
   try {
@@ -46,11 +46,8 @@ export async function prepareNarrativePdf(details, value) {
         if (offset<block.tokens.length) body=addPage();
       }
     }
-    const arabic=new Intl.NumberFormat('ar-EG');
-    [...pages.children].forEach((page,index)=>{
-      page.querySelector('[data-narrative-page]').textContent='صفحة '+arabic.format(index+1)+' من '+arabic.format(pages.children.length);
-    });
-    const blob=await createA4ReportPdf(pages,'التقرير الأسبوعي · يسرناه');
+    numberSheets(pages);
+    const blob=await sheetsPdf(pages,'التقرير الأسبوعي');
     return {pages,blob};
   } finally {host.remove();}
 }

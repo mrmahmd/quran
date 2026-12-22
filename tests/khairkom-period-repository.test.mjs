@@ -37,3 +37,9 @@ test('third-round report separates recitation from memorization and prints parts
  assert.doesNotMatch(legacy, /تحسين التلاوة/);
  assert.match(legacy, /لم تُحدَّد أجزاء الاختبار بعد/);
 });
+test('teacher progress reads the four sources and returns the week\'s champions',async()=>{
+ const rows={teacher_accounts:[{username:'a',full_name:'معلم',class_name:'1A',active:true}],weekly_reviews:[],khairkom_nomination_sets:[],khairkom_nominations:[],students:[]};
+ const client={rpc:async()=>({data:[{teacher_username:'a',student_name:'طالب'}],error:null}),from:name=>{const query=new Proxy({},{get:(_,key)=>key==='then'?resolve=>resolve({data:rows[name]||[],error:null}):()=>query});return query;}};
+ const progress=await createDashboardRepository(client).teacherProgress('t','2026-12-20');
+ assert.equal(progress.champions[0].student_name,'طالب');assert.equal(progress.teachers.length,1);
+});

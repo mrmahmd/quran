@@ -187,8 +187,29 @@ function ringsPage() {
 function reportsPage() {
   const c = TONE[report], sum = k => school.reduce((n, r) => n + r[k], 0), of = r => report === 0 ? [r.done, r.size] : report === 1 ? [r.knight ? 1 : 0, 1] : [r.monthDone, r.monthTotal];
   const total = report === 0 ? `${ar(sum('done'))} من ${students(sum('size'))}` : report === 1 ? cnt(school.filter(r => r.knight).length, 'فارس واحد', 'فارسان', 'فرسان', 'فارسًا') : `${ar(sum('monthDone'))} من ${students(sum('monthTotal'))}`;
-  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><button class="btn x" data-a="go" data-v="all">خيركم والمستويات والتقارير التفصيلية</button>`, go('اطبع التقرير', 'print'), { style: `--b:${c[0]};--bt:${c[1]}` })}
+  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><button class="btn x" data-a="go" data-v="all">خيركم والمستويات والتقارير التفصيلية</button>`, go('حمّل التقرير PDF', 'ringsPdf'), { style: `--b:${c[0]};--bt:${c[1]}` })}
   <div class="side">${head(report === 2 ? monthSelect() : weekSelect(), REPORTS[report][0], `<h2>${total}</h2>`)}<div class="rep" tabindex="0" aria-label="جدول التقرير"><table style="--c:${c[0]}"><thead><tr><th>الحلقة</th><th>المعلم</th>${report === 1 ? '<th>الفارس</th>' : `<th style="width:38%">الإنجاز</th><th>العدد</th>${report === 0 ? '<th>المتوسط</th>' : ''}`}</tr></thead><tbody>${school.map(r => { const [a, b] = of(r); return `<tr><td><b>${esc(r.ring)}</b></td><td>${esc(r.name)}</td>${report === 1 ? `<td>${esc(r.knight || 'لم يُختر بعد')}</td>` : `<td><i style="--v:${b ? a / b * 100 : 0}%"></i></td><td>${ar(a)} من ${ar(b)}</td>${report === 0 ? `<td>${r.average == null ? '–' : ar(r.average.toFixed(1))}</td>` : ''}`}</tr>`; }).join('')}</tbody></table></div></div></div>`;
+}
+// The table on the screen as an A4 file, in the look of all the platform's reports.
+async function ringsPdf() {
+  if (busy) return;
+  busy = true;
+  const button = $('[data-a=ringsPdf]'), text = button.textContent;
+  button.disabled = true; button.textContent = 'جارٍ تجهيز الملف…';
+  try {
+    const { downloadSheets, escapeHtml, layoutReport, reportArticle, reportCell: cell, reportChip, reportMeter, reportTable } = await import('../assets/report-sheet.mjs?v=1');
+    const sum = k => school.reduce((n, r) => n + r[k], 0), row = (r, k, rest) => `<tr>${cell(k + 1, 'rs-no')}${cell(r.ring)}<th scope="row">${escapeHtml(r.name)}</th>${rest}</tr>`;
+    const share = (a, b) => reportMeter(pct(a, b)) + cell(`${a} من ${b}`);
+    const first = [['م', 6], ['الحلقة', 14], ['المعلم', 32, 'start']], meta = [term.name, report === 2 ? monthlyLabel(term, month) : weekTitle(week)];
+    const knights = school.filter(r => r.knight).length, common = { meta, onePage: true };
+    const article = report === 1
+      ? { tone: 'gold', kicker: 'نحتفي بالاجتهاد والتحسن', title: 'فرسان الأسبوع في حلقاتنا', stats: [[knights, 'حلقات اختارت فارسها', 'gold'], [school.length - knights, 'حلقات لم تختر بعد', 'coral']], body: reportTable([...first, ['فارس الأسبوع', 48, 'start']], school.map((r, k) => row(r, k, `<td class="rs-start">${r.knight ? `<b class="rs-big">${escapeHtml(r.knight)}</b>` : reportChip('لم يُختر بعد', 'coral')}</td>`))) }
+      : report === 0
+        ? { tone: 'green', kicker: 'متابعة الأسبوع', title: 'التقييم الأسبوعي للحلقات', stats: [[`${pct(sum('done'), sum('size'))}%`, 'نسبة الإنجاز', 'green'], [sum('done'), 'طلاب تم تقييمهم', 'blue'], [sum('size') - sum('done'), 'طلاب لم يُقيَّموا بعد', 'coral']], body: reportTable([...first, ['الإنجاز', 22], ['العدد', 13], ['المتوسط من 12', 13]], school.map((r, k) => row(r, k, share(r.done, r.size) + cell(r.average == null ? '—' : r.average.toFixed(1), 'rs-big')))) }
+        : { tone: 'purple', kicker: 'تقارير الفترة', title: 'إنجاز الحلقات في الفترة', stats: [[`${pct(sum('monthDone'), sum('monthTotal'))}%`, 'نسبة الإنجاز', 'purple'], [sum('monthDone'), 'طلاب اكتملت بياناتهم', 'green'], [sum('monthTotal') - sum('monthDone'), 'طلاب لم تكتمل بياناتهم', 'coral']], body: reportTable([...first, ['الإنجاز', 28], ['العدد', 20]], school.map((r, k) => row(r, k, share(r.monthDone, r.monthTotal)))) };
+    await downloadSheets(await layoutReport(reportArticle({ ...common, ...article })));
+  } catch { toast('تعذر تجهيز الملف. تحقق من الاتصال وحاول مرة أخرى'); }
+  finally { busy = false; button.disabled = false; button.textContent = text; }
 }
 const parentSees = value => monthStates.find(row => row.month_start === value)?.parent_visible === true;
 const teachersN = n => cnt(n, 'معلم واحد', 'معلمان', 'معلمين', 'معلمًا');
@@ -514,7 +535,7 @@ const ACTIONS = {
   },
   // الإدارة
   ring(v) { ringId = v; if (view === 'rings') return render(); filter = 'all'; open('rings'); }, filter(v) { filter = v; render(); }, late() { filter = 'late'; ringId = ''; open('rings'); },
-  rep(v) { report = +v; if (view === 'reps') render(); else open('reps'); }, print() { print(); },
+  rep(v) { report = +v; if (view === 'reps') render(); else open('reps'); }, ringsPdf,
   async roster(v) { const r = school.find(x => x.username === v); try { const list = await api.ringStudents(v); await ask(`<h2>طلاب حلقة ${esc(r.ring)}</h2><div class="cf">${list.map((s, k) => `<div>${ar(k + 1)}. ${esc(s.full_name)}</div>`).join('') || 'لا طلاب في هذه الحلقة'}</div><div class="act"><button class="btn x" value="no">إغلاق</button></div>`); } catch (error) { toast(errorText(error)); } },
   accept(v) { return decide(v, true); }, reject(v) { return decide(v, false); },
   setTab(v) { setTab = v; render(); },

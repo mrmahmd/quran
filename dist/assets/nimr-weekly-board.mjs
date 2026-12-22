@@ -1,11 +1,11 @@
 // The administration reviews Mohamed al-Nimr's weekly reports (nimr-weekly-review.sql): a board of
 // colored cards per week, a reader with the exchange, and approve / reply. His side: nimr-weekly-editor.mjs.
 import { termWeeks, weekEnd, weekNumber } from './evaluation-model.mjs?v=breaks1';
-import { formatSelection, narrativeDate, parseNarrative, narrativeBlock } from './nimr-weekly-model.mjs?v=review1';
+import { formatSelection, narrativeDate, parseNarrative, narrativeBlock } from './nimr-weekly-model.mjs?v=sheets1';
 import {
   adminIsNew, arabicNumber, boardCards, boardCounts, boardFilters, defaultFilter, escapeHtml, excerpt, filterCards,
   formattedText, reportMoment, reportStatuses, threadEntries, threadMarkup, wordCount,
-} from './nimr-weekly-review-model.mjs?v=1';
+} from './nimr-weekly-review-model.mjs?v=2';
 
 const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const missing = { label: 'لم يُرسل بعد', short: 'لم يُرسل', tone: 'missing', icon: '…' };
@@ -170,7 +170,7 @@ export function createNimrWeeklyBoard({ repo, readOnly = false, author, showPdf,
       if (!row || working) return;
       working = true; target.disabled = true;
       try {
-        const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=nasfirst');
+        const { prepareNarrativePdf } = await import('./nimr-weekly-pdf.mjs?v=sheets1');
         const output = await prepareNarrativePdf({ term, week: row.week_start, end: weekEnd(row.week_start), weekNumber: numberAt(row.week_start), author: author(),
           approvedAt: row.status === 'accepted' ? row.decided_at : null }, row.body);
         if (panel.isConnected) showPdf(output, 'التقرير-الأسبوعي-' + numberAt(row.week_start) + '-' + row.week_start + '.pdf');

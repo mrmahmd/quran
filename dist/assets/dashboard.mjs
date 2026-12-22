@@ -1,7 +1,7 @@
 import { brandLockup, platformName, schoolName } from './brand.mjs';
-import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=nasfirst';
-import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=nasfirst';
-import { createStudentLevels } from './student-levels-view.mjs?v=nasfirst';
+import { createNimrWeeklyEditor } from './nimr-weekly-editor.mjs?v=sheets1';
+import { createNimrWeeklyBoard } from './nimr-weekly-board.mjs?v=sheets1';
+import { createStudentLevels } from './student-levels-view.mjs?v=sheets1';
 import { createTeacherAccounts } from './teacher-accounts-view.mjs?v=3';
 import { createSupportInbox } from './support-inbox-view.mjs?v=3';
 import { createRoundFour } from './khairkom-round-four.mjs?v=levels1';
@@ -21,7 +21,7 @@ import {mountDashboardIdentity} from './dashboard-identity.mjs?v=monthly-reading
 import {buildMonthlyReadingTable,monthlyReadingHeading} from './monthly-report-view.mjs?v=periods3c';
 import {teacherWeeks} from './teacher-week-model.mjs?v=breaks1';
 import { summarizeMonthlyTeachers } from './monthly-progress-model.mjs?v=periods3c';
-import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=periods3c';
+import { createMonthlyComparison } from './monthly-comparison-view.mjs?v=sheets1';
 import { weeklyInsights, evaluationSignature, WEEKLY_MAX } from './weekly-insights-model.mjs?v=class-history2';
 import { bindChartTooltips, barDotChart, columnChart, sparkline } from './comparison-charts.mjs?v=3';
 import { emptyMonthly, monthlyFreeText, monthlyProblem, monthlyDraftProblem, termMonths, monthlyLabel, SURAHS, monthlyRangeText, monthlyProgress, applyMonthlyAmounts, copyMonthlyAmounts, copyMemorizationToRevision, monthlyAbsent, setMonthlyAbsent, mergeMonthlyRoster, joinedByMonthEnd, rosterMonth, monthlySavedComplete, monthlyStudentPayload, monthlyHasChanges, reportMonths, isPeriodTwo } from './monthly-model.mjs?v=periods3c';
@@ -30,7 +30,8 @@ import { revisionFromSurahs, isSurahRevision, normalizeSurahs } from './revision
 import { memorizationBlock, revisionBlock, surahPickerMarkup, pickerCountText, periodTwoHint, needsStart, memorizationStatusMarkup } from './period-two-view.mjs?v=periods3c';
 import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semesterSummary, weekNumber, weekEnd } from './evaluation-model.mjs?v=breaks1';
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, openRound, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=nasfirst';
-import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=levels1';
+import { downloadSheets, layoutReport } from './report-sheet.mjs?v=1';
+import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=sheets1';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
 import { createPageHistory } from './page-history.mjs?v=1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
@@ -150,7 +151,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     ${admin ? `<div class="admin-workspace"><aside class="admin-sidebar"><div class="admin-sidebar-title"><span>✦</span><div><strong>مركز الإدارة</strong><small>متابعة الحلقات والتقارير</small></div></div><nav aria-label="أقسام الإدارة"><button data-view="reports"><span>▦</span> نظرة عامة</button><button data-view="evaluation"><span>✓</span> تقييم الحلقة</button><button data-view="champions"><span>★</span> فرسان الأسبوع</button><button data-view="khairkom"><span>◆</span> ترشيحات خيركم</button><div class="admin-nav-group" data-nav-group="reports"><button type="button" class="admin-nav-parent" aria-expanded="false" aria-controls="admin-reports-menu"><span aria-hidden="true">▤</span> تقارير الحفظ والمراجعة <i class="admin-nav-caret" aria-hidden="true">▾</i></button><div class="admin-nav-sub" id="admin-reports-menu" inert><div><button data-view="monthlyProgress"><span aria-hidden="true">◔</span> متابعة الإنجاز</button><button data-view="monthly"><span aria-hidden="true">▤</span> تقارير الحلقات</button><button data-view="monthlyComparison"><span aria-hidden="true">⇄</span> المقارنة بين الفترتين</button></div></div></div><button data-view="levels"><span aria-hidden="true">◎</span> مستوى الطلاب</button><button data-view="honors"><span>✦</span> التكريم الفصلي</button><button data-view="rosterRequests"><span>◷</span> طلبات الطلاب <b data-roster-request-count>0</b></button><button data-view="setup"><span>♧</span> قوائم الطلاب</button>${account.act_as_teacher === true ? '<button data-view="teacherAccounts"><span aria-hidden="true">⚑</span> حسابات المعلمين</button>' : ''}${account.support_inbox === true ? '<button data-view="supportInbox"><span aria-hidden="true">✉</span> طلبات أولياء الأمور <b data-support-count hidden>0</b></button><button data-view="platformIssues"><span aria-hidden="true">⚠</span> مشاكل المنصة <b data-issues-count hidden>0</b></button>' : ''}${account.student_control === true ? '<button data-view="studentControl"><span aria-hidden="true">⚙</span> التحكم في الطلاب والحلقات</button>' : ''}</nav><div class="admin-sidebar-note">في النظرة العامة اختر الأسبوع فقط؛ ولعرض طلاب حلقة افتح «تقييم الحلقة» ثم اختر المعلم.</div></aside><div class="admin-workspace-content">${toolbar}` : `<nav class="dashboard-actions" aria-label="أقسام لوحة التحكم"><button class="action-card home-card" data-view="home"><span class="action-symbol">⌂</span><span><strong>الرئيسية</strong><small>إنجازك وما تبقّى عليك</small></span><span class="action-arrow">←</span></button><button class="action-card blue-card" data-view="evaluation"><span class="action-symbol">✓</span><span><strong>التقييم الأسبوعي</strong><small>نقاط واضحة من ١٢</small></span><span class="action-arrow">←</span></button> ${weeklyNarrativeOwner ? '<button class="action-card blue-card" data-view="nimrWeekly"><span class="action-symbol" aria-hidden="true">▤</span><span><strong>التقرير الأسبوعي</strong><small>اكتب التقرير وأرسله للإدارة</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}<button class="action-card gold-card" data-view="knight"><span class="action-symbol">★</span><span><strong>فارس الأسبوع</strong><small>احتفِ بالاجتهاد والتحسن</small></span><span class="action-arrow">←</span></button><button class="action-card purple-card" data-view="honors"><span class="action-symbol">✦</span><span><strong>التكريم الفصلي</strong><small>ثمرة رحلة الفصل الدراسي</small></span><span class="action-arrow">←</span></button><button class="action-card teal-card" data-view="monthly"><span class="action-symbol">▤</span><span><strong>التقرير الشهري</strong><small>مقدار الحفظ والمراجعة</small></span><span class="action-arrow">←</span></button><button class="action-card levels-action-card" data-view="levels"><span class="action-symbol" aria-hidden="true">◎</span><span><strong>مستوى الطالب</strong><small>ممتاز · متوسط · متعثر</small></span><span class="action-arrow" aria-hidden="true">←</span></button><button class="action-card khairkom-card" data-view="khairkom"><span class="action-symbol">◆</span><span><strong>ترشيحات جمعية خيركم</strong><small>رشّح طلاب حلقتك</small></span><span class="action-arrow">←</span></button>${!manager ? '<button class="action-card roster-card" data-view="setup"><span class="action-symbol">♧</span><span><strong>طلاب حلقتي</strong><small>طلبات إضافة وحذف · تعديل الاسم</small></span><span class="action-arrow">←</span></button>' : ''}<button class="action-card support-card" data-view="support"><span class="action-symbol" aria-hidden="true">✉</span><span><strong>الدعم الفني</strong><small>أبلغ عن مشكلة · ردود الدعم <b data-issues-count hidden>0</b></small></span><span class="action-arrow" aria-hidden="true">←</span></button>${accountPage ? '<button class="action-card account-card" data-view="account"><span class="action-symbol" aria-hidden="true">☺</span><span><strong>حسابي</strong><small>بياناتك · اسم المستخدم · كلمة المرور</small></span><span class="action-arrow" aria-hidden="true">←</span></button>' : ''}</nav>${manager ? '<div class="admin-tabs"><span>مشرف الطلاب · تقييمات الحلقات الأخرى تخص معلميها</span><button class="gold-button" data-view="champions">★ فرسان الأسبوع</button><button class="light-button" data-view="setup">إدارة قوائم الطلاب</button></div>' : ''}`}
     ${!admin && monthlyReader ? '<div class="admin-tabs"><button class="solid-button" data-view="monthlyReport">▤ استعراض التقارير الشهرية لجميع الحلقات</button><button class="light-button" data-view="monthlyProgress">◔ إنجاز التقارير الشهرية</button></div>' : ''}${!admin && nominationViewer ? '<div class="admin-tabs"><button class="solid-button" data-view="khairkomReport">◆ استعراض ترشيحات جميع المعلمين</button></div>' : ''}${!admin?'<div class="teacher-workspace-return" hidden><button class="solid-button" type="button" data-view="home">⌂ العودة للصفحة الرئيسية</button></div>':''}<div id="week-workflow" class="week-workflow" aria-live="polite"></div><div id="dashboard-message" class="dashboard-message" role="status" hidden></div><section id="dashboard-content" aria-live="polite"></section>
     ${admin ? '</div></div>' : ''}</main><footer class="dashboard-footer">${platformName} · ${schoolName}</footer>
-    <dialog id="dashboard-confirm" class="confirm-dialog"><h2></h2><p></p><div><button class="light-button" data-answer="cancel">العودة</button><button class="solid-button" data-answer="confirm">تأكيد</button></div></dialog></div><section id="report-preview" class="report-preview" hidden aria-label="معاينة التقرير"><div class="report-preview-toolbar"><strong>معاينة التقرير</strong><span>اختر «حفظ PDF» من نافذة الطباعة للحصول على الملف.</span><div><a id="report-download-ready" class="achievement-download" hidden>تحميل تقرير الإنجاز PDF</a><button type="button" id="report-print">حفظ PDF / طباعة</button><button type="button" id="report-close">إغلاق المعاينة</button></div></div><div id="report-preview-body"></div></section>`;
+    <dialog id="dashboard-confirm" class="confirm-dialog"><h2></h2><p></p><div><button class="light-button" data-answer="cancel">العودة</button><button class="solid-button" data-answer="confirm">تأكيد</button></div></dialog></div><section id="report-preview" class="report-preview" hidden aria-label="معاينة التقرير"><div class="report-preview-toolbar"><strong>معاينة التقرير</strong><span>اختر «حفظ PDF» من نافذة الطباعة للحصول على الملف.</span><div><a id="report-download-ready" class="achievement-download" hidden>تحميل تقرير الإنجاز PDF</a><button type="button" id="report-print">تحميل PDF</button><button type="button" id="report-paper" hidden>طباعة</button><button type="button" id="report-close">إغلاق المعاينة</button></div></div><div id="report-preview-body"></div></section>`;
 
   const stopArabicDigits = arabicDigits(root);
   const stopFoldMemory = admin ? bindFoldMemory(root) : () => {};
@@ -221,6 +222,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       reportPreview.hidden=false;
       reportPreview.scrollTop=0;
       document.body.classList.add('report-is-open');
+      fitSheets();
       root.querySelector('#report-close').focus();
   };
   const nimrAuthor = () => teachers.find(row=>row.username==='quran17')?.full_name || 'محمد نمر فوزي';
@@ -283,24 +285,54 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (kind === 'progress') markup = buildTeacherProgressReport({ ...common, progress: freshProgress || adminProgress() });
     if (markup) showReportMarkup(markup, kind);
   }
-  function showReportMarkup(markup, kind) {
-    clearAchievementDownload();
-    root.querySelector('#report-preview-body').innerHTML = markup;
-    root.querySelector('#report-print').textContent = kind === 'champions' ? 'تحميل PDF · صفحة واحدة' : 'حفظ PDF / طباعة';
-    root.querySelector('.report-preview-toolbar>span').textContent = kind === 'champions' ? 'ملف واحد بصفحة واحدة، بنفس التنسيق على الجوال والكمبيوتر.' : 'اختر «حفظ PDF» من نافذة الطباعة للحصول على الملف.';
+  // The reports are laid out as A4 sheets and downloaded as a file. The comparison keeps its charts and
+  // goes through the browser's own «save as PDF».
+  let sheets = null;
+  function showPreview(node, note) {
+    root.querySelector('#report-preview-body').replaceChildren(node);
+    root.querySelector('.report-preview-toolbar>span').textContent = note;
     reportPreview.hidden = false;
     document.body.classList.add('report-is-open');
     reportPreview.scrollTop = 0;
+    fitSheets();
     root.querySelector('#report-close').focus();
+  }
+  function fitSheets() {
+    const pages = reportPreview.hidden ? null : root.querySelector('#report-preview-body .rs-pages');
+    if (pages) pages.style.zoom = Math.min(1, (reportPreview.clientWidth - 20) / 1000);
+  }
+  addEventListener('resize', fitSheets);
+  async function showReportMarkup(markup) {
+    clearAchievementDownload();
+    sheets = null;
+    const print = root.querySelector('#report-print'), paper = root.querySelector('#report-paper');
+    const holder = document.createElement('div');
+    paper.hidden = true; print.disabled = false;
+    if (!markup.includes('<article class="rs ')) {
+      holder.innerHTML = markup; print.textContent = 'حفظ PDF / طباعة';
+      showPreview(holder, 'اختر «حفظ PDF» من نافذة الطباعة للحصول على الملف.');
+      return;
+    }
+    holder.textContent = 'جارٍ ترتيب صفحات التقرير…'; holder.setAttribute('role', 'status');
+    print.textContent = 'تحميل PDF'; print.disabled = true;
+    showPreview(holder, '');
+    try {
+      const pages = await layoutReport(markup);
+      if (!holder.isConnected) return; // closed, or another report was opened meanwhile
+      sheets = pages; print.disabled = false; paper.hidden = false;
+      showPreview(pages, pages.children.length === 1 ? 'صفحة واحدة' : `عدد الصفحات: ${pages.children.length}`);
+    } catch (error) { if (holder.isConnected) { closeReport(); notify(errorText(error), true); } }
   }
   function clearAchievementDownload() {
     const link = root.querySelector('#report-download-ready');
     if (link.hasAttribute('href')) URL.revokeObjectURL(link.href);
     link.removeAttribute('href'); link.hidden = true;
     root.querySelector('#report-print').hidden = false;
+    root.querySelector('#report-paper').hidden = true;
   }
   function closeReport() {
     clearAchievementDownload();
+    sheets = null;
     reportPreview.hidden = true;
     root.querySelector('#report-preview-body').replaceChildren();
     document.body.classList.remove('report-is-open');
@@ -1522,15 +1554,15 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       return;
     }
     if (event.target.closest('#report-close')) { closeReport(); return; }
+    if (event.target.closest('#report-paper') && sheets) { window.print(); return; }
     if (event.target.closest('#report-print') && !reportPreview.hidden) {
-      const championsSheet = reportPreview.querySelector('.report-champions');
-      if (!championsSheet) { await document.fonts.ready; window.print(); return; }
+      if (!sheets) { await document.fonts.ready; window.print(); return; }
       const button = event.target.closest('#report-print');
       if (button.disabled) return;
-      button.disabled=true;button.textContent='جارٍ تجهيز PDF…';
-      try {const {downloadChampionsPdf}=await import('./champions-pdf.mjs?v=yassarnahu1');await downloadChampionsPdf(championsSheet);}
-      catch(error){notify(errorText(error),true);}
-      finally{button.disabled=false;button.textContent='تحميل PDF · صفحة واحدة';}
+      button.disabled = true; button.textContent = 'جارٍ تجهيز PDF…';
+      try { await downloadSheets(sheets, (page, all) => { if (all > 1) button.textContent = `جارٍ تجهيز صفحة ${page} من ${all}…`; }); }
+      catch (error) { notify(errorText(error), true); }
+      finally { button.disabled = false; button.textContent = 'تحميل PDF'; }
       return;
     }
     if (event.target.closest('#preview-teacher-progress') && admin && !busy && termId && week) {
@@ -1556,22 +1588,8 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       const reportTerm = selectedTerm();
       await action(async () => {
         const snapshot = await repo.khairkomReport(reportTerm.id,nominationPeriod);
-        const { prepareKhairkomTeachersReport, createKhairkomTeachersPdf } = await import('./khairkom-teachers-report.mjs?v=nasfirst');
-        const pages = await prepareKhairkomTeachersReport({term:reportTerm,snapshot,roundLabel:nominationRoundLabel()});
-        const blob = await createKhairkomTeachersPdf(pages);
-        clearAchievementDownload();
-        root.querySelector('#report-preview-body').replaceChildren(pages);
-        const link = root.querySelector('#report-download-ready');
-        link.href = URL.createObjectURL(blob);
-        link.textContent='تحميل تقرير الإنجاز PDF';
-        link.download = `تقرير-إنجاز-المعلمين-${nominationRoundLabel().replace(' ','-')}.pdf`;
-        link.hidden = false;
-        root.querySelector('#report-print').hidden = true;
-        root.querySelector('.report-preview-toolbar>span').textContent = `${nominationRoundLabel()} · تقرير الإنجاز · أنجزوا ولم ينجزوا`;
-        reportPreview.hidden = false;
-        document.body.classList.add('report-is-open');
-        reportPreview.scrollTop = 0;
-        root.querySelector('#report-close').focus();
+        const { khairkomTeachersMarkup } = await import('./khairkom-teachers-report.mjs?v=sheets1');
+        await showReportMarkup(khairkomTeachersMarkup({term:reportTerm,snapshot,roundLabel:nominationRoundLabel()}));
       },'');
       return;
     }

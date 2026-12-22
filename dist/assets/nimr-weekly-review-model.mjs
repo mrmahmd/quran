@@ -1,6 +1,6 @@
 // Mohamed al-Nimr's weekly report as an exchange with the administration (nimr-weekly-review.sql).
 // Pure helpers shared by his editor and the administration board.
-import { narrativeBlock, parseNarrative } from './nimr-weekly-model.mjs?v=review1';
+import { narrativeBlock, parseNarrative } from './nimr-weekly-model.mjs?v=sheets1';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,
   character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);

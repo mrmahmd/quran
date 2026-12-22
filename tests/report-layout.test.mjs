@@ -34,8 +34,9 @@ test('combined weekly report groups teachers and keeps zero distinct from missin
   const html = buildWeeklyReport({...time,teachers,overview});
   assert.match(html, /المعلم الأول/);
   assert.match(html, /المعلم الثاني/);
-  assert.match(html, /0 \/ 12/);
-  assert.match(html, /بانتظار التقييم/);
+  assert.match(html, /<td class="rs-big">0<\/td>/);
+  assert.match(html, /<td class="rs-big">—<\/td>/);
+  assert.match(html, /لم يُقيَّم/);
   assert.match(html, /طلاب تم تقييمهم/);
   assert.match(html, /<thead>/);
 });
@@ -78,8 +79,8 @@ test('landscape teacher report shows every teacher, three task cells, and week-f
     [{teacher_username:'a',student_name:'طالب'}],
     [{teacher_username:'a',student_id:'s1',nominated:true}], time.week, 4);
   const html = buildTeacherProgressReport({...time,weekNumber:4,progress:weekFour});
-  assert.equal((html.match(/class="progress-report-teacher /g) || []).length,2);
-  assert.equal((html.match(/class="progress-report-task /g) || []).length,6);
+  assert.equal((html.match(/class="progress-row"/g) || []).length,2);
+  assert.equal((html.match(/<span class="rs-chip/g) || []).length,6);
   assert.match(html,/&lt;أحمد&gt;/);
   assert.doesNotMatch(html,/<أحمد>/);
   assert.match(html,/100%/);
@@ -93,8 +94,8 @@ test('champions register pairs each teacher with the manual choice and includes 
   const html = buildChampionsReport({...time,champions:[{teacher_name:'المعلم الأول',class_name:'1/A',student_name:'<أحمد>'},{teacher_name:'المعلم الثاني',class_name:'2/B',student_name:null}]});
   const rows = html.match(/<tr class="champion-[\s\S]*?<\/tr>/g);
   assert.equal(rows.length, 2);
-  assert.match(rows[0], /المعلم الأول[\s\S]*&lt;أحمد&gt;[\s\S]*1\/A/);
-  assert.match(rows[1], /المعلم الثاني[\s\S]*لم يُختر بعد[\s\S]*2\/B/);
+  assert.match(rows[0], /1\/A[\s\S]*المعلم الأول[\s\S]*&lt;أحمد&gt;/);
+  assert.match(rows[1], /2\/B[\s\S]*المعلم الثاني[\s\S]*لم يُختر بعد/);
   assert.doesNotMatch(html, /<أحمد>/);
   assert.match(html, /اختيار يدوي/);
 });
@@ -102,4 +103,15 @@ test('champions register pairs each teacher with the manual choice and includes 
 test('filtered nomination PDF contains only supplied results and the filter summary',()=>{
  const html=buildKhairkomReport({term,teachers,filterLabel:'جميع الأجزاء معًا: الجزء ١',data:{students:[{id:'s1',full_name:'الطالب الظاهر'},{id:'s2',full_name:'طالب مستبعد'}],rows:[{teacher_username:'a',student_id:'s1',test_parts:[1],identity_number:'000000'}]}});
  assert.match(html,/الطالب الظاهر/);assert.doesNotMatch(html,/طالب مستبعد/);assert.match(html,/جميع الأجزاء معًا/);
+});
+
+test('every report opens with both marks, its title and its period, and ends with the page number',()=>{
+ const progress=summarizeTeacherProgress(teachers,[],[],[],time.week,5);
+ const reports=[buildWeeklyReport({...time,teachers,overview}),buildChampionsReport({...time,champions:[]}),buildTeacherProgressReport({...time,progress}),
+  buildKhairkomReport({term,teachers,data:{}}),buildMonthlyReport({term,label:'الفترة الأولى',teachers,data:{students:[],reports:[],entries:[]}})];
+ for(const html of reports){
+  const header=html.match(/<header class="rs-head">[\s\S]*?<\/header>/)[0];
+  assert.match(header,/شعار يسرناه/);assert.match(header,/شعار مدارس الأندلس/);assert.match(header,/<h1>[^<]+<\/h1>/);
+  assert.match(html,/<div class="rs-bar"><span>الفصل الأول<\/span><span>[^<]+<\/span>/);assert.match(html,/data-sheet-page/);
+ }
 });

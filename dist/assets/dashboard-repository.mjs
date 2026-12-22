@@ -138,13 +138,13 @@ export function createDashboardRepository(client, { readOnly = false } = {}) {
       return { students, reviews, honors, evaluations };
     },
     async teacherProgress(term, week) {
-      const [teachers, reviews, champions, nominations] = await Promise.all([
+      const [teachers, reviews, chosen, nominations] = await Promise.all([
         result(client.from('teacher_accounts').select('username,full_name,class_name,ring_name,active').eq('active', true).order('username')).then(sortByClass),
-        allRows(() => client.from('weekly_reviews').select('teacher_username,week_start,status,knight_student_id').eq('term_id', term).eq('week_start', week).order('teacher_username')),
+        allRows(() => client.from('weekly_reviews').select('id,teacher_username,week_start,status,knight_student_id').eq('term_id', term).eq('week_start', week).order('teacher_username')),
         champions(term, week),
         loadKhairkom(client, term),
       ]);
-      return { teachers, reviews, champions, nominations };
+      return { teachers, reviews, champions: chosen, nominations };
     },
     saveWeek: args => result(client.rpc('save_weekly_evaluation', args)),
     myProfile: async () => (await result(client.rpc('my_teacher_profile')))?.[0] || null,
