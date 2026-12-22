@@ -203,3 +203,6 @@ nav button{white-space:nowrap}@media(max-width:1180px) and (min-width:901px){.ba
 .few .tl .i{width:clamp(38px,20cqi,64px);height:clamp(38px,20cqi,64px)}.few .tl b{font-size:clamp(21px,12cqi,36px)}.few .tl small{font-size:clamp(16px,7.6cqi,23px)}
 .full:has(.few) .top{justify-content:center;text-align:center}
 }
+/* On a phone the student's name stays in sight while the marks scroll sideways. */
+@media(max-width:900px){.sheet th:first-child,.sheet td:first-child{position:sticky;inset-inline-start:0;z-index:1;width:104px;min-width:104px;padding-inline:12px 6px;background:#fff;box-shadow:-1px 0 #DCE8E7}.sheet th:first-child{z-index:3;background:var(--gr)}.sheet .ok td:first-child{background:#F0FAF6}.sheet .cur td:first-child{background:#FFF3D2}}
+@media(max-width:1400px) and (min-width:1181px){.bar:has(.sw1+.sw1) .sr{display:none}}

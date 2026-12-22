@@ -272,9 +272,11 @@ let goingUp = false, before = {};
 function render() {
   if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
   if (view === 'section' && $('#slot')?.dataset.section === section) return; // redrawing would reload the frame
-  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.ctl'].map(q => $(q)?.scrollTop || 0);
+  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.ctl'].map(q => [$(q)?.scrollTop || 0, $(q)?.scrollLeft || 0]), pageAt = scrollY;
   $('#root').innerHTML = `<div class="app ${me.acting ? 'as' : ''}">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
-  ['#sheet', '.rep', '.ctl'].forEach((q, k) => { if ($(q)) $(q).scrollTop = scroll[k]; });
+  // On a phone the marks table also scrolls sideways: a press on a mark must leave it, and the page, where they were.
+  ['#sheet', '.rep', '.ctl'].forEach((q, k) => { if ($(q)) [$(q).scrollTop, $(q).scrollLeft] = scroll[k]; });
+  if (before.view === view && before.sub === sub && scrollY !== pageAt) scrollTo(0, pageAt);
   showDeck(); if (view === 'all') setTimeout(warm, 60);
   // «ارجع» buttons and finished steps reuse the page they came from instead of adding another.
   pages.track({ up: goingUp || before.sub && !sub && before.view === view }); goingUp = false; before = { view, sub };

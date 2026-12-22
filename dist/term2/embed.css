@@ -92,3 +92,49 @@ html.embed #dashboard-root .support-tabs{display:flex!important;flex-wrap:wrap;w
 @media(max-width:760px){html.embed #dashboard-root .ctl-layout{grid-template-columns:minmax(0,1fr)!important}html.embed #dashboard-root .ctl-layout>*{min-width:0;max-width:100%}html.embed #dashboard-root .ctl-stats{flex-wrap:wrap}}
 html.embed #dashboard-root .my-account-card{background:#fff!important;box-shadow:none!important;border:0!important;border-radius:20px!important}
 html.embed #dashboard-root .my-account-card :is(dl,div){background-image:none!important;box-shadow:none!important}
+/* ===== Dialogs open beside #dashboard-root, straight in the body: they take the same look here ===== */
+html.embed dialog:not(.my-account){font-family:Alexandria,Tahoma,sans-serif!important;color:#16243B!important;background:#fff!important;border:0!important;border-radius:22px!important;box-shadow:0 18px 50px #16243b33!important;max-width:calc(100vw - 20px)!important}
+html.embed dialog:not(.my-account)::backdrop{background:#16243b8c!important;backdrop-filter:none!important}
+html.embed dialog:not(.my-account) :is(h2,h3,h4,legend){color:#16243B!important}
+html.embed dialog:not(.my-account) :is(p,small,label,summary){color:#4A5B6B}
+html.embed dialog:not(.my-account) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){min-height:50px;border:1.5px solid #B9CDCF!important;border-radius:14px!important;background-color:#fff!important;color:#16243B!important;font-size:17px!important;font-weight:600;box-shadow:none!important}
+html.embed dialog:not(.my-account) :is(input[type=checkbox],input[type=radio]){accent-color:#17866A}
+html.embed dialog:not(.my-account) :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #17866A!important;outline-offset:2px}
+html.embed dialog:not(.my-account) :is(.solid-button,.teal-button,.purple-button,.whatsapp-button,.r4-save,.me-save.is-main):not(:disabled){background:#16243B!important;color:#fff!important;border-color:#16243B!important;box-shadow:none!important}
+html.embed dialog:not(.my-account) :is(.light-button,.me-save:not(.is-main),.me-ghost):not(:disabled){background:#fff!important;color:#16243B!important;border:1.5px solid #B9CDCF!important;box-shadow:none!important}
+html.embed dialog:not(.my-account) .ctl-danger:not(:disabled){background:#A32436!important;color:#fff!important;border-color:#A32436!important;box-shadow:none!important}
+html.embed dialog:not(.my-account) :is(.solid-button,.teal-button,.purple-button,.whatsapp-button,.light-button,.r4-save,.me-save,.me-ghost,.ctl-danger){min-height:48px;border-radius:14px!important;font-size:16.5px!important;font-weight:700!important}
+html.embed dialog:not(.my-account) :is([role=alert]:not(:empty),.ctl-error,.accounts-dialog-error,.r4-form-error,.bulk-error){color:#A32436!important}
+/* A coloured head is one flat colour, with white text */
+html.embed dialog :is(.r4-dialog-head,.me-top){background:#5B56A6!important;box-shadow:none!important}html.embed dialog .r4-dialog-head.is-locked{background:#4A5B6B!important}
+html.embed dialog.monthly-bulk-dialog header{background:#17866A!important;box-shadow:none!important}
+html.embed dialog :is(.r4-dialog-head,.me-top,.monthly-bulk-dialog header) :is(h2,p,small,span,button){color:#fff!important}html.embed dialog.monthly-bulk-dialog header :is(h2,p,span){color:#fff!important}
+html.embed dialog.me-dialog{--me:#5B56A6;--me-deep:#433F86;--me-soft:#E8E7F6;--me-line:#D3D1EA;--gold:#7A5A10;--gold-soft:#FFF1CC;--ok:#126B54;--ok-soft:#D5EFE5;--mute:#4A5B6B;--ink:#16243B;background:#EAF4F3!important}
+html.embed dialog.me-dialog .me-card{box-shadow:none!important}
+@media(max-width:760px){html.embed dialog.me-dialog{max-width:100vw!important;border-radius:0!important}html.embed dialog.confirm-dialog{padding:20px!important}}
+/* ===== What the opened parts still kept of the current look ===== */
+html.embed #dashboard-root .cc-banner{background:#FFF1CC!important;border:0!important;box-shadow:none!important}
+html.embed :is(#dashboard-root .toast,.week-toggle,.week-toggle i,.admin-student-card,.admin-leaders,.admin-leader-card,.mc-kpi-icon){box-shadow:none!important}
+html.embed #dashboard-root .mc-kpi-icon{background:#16243B!important;color:#fff!important}
+html.embed #dashboard-root .mc-kpi-meter>i{background:#17866A!important}html.embed #dashboard-root .mc-meter{--mc-meter-color:#5B56A6}html.embed #dashboard-root .mc-meter>i{background:#5B56A6!important}
+html.embed #dashboard-root .admin-leaders{background:none!important;border:0!important}
+html.embed #dashboard-root .admin-leader-card{border:0!important;border-radius:20px!important;background:var(--aq)!important}html.embed #dashboard-root .admin-leader-card.leader-1{background:var(--ye)!important}html.embed #dashboard-root .admin-leader-card.leader-2{background:var(--lav)!important}html.embed #dashboard-root .admin-leader-card.leader-3{background:var(--rose)!important}
+html.embed #dashboard-root .admin-leader-rank{background:#16243B!important;color:#fff!important}
+html.embed #dashboard-root :is(.admin-leader-card,.admin-student-card) :is(h4,strong){color:#16243B!important}
+html.embed #dashboard-root .admin-student-card{border:1.5px solid #DCE8E7!important;border-radius:18px!important;background:#fff!important}
+html.embed #dashboard-root :is(.admin-block-heading>span,.admin-student-avatar,.admin-student-scores>span,.wi-card-trend,.wi-refreshed,.push-badge,.my-account-details,.monthly-reading-index>span,.progress-teacher-checks>span,.level-pill,.champ-waiting b,.ctl-rings b,.kx-filters,.kx-empty){background:#EAF4F3!important;color:#16243B!important}
+html.embed #dashboard-root :is(.progress-teacher-checks>span.done,.progress-teacher-state.done,.monthly-reading-status.status-complete,.mc-chip-up){background:#D5EFE5!important;color:#0F5A46!important}html.embed #dashboard-root .progress-teacher-state:not(.done){background:var(--ye)!important;color:#5C4305!important}
+html.embed #dashboard-root tbody>tr:not(.report-preview *){background:#fff!important;box-shadow:none!important}html.embed #dashboard-root tbody>tr:nth-child(even):not(.report-preview *){background:#F4FAF9!important}
+html.embed #dashboard-root .monthly-amount-display{border:0!important}html.embed #dashboard-root .monthly-amount-display.amount-memorization{background:#D5EFE5!important}html.embed #dashboard-root .monthly-amount-display.amount-revision{background:var(--lav)!important}html.embed #dashboard-root .monthly-amount-display :is(strong,span,p,b){color:#16243B!important}
+html.embed #dashboard-root .week-toggle{border:1.5px solid #B9CDCF!important;color:#16243B!important;background:#fff!important}html.embed #dashboard-root .week-toggle b{color:#16243B!important}html.embed #dashboard-root .week-toggle .week-toggle-track{background:#17866A!important}html.embed #dashboard-root .week-toggle.closed .week-toggle-track{background:#8FA3AE!important}
+html.embed #dashboard-root .kx-switch{background:#fff!important;color:#16243B!important;border:1.5px solid #B9CDCF!important}
+html.embed #dashboard-root :is(.kx-chip,.kx-filters button){background:#fff!important;color:#16243B!important;border:1.5px solid #DCE8E7!important;box-shadow:none!important}html.embed #dashboard-root :is(.kx-chip.is-on,.kx-filters button.is-on){background:#16243B!important;color:#fff!important;border-color:#16243B!important}
+html.embed #dashboard-root :is(.kx-chip,.kx-filters button,.pi-tab)>b{background:#EAF4F3!important;color:#16243B!important}
+html.embed #dashboard-root .kx-card{background:#fff!important;border:1.5px solid #DCE8E7!important;border-radius:18px!important;box-shadow:none!important}
+html.embed #dashboard-root .kx-card strong,html.embed #dashboard-root .kx-card h4{color:#16243B!important}html.embed #dashboard-root .kx-card .kx-badge{color:#16243B!important}html.embed #dashboard-root .kx-card.is-pending .kx-badge{background:var(--ye)!important}
+html.embed #dashboard-root .nw-summary>div{border:0!important;border-radius:22px!important;background:var(--aq)!important}html.embed #dashboard-root .nw-summary>div:nth-child(2){background:var(--rose)!important}html.embed #dashboard-root .nw-summary>div:nth-child(3){background:#D5EFE5!important}html.embed #dashboard-root .nw-summary>div:nth-child(4){background:var(--ye)!important}
+html.embed #dashboard-root .nw-summary :is(b,span){color:#16243B!important}html.embed #dashboard-root .nw-summary b{font-size:36px!important}html.embed #dashboard-root .nw-summary span{font-size:15.5px!important}
+html.embed #dashboard-root .nw-card:disabled{opacity:1!important}html.embed #dashboard-root .nw-card:disabled .nw-card-ribbon{background:#DDE7E8!important;color:#41525F!important}
+html.embed #dashboard-root .pi-card{border:1.5px solid #DCE8E7!important;border-radius:18px!important;box-shadow:none!important}
+html.embed #dashboard-root .levels-periods{min-width:0;max-width:100%;overflow-x:auto}
+html.embed #dashboard-root .levels-bar{background:#EAF4F3!important}html.embed #dashboard-root .levels-bar>i.tone-excellent{background:#17866A!important}html.embed #dashboard-root .levels-bar>i.tone-average{background:#FFD05C!important}html.embed #dashboard-root .levels-bar>i.tone-struggling{background:#F08468!important}
