@@ -18,7 +18,7 @@ export async function offerNewLook(client, user, admin = false) {
   return true;
 }
 function showButton(user) {
-  if (document.querySelector('#try-new-look')) return;
+  hideNewLookButton(); // «حلقتي» changes the account in place: the button always belongs to the account shown
   // A strip above the dashboard, in the page's flow: it never covers a save button.
   const strip = document.createElement('div'), button = document.createElement('button');
   strip.id = 'try-new-look'; strip.append(button);

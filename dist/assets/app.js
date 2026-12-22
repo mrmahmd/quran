@@ -1,6 +1,6 @@
 import { restoreAccount } from './session-restore.mjs?v=session4';
 import { schoolAccountRequest } from './school-account.mjs?v=2';
-import { hideNewLookButton, offerNewLook } from './look-choice.mjs?v=2';
+import { hideNewLookButton, offerNewLook } from './look-choice.mjs?v=3';
 // index.html checks this flag: when a file arrives empty the module never runs and the page reloads its files.
 window.__yassarnahuReady = true;
 try { sessionStorage.removeItem('yassarnahu-reload'); } catch { /* storage blocked */ }
@@ -85,7 +85,7 @@ async function showAccount(user) {
     showMessage(document.querySelector('#login-error'), 'الحساب غير مرتبط بمعلم نشط. تواصل مع الإدارة.');
     return;
   }
-  if (!embedded && !savedAdminReturn() && await offerNewLook(client, user.id).catch(() => false)) return;
+  if (!embedded && await offerNewLook(client, user.id).catch(() => false)) return;
   const { data: managesRosters, error: managerError } = await client.rpc('is_roster_manager');
   if (managerError) throw managerError;
   const { data: nominationAccess, error: nominationError } = await client.rpc('khairkom_permissions');

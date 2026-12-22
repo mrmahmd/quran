@@ -10,7 +10,7 @@ import { startMemorization } from '../assets/period-two-model.mjs';
 import { needsStart } from '../assets/period-two-view.mjs';
 import { monthHistoryOnly } from '../assets/class-change.mjs';
 import { LEVELS, levelLabel } from '../assets/student-levels-model.mjs';
-import { rememberLook, rememberedLook } from '../assets/look-choice.mjs?v=2';
+import { rememberLook, rememberedLook } from '../assets/look-choice.mjs?v=3';
 import { AYAT, ICONS } from './ui-data.mjs';
 
 window.__riwaqReady = true; // index.html offers the current look when this file never runs
