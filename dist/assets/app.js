@@ -1,6 +1,6 @@
 import { restoreAccount } from './session-restore.mjs?v=session4';
 import { schoolAccountRequest } from './school-account.mjs?v=2';
-import { hideNewLookButton, offerNewLook } from './look-choice.mjs?v=1';
+import { hideNewLookButton, offerNewLook } from './look-choice.mjs?v=2';
 // index.html checks this flag: when a file arrives empty the module never runs and the page reloads its files.
 window.__yassarnahuReady = true;
 try { sessionStorage.removeItem('yassarnahu-reload'); } catch { /* storage blocked */ }
@@ -66,6 +66,7 @@ async function showAccount(user) {
   if (adminError) throw adminError;
   if (adminAccount?.active) {
     forgetAdminReturn(); // back in the administration session: nothing waits any more
+    if (await offerNewLook(client, user.id, true).catch(() => false)) return;
     // act-as-teacher.sql: only the authorized administration account may open teachers' dashboards.
     const { data: capabilities, error: capabilitiesError } = await client.rpc('my_admin_capabilities');
     if (capabilitiesError && capabilitiesError.code !== 'PGRST202') throw capabilitiesError;

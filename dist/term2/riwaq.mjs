@@ -10,7 +10,7 @@ import { startMemorization } from '../assets/period-two-model.mjs';
 import { needsStart } from '../assets/period-two-view.mjs';
 import { monthHistoryOnly } from '../assets/class-change.mjs';
 import { LEVELS, levelLabel } from '../assets/student-levels-model.mjs';
-import { rememberLook, rememberedLook } from '../assets/look-choice.mjs';
+import { rememberLook, rememberedLook } from '../assets/look-choice.mjs?v=2';
 import { AYAT, ICONS } from './ui-data.mjs';
 
 window.__riwaqReady = true; // index.html offers the current look when this file never runs
@@ -86,7 +86,7 @@ const monthSelect = () => `<select class="wk" id="month" aria-label="الفتر�
 const SAVE = { saved: 'كل التغييرات محفوظة', pending: 'يُحفظ الآن…', saving: 'يُحفظ الآن…', offline: 'محفوظ على هذا الجهاز، ويُرسل عند عودة الإنترنت', conflict: 'درجات تغيّرت من جهاز آخر', error: 'لم يُحفظ' };
 const saveLine = () => { const s = sync.state; return `<span class="sv ${s}">${sync.approved && sync.dirty && s === 'pending' ? 'تعديلات لم تُحفظ بعد' : s === 'error' ? esc(sync.message) : SAVE[s]}</span>`; };
 
-const bar = () => `<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<a class="btn l sw1" href="../">${i('swap')}الشكل الحالي</a>`}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div><button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button></div></header>`;
+const bar = () => `<header class="bar"><img src="${LOGO}" alt="شعار يسرناه"><nav aria-label="الأقسام">${NAV[me.role].map(n => `<button data-a="go" data-v="${n[0]}" ${view === n[0] ? 'aria-current="page"' : ''}>${i(n[2])}${n[1]}</button>`).join('')}</nav><div class="end">${me.role === 'teacher' ? `<button class="btn l sw1" data-a="swap">${i('swap')}بدّل الشكل</button>` : `<button class="btn l sw1" data-a="toOld">${i('swap')}الشكل الحالي</button>`}<div class="sr">${i('find')}<input id="q" type="search" placeholder="${me.role === 'teacher' ? 'ابحث عن طالب' : 'حلقة أو معلم'}" aria-label="بحث" autocomplete="off"><div id="res"></div></div><div class="who"><b>${esc(me.name)}</b>${me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : rings(school.length)}</div><button class="ic" data-a="logout" aria-label="تسجيل الخروج">${i('out')}</button></div></header>`;
 
 // ---------- المعلم ----------
 function weekPage() {
@@ -152,14 +152,14 @@ function ringsPage() {
 function reportsPage() {
   const c = TONE[report], sum = k => school.reduce((n, r) => n + r[k], 0), of = r => report === 0 ? [r.done, r.size] : report === 1 ? [r.knight ? 1 : 0, 1] : [r.monthDone, r.monthTotal];
   const total = report === 0 ? `${ar(sum('done'))} من ${students(sum('size'))}` : report === 1 ? cnt(school.filter(r => r.knight).length, 'فارس واحد', 'فارسان', 'فرسان', 'فارسًا') : `${ar(sum('monthDone'))} من ${students(sum('monthTotal'))}`;
-  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><p><a href="../">خيركم والمستويات والتقارير التفصيلية في الشكل الحالي</a></p>`, go('اطبع التقرير', 'print'), { style: `--b:${c[0]};--bt:${c[1]}` })}
+  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><p><a href="${OLD}">خيركم والمستويات والتقارير التفصيلية في الشكل الحالي</a></p>`, go('اطبع التقرير', 'print'), { style: `--b:${c[0]};--bt:${c[1]}` })}
   <div class="side">${head(report === 2 ? monthSelect() : weekSelect(), REPORTS[report][0], `<h2>${total}</h2>`)}<div class="rep" tabindex="0" aria-label="جدول التقرير"><table style="--c:${c[0]}"><thead><tr><th>الحلقة</th><th>المعلم</th>${report === 1 ? '<th>الفارس</th>' : `<th style="width:38%">الإنجاز</th><th>العدد</th>${report === 0 ? '<th>المتوسط</th>' : ''}`}</tr></thead><tbody>${school.map(r => { const [a, b] = of(r); return `<tr><td><b>${esc(r.ring)}</b></td><td>${esc(r.name)}</td>${report === 1 ? `<td>${esc(r.knight || 'لم يُختر بعد')}</td>` : `<td><i style="--v:${b ? a / b * 100 : 0}%"></i></td><td>${ar(a)} من ${ar(b)}</td>${report === 0 ? `<td>${r.average == null ? '–' : ar(r.average.toFixed(1))}</td>` : ''}`}</tr>`; }).join('')}</tbody></table></div></div></div>`;
 }
 function settingsPage() {
   const from = moveFrom || school[0]?.username, option = (r, on) => `<option value="${r.username}" ${on ? 'selected' : ''}>${esc(r.ring)}، ${esc(r.name)}</option>`, guest = u => look.teachers.find(t => t.teacher_username === u) || {}, invited = look.teachers.filter(t => t.invited).length;
   const sw = (id, title, text, on, color) => `<button class="sw" role="switch" aria-checked="${on}" data-a="${id}" style="--c:${color}" ${busy ? 'disabled' : ''}><span>${title}<small>${text}</small></span><i></i></button>`;
   return `<div class="sc">${door('cairo', `<h1>انقل طالبًا</h1><label>من حلقة<select name="from" id="moveFrom">${school.map(r => option(r, r.username === from)).join('')}</select></label><label>الطالب<select name="student">${movers.map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join('') || '<option value="">لا طلاب في هذه الحلقة</option>'}</select></label><label>إلى حلقة<select name="to"><option value="">اختر الحلقة</option>${school.filter(r => r.username !== from).map(r => option(r, false)).join('')}</select></label>`, go('انقل الطالب', '', '', busy || !movers.length ? 'disabled' : ''), { form: 'tf' })}
-  <div class="side">${head('الإعدادات', 'ما المفتوح للمعلمين الآن؟', `${look.audience === 'invited' ? `<span class="sv">${invited ? `${cnt(invited, 'معلم مدعو', 'معلمان مدعوان', 'معلمين مدعوين', 'معلمًا مدعوًا')}` : 'لم تدعُ أحدًا بعد'}</span>` : ''}<a class="btn l" href="../">الحسابات والدعم الفني</a>`)}<div class="sws three">${sw('weekOpen', weekTitle(week), isOpen(week) ? 'مفتوح للتقييم' : 'مغلق', isOpen(week), 'var(--gr)')}${sw('monthOpen', monthlyLabel(term, month), monthOpen(month) ? 'تقريرها مفتوح' : 'تقريرها مغلق', monthOpen(month), 'var(--pu)')}<div class="sw aud"><span>تجربة الشكل الجديد</span><div class="seg" role="group" aria-label="لمن تُفتح تجربة الشكل الجديد">${[['none', 'مغلقة'], ['invited', 'لمن أختارهم'], ['all', 'للجميع']].map(([v, t]) => `<button data-a="audience" data-v="${v}" ${pressed(look.audience === v)} ${busy ? 'disabled' : ''}>${t}</button>`).join('')}</div></div></div>
+  <div class="side">${head('الإعدادات', 'ما المفتوح للمعلمين الآن؟', `${look.audience === 'invited' ? `<span class="sv">${invited ? `${cnt(invited, 'معلم مدعو', 'معلمان مدعوان', 'معلمين مدعوين', 'معلمًا مدعوًا')}` : 'لم تدعُ أحدًا بعد'}</span>` : ''}<a class="btn l" href="${OLD}">الحسابات والدعم الفني</a>`)}<div class="sws three">${sw('weekOpen', weekTitle(week), isOpen(week) ? 'مفتوح للتقييم' : 'مغلق', isOpen(week), 'var(--gr)')}${sw('monthOpen', monthlyLabel(term, month), monthOpen(month) ? 'تقريرها مفتوح' : 'تقريرها مغلق', monthOpen(month), 'var(--pu)')}<div class="sw aud"><span>تجربة الشكل الجديد</span><div class="seg" role="group" aria-label="لمن تُفتح تجربة الشكل الجديد">${[['none', 'مغلقة'], ['invited', 'لمن أختارهم'], ['all', 'للجميع']].map(([v, t]) => `<button data-a="audience" data-v="${v}" ${pressed(look.audience === v)} ${busy ? 'disabled' : ''}>${t}</button>`).join('')}</div></div></div>
   <div class="rep" tabindex="0" aria-label="آراء المعلمين في الشكل الجديد"><table><thead><tr><th>المعلم</th><th>الحلقة</th><th>التجربة</th><th>يستخدم الآن</th><th>رأيه</th><th style="width:28%">ملاحظته</th></tr></thead><tbody>${[...school].sort((a, b) => !!guest(b.username).invited - !!guest(a.username).invited).map(r => { const t = guest(r.username); return `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.ring)}</td><td><button class="btn s ${t.invited ? '' : 'x'}" data-a="invite" data-v="${r.username}" ${pressed(t.invited)} aria-label="${t.invited ? 'ألغِ دعوة' : 'ادعُ'} ${esc(r.name)}" ${busy ? 'disabled' : ''}>${t.invited ? i('check') + 'مدعو' : 'ادعُه'}</button></td><td>${t.tried_at ? t.look === 'new' ? 'الجديد' : 'الحالي' : 'لم يجرّب'}</td><td>${RATING[t.rating] || '–'}</td><td><small>${esc(t.note || '–')}</small></td></tr>`; }).join('')}</tbody></table></div></div></div>`;
 }
 const PAGES = { week: weekPage, studs: studentsPage, month: monthPage, today: todayPage, rings: ringsPage, reps: reportsPage, set: settingsPage };
@@ -173,8 +173,8 @@ function login(message = '') {
 }
 function choose() {
   const side = (cls, img, title, shot, alt, text, base) => `<section class="door ogee ${cls}">${img ? `<img class="sky" src="${img}" alt="">` : ''}<div class="in"><h1>${title}</h1><img class="shot" src="${shot}" alt="${alt}"><p>${text}</p></div>${base}</section>`;
-  $('#root').innerHTML = `<main class="rw ch">${side('new', P.door, 'الشكل الجديد', P['new-look'], 'صورة من لوحة المعلم في الشكل الجديد', 'خطوات الأسبوع كلها في صفحة واحدة', go('جرّب الشكل الجديد', 'look', 'new', 'style="--b:var(--gr)"'))}${side('old', '', 'الشكل الحالي', P['old-look'], 'صورة من المنصة بشكلها الحالي', 'نفس الشاشات التي اعتدت عليها', go('ادخل بالشكل الحالي', 'look', 'old'))}
-  <section class="wel"><img class="logo" src="${LOGO}" alt="شعار يسرناه"><h1>أهلًا أ. ${esc(first(me.name))}، بأي شكل تحب أن تعمل؟</h1><p>طلابك ودرجاتك واحدة في الشكلين، وترجع لأيهما في أي وقت.</p><label class="rem"><input type="checkbox" id="keep">تذكّر اختياري</label></section></main>`;
+  $('#root').innerHTML = `<main class="rw ch">${side('new', P.door, 'الشكل الجديد', P['new-look'], 'صورة من لوحة المعلم في الشكل الجديد', me.role === 'admin' ? 'متابعة كل الحلقات في صفحة واحدة' : 'خطوات الأسبوع كلها في صفحة واحدة', go('جرّب الشكل الجديد', 'look', 'new', 'style="--b:var(--gr)"'))}${side('old', '', 'الشكل الحالي', P['old-look'], 'صورة من المنصة بشكلها الحالي', 'نفس الشاشات التي اعتدت عليها', go('ادخل بالشكل الحالي', 'look', 'old'))}
+  <section class="wel"><img class="logo" src="${LOGO}" alt="شعار يسرناه"><h1>${me.role === 'admin' ? 'أهلًا بك' : `أهلًا أ. ${esc(first(me.name))}`}، بأي شكل تحب أن تعمل؟</h1><p>${me.role === 'admin' ? 'بيانات المدرسة' : 'طلابك ودرجاتك'} واحدة في الشكلين، وترجع لأيهما في أي وقت.</p><label class="rem"><input type="checkbox" id="keep">تذكّر اختياري</label></section></main>`;
 }
 const wait = (text, retry = false) => { $('#root').innerHTML = `<section class="wait"><img src="${LOGO}" alt="شعار يسرناه"><p role="${retry ? 'alert' : 'status'}">${esc(text)}</p>${retry ? `<div class="act"><button class="btn" data-a="retry">أعد المحاولة</button><a class="btn l" href="${OLD}">افتح الشكل الحالي</a></div>` : ''}</section>`; };
 
@@ -229,11 +229,9 @@ const setChosen = on => { try { on ? sessionStorage.setItem('yassarnahu-look-new
 async function enter(account) {
   if (account.role === 'none') return location.assign('../'); // report viewers and unlinked accounts belong to the current look
   me = account; view = ''; sub = ''; week = ''; month = '';
-  if (me.role === 'teacher') {
-    const memory = rememberedLook(me.id), allowed = await api.lookAllowed();
-    if (!allowed || memory === 'old') return location.assign(OLD);
-    if (memory !== 'new' && !chosenHere()) return choose();
-  }
+  const memory = rememberedLook(me.id), allowed = me.role === 'admin' || await api.lookAllowed();
+  if (!allowed || memory === 'old') return location.assign(OLD);
+  if (memory !== 'new' && !chosenHere()) return choose();
   wait('جارٍ الفتح…'); await load();
 }
 // عند العودة للصفحة: أحدث حالة محفوظة، دون المساس بما لم يُرسل بعد.
@@ -302,7 +300,8 @@ async function decide(id, approve) {
 const ACTIONS = {
   go(v) { if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') loadMovers().then(render, error => toast(errorText(error))); },
   undo() { const back = undo; clear(); back?.(); }, retry() { start(); },
-  look(v) { const keep = $('#keep').checked; rememberLook(me.id, keep ? v : null); setChosen(v === 'new'); api.saveLook(v).catch(() => {}); if (v === 'old') return location.assign(OLD); wait('جارٍ الفتح…'); load().catch(error => wait(errorText(error), true)); },
+  look(v) { const keep = $('#keep').checked; rememberLook(me.id, keep ? v : null); setChosen(v === 'new'); if (me.role === 'teacher') api.saveLook(v).catch(() => {}); if (v === 'old') return location.assign(OLD); wait('جارٍ الفتح…'); load().catch(error => wait(errorText(error), true)); },
+  toOld() { rememberLook(me.id, null); setChosen(false); location.assign(OLD); },
   async swap() {
     rating = 0;
     const answer = await ask(`<h2>ما رأيك في الشكل الجديد؟</h2><div class="seg" role="group" aria-label="رأيك">${[[3, 'أعجبني'], [2, 'مقبول'], [1, 'لم يعجبني']].map(([v, t]) => `<button type="button" data-a="rate" data-v="${v}" aria-pressed="false">${t}</button>`).join('')}</div><label style="margin-top:14px">ملاحظتك، إن وُجدت<textarea name="note" rows="3" maxlength="500"></textarea></label><div class="act" style="margin-top:16px;flex-wrap:wrap"><button class="btn" value="send">أرسل رأيي</button><button class="btn x" value="old">ارجع للشكل الحالي</button><button class="btn x" value="no">إغلاق</button></div>`, { need: (f, value) => rating || f.note.trim() || value === 'old' ? '' : 'اختر رأيك أو اكتب ملاحظة.' });

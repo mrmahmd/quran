@@ -7,11 +7,12 @@ export const rememberedLook = user => read(localStorage, `${KEY}:${user}`);
 export const rememberLook = (user, look) => write(localStorage, `${KEY}:${user}`, look);
 
 // Opened on purpose (?look=old), or remembered: the current look stays. Otherwise the choice page opens.
-export async function offerNewLook(client, user) {
+// The administration always has the choice: its settings page is where the trial is opened and closed.
+export async function offerNewLook(client, user, admin = false) {
   if (new URLSearchParams(location.search).get('look') === 'old') write(sessionStorage, KEY, user);
   // Any failure, or a database without the trial, leaves the teacher exactly where he was.
-  const { data, error } = await client.rpc('new_look_allowed');
-  if (error || data !== true) return false;
+  const { data, error } = admin ? await client.from('new_look_settings').select('audience').maybeSingle() : await client.rpc('new_look_allowed');
+  if (error || (admin ? !data : data !== true)) return false;
   if (read(sessionStorage, KEY) === user || rememberedLook(user) === 'old') { showButton(user); return false; }
   location.assign('term2/');
   return true;
