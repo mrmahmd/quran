@@ -77,6 +77,8 @@ export async function startTrialServer(port = 0) {
     const send = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }); res.end(data === undefined ? '' : JSON.stringify(data)); };
     try {
       if (req.method === 'OPTIONS') return send(204);
+      const slow = /(?:^|; )trial-delay=(\d+)/.exec(req.headers.cookie || '')?.[1]; // the distance to a real server
+      if (slow && /^\/(rest|auth|functions)\//.test(url.pathname)) await new Promise(done => setTimeout(done, +slow));
       let raw = ''; for await (const part of req) raw += part;
       const body = raw ? JSON.parse(raw) : {};
       if (url.pathname === '/trial/fault') { fault = body.mode ? { ...body } : null; return send(200, {}); }

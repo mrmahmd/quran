@@ -5,7 +5,7 @@ import { hideNewLookButton, offerNewLook } from './look-choice.mjs?v=3';
 window.__yassarnahuReady = true;
 try { sessionStorage.removeItem('yassarnahu-reload'); } catch { /* storage blocked */ }
 const config = window.QURAN_PLATFORM_CONFIG;
-const embedded = document.documentElement.classList.contains('embed') ? new URLSearchParams(location.search).get('embed') : '';
+let embedded = document.documentElement.classList.contains('embed') ? new URLSearchParams(location.search).get('embed') : '';
 const client = window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 // «حلقتي» (own-teacher-switch.sql): while the administration account works as its own teacher account, its
 // session waits here on this device so «لوحة الإدارة» returns without a password. A teacher session alone
@@ -54,16 +54,16 @@ function showForm(form) {
 }
 
 async function showAccount(user) {
-  const { data: viewer, error: viewerError } = await client.rpc('dashboard_viewer_profile', {}, { get: true });
+  const [{ data: viewer, error: viewerError }, { data: adminAccount, error: adminError }, { data, error }] = await Promise.all([
+    client.rpc('dashboard_viewer_profile', {}, { get: true }),
+    client.from('admin_accounts').select('email, active').eq('auth_user_id', user.id).maybeSingle(),
+    client.from('teacher_accounts').select('username, full_name, class_name, ring_name, active').eq('auth_user_id', user.id).maybeSingle(),
+  ]);
   if (viewerError && viewerError.code !== 'PGRST202') throw viewerError;
   if (viewer?.readOnly === true) {
     await openDashboard(viewer, user.id);
     return;
   }
-  const { data: adminAccount, error: adminError } = await client.from('admin_accounts')
-    .select('email, active')
-    .eq('auth_user_id', user.id)
-    .maybeSingle();
   if (adminError) throw adminError;
   if (adminAccount?.active) {
     forgetAdminReturn(); // back in the administration session: nothing waits any more
@@ -84,10 +84,6 @@ async function showAccount(user) {
     await openDashboard(adminView, user.id);
     return;
   }
-  const { data, error } = await client.from('teacher_accounts')
-    .select('username, full_name, class_name, ring_name, active')
-    .eq('auth_user_id', user.id)
-    .maybeSingle();
   if (error) throw error;
   if (!data || !data.active) {
     // An account lookup must never destroy a persisted session.
@@ -96,9 +92,8 @@ async function showAccount(user) {
     return;
   }
   if (!embedded && await offerNewLook(client, user.id).catch(() => false)) return;
-  const { data: managesRosters, error: managerError } = await client.rpc('is_roster_manager');
+  const [{ data: managesRosters, error: managerError }, { data: nominationAccess, error: nominationError }] = await Promise.all([client.rpc('is_roster_manager'), client.rpc('khairkom_permissions')]);
   if (managerError) throw managerError;
-  const { data: nominationAccess, error: nominationError } = await client.rpc('khairkom_permissions');
   if (nominationError && nominationError.code !== 'PGRST202') throw nominationError;
   await openDashboard({ ...data, role: 'teacher', roster_manager: managesRosters === true, khairkom_viewer: nominationAccess?.view === true, khairkom_identity_editor: nominationAccess?.edit_identity === true, khairkom_nomination_adder: nominationAccess?.add_nomination === true }, user.id);
 }
@@ -107,7 +102,7 @@ let currentDashboard = null;
 async function openDashboard(account, userId) {
   currentDashboard?.destroy?.(); currentDashboard = null;
   const [{ mountDashboard }, { createDashboardRepository }] = await Promise.all([
-    import('./dashboard.mjs?v=switch3'), import('./dashboard-repository.mjs?v=levels1'),
+    import('./dashboard.mjs?v=fast1'), import('./dashboard-repository.mjs?v=levels1'),
   ]);
   const previousRoot = document.querySelector('#dashboard-root');
   // A fresh element, not a clone: opening a teacher's dashboard happens while the admin one is busy,
@@ -122,7 +117,7 @@ async function openDashboard(account, userId) {
   // A section always opens as itself, not at the place remembered for the full dashboard.
   if (embedded) try { Object.keys(sessionStorage).filter(key => key.startsWith('yassarnah.place.')).forEach(key => sessionStorage.removeItem(key)); } catch { /* storage blocked */ }
   currentDashboard = await mountDashboard(root, {
-    account, repository: createDashboardRepository(client, { readOnly: account.readOnly }),
+    account, browserPages: !embedded, repository: createDashboardRepository(client, { readOnly: account.readOnly }),
     // The authorized administration account opens a teacher's dashboard in its own session, and returns.
     // Inside the new look, the page around this frame opens its own teacher dashboard.
     onActAsTeacher: account.act_as_teacher ? teacher => embedded ? parent.postMessage({ yassarnahu: 'act', teacher: teacher.username }, location.origin) : openDashboard({
@@ -167,14 +162,27 @@ async function openDashboard(account, userId) {
   if (embedded && account.in_frame) root.querySelector('.acting-banner')?.remove(); // the page around the frame shows it
   if (embedded && (!account.acting_admin || account.in_frame)) openEmbeddedSection(root);
 }
-// One section for the new look: the same buttons a person presses here, so permissions and checks stay the same.
-function openEmbeddedSection(root) {
-  const button = root.querySelector(`[data-view="${CSS.escape(embedded)}"]`) || (embedded === 'account' ? [...root.querySelectorAll('.dashboard-user button[aria-haspopup="dialog"]')][0] : null);
-  root.querySelector('#dashboard-content').innerHTML = '<div class="empty-state"><span class="loading-ring"></span></div>'; // not the section remembered from before
-  button?.click();
-  root.querySelector('dialog.my-account')?.addEventListener('close', () => parent.postMessage({ yassarnahu: 'close' }, location.origin));
-  parent.postMessage({ yassarnahu: button ? 'ready' : 'missing' }, location.origin);
+// One section for the new look, through the same steps as a press on its button here: permissions and checks stay the same.
+// The frame stays open between sections; { yassarnahu: 'open', section, fresh } moves it to another one.
+function openEmbeddedSection(root, fresh = false) {
+  const section = embedded, tell = state => parent.postMessage({ yassarnahu: state, section }, location.origin);
+  document.documentElement.dataset.embed = section;
+  root.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+  scrollTo(0, 0);
+  const button = root.querySelector(`[data-view="${CSS.escape(section)}"]`);
+  if (button) { currentDashboard.open(section, { fresh }); return tell('ready'); }
+  const account = section === 'account' ? root.querySelector('.dashboard-user button[aria-haspopup="dialog"]') : null;
+  if (!account) return tell('missing');
+  account.click();
+  root.querySelector('dialog.my-account')?.addEventListener('close', () => { if (embedded === 'account') tell('close'); }, { once: true });
+  tell('ready');
 }
+if (embedded) addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== parent || event.data?.yassarnahu !== 'open') return;
+  embedded = String(event.data.section);
+  const root = document.querySelector('#dashboard-root');
+  if (currentDashboard?.open && root) openEmbeddedSection(root, event.data.fresh === true);
+});
 
 async function returnToAdmin() {
   const saved = savedAdminReturn();

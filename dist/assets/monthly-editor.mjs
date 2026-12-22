@@ -381,14 +381,15 @@ export function openMonthlyEditor({ students, index, getRow, saved, options = {}
   function close() { if (dialog.open) dialog.close(); }
 
   dialog.addEventListener('close', () => { dialog.remove(); onClosed?.(); });
-  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  // Escape and the browser's back button never discard what was typed.
+  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); else if (canEdit && dirty()) { event.preventDefault(); pendingNav = 'close'; draw(); } });
   dialog.addEventListener('click', event => {
     const t = event.target;
     if (t === dialog) return; // a click on the backdrop does not discard the teacher's input
     if (t.closest('[data-me-close]')) { if (!busy) close(); return; }
     const nav = t.closest('[data-me-nav]'); if (nav) { navigate(Number(nav.dataset.meNav)); return; }
     const leave = t.closest('[data-me-leave]');
-    if (leave) { const a = leave.dataset.meLeave, target = pendingNav; if (a === 'stay') { pendingNav = null; draw(); } else if (a === 'discard') load(target); else save(target); return; }
+    if (leave) { const a = leave.dataset.meLeave, target = pendingNav; if (a === 'stay') { pendingNav = null; draw(); } else if (a === 'discard') { if (target === 'close') close(); else load(target); } else save(target); return; }
     if (!canEdit || busy) return;
     if (t.closest('[data-me-save-next]')) { save(at + 1); return; }
     const seg = t.closest('[data-me-seg] [data-me-value]');

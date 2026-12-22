@@ -5,7 +5,8 @@ import { createWeekSync, isNetworkError } from './week-sync.mjs';
 import { isComplete, scoreTotal, sheetRows, sheetStudents, shortNames } from './week-model.mjs';
 import { SCORE_FIELDS, termWeeks, weekNumber } from '../assets/evaluation-model.mjs';
 import { isPeriodTwo, mergeMonthlyRoster, monthlyAbsent, monthlyLabel, monthlyProblem, monthlyStudentPayload, reportMonths, rosterMonth } from '../assets/monthly-model.mjs';
-import { amountSummary, openMonthlyEditor } from '../assets/monthly-editor.mjs';
+import { amountSummary, openMonthlyEditor } from '../assets/monthly-editor.mjs?v=4';
+import { createPageHistory } from '../assets/page-history.mjs?v=1';
 import { startMemorization } from '../assets/period-two-model.mjs';
 import { needsStart } from '../assets/period-two-view.mjs';
 import { monthHistoryOnly } from '../assets/class-change.mjs';
@@ -209,18 +210,46 @@ function allPage() {
   const list = sections();
   return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="secs ${list.length <= 8 ? 'few' : ''}" style="--n:${list.length > 12 ? 7 : list.length > 8 ? 6 : Math.ceil(list.length / 2)}">${list.map(s => `<button class="tl t-${s[4]}" data-a="section" data-v="${s[0]}">${i(s[3])}<b>${s[1]}</b><small>${s[2]}</small></button>`).join('')}</div></div>`;
 }
-const sectionPage = () => `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p><iframe title="${SECTIONS[me.role].find(s => s[0] === section)[1]}" src="../?embed=${section}${me.acting ? `&as=${encodeURIComponent(me.username)}` : ''}"></iframe></div></div>`;
+const sectionPage = () => `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p></div></div>`;
+// One frame for all the sections, opened ahead of time and kept: moving to a section is then immediate.
+// It lies over #slot, outside #root, because a frame that moves in the page loads again.
+let deck = null, touched = false;
+function openDeck(first) {
+  const box = document.createElement('div'), frame = document.createElement('iframe');
+  box.className = 'deck'; box.inert = true; frame.title = 'قسم من المنصة';
+  frame.src = `../?embed=${first}${me.acting ? `&as=${encodeURIComponent(me.username)}` : ''}`;
+  box.append(frame); document.body.insertBefore(box, $('#dlg')); deck = { box, frame, asked: first, at: '', time: 0 };
+}
+function dropDeck() { deck?.box.remove(); deck = null; touched = false; }
+function showDeck() {
+  const slot = view === 'section' && $('#slot');
+  if (slot && !deck) openDeck(section);
+  if (!deck) return;
+  if (slot && deck.at && deck.asked !== section) {
+    const fresh = touched || Date.now() - deck.time > 60000; if (fresh) deck.time = Date.now(); touched = false;
+    deck.asked = section; deck.frame.contentWindow.postMessage({ yassarnahu: 'open', section, fresh }, location.origin);
+  }
+  const on = !!slot && deck.at === section; slot && slot.classList.toggle('ready', on);
+  deck.box.classList.toggle('on', on); deck.box.inert = !on; if (!slot) deck.asked = '';
+  if (slot) { const r = slot.getBoundingClientRect(); Object.assign(deck.box.style, { left: `${r.left + scrollX}px`, top: `${r.top + scrollY}px`, width: `${r.width}px`, height: `${r.height}px` }); deck.frame.title = SECTIONS[me.role].find(s => s[0] === section)[1]; }
+}
+addEventListener('resize', () => showDeck());
+const warm = () => { if (me && view && !deck && document.visibilityState === 'visible') openDeck(SECTIONS[me.role][0][0]); };
 // A section keeps unsaved work inside its frame: ask before leaving it, with the section's own check.
 async function mayLeave() {
-  const frame = $('#slot iframe'); if (!frame) return true;
+  const frame = view === 'section' && deck?.frame; if (!frame) return true;
   try { const event = new Event('beforeunload', { cancelable: true }); frame.contentWindow.dispatchEvent(event); if (!event.defaultPrevented) return true; } catch { return true; }
-  return confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟', 'انتقل دون حفظ', 'ابقَ هنا');
+  const leave = await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟', 'انتقل دون حفظ', 'ابقَ هنا');
+  if (leave) dropDeck(); // the changes left behind go with it
+  return leave;
 }
 addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== $('#slot iframe')?.contentWindow) return;
-  if (event.data?.yassarnahu === 'ready') $('#slot').classList.add('ready');
+  if (event.origin !== location.origin || !deck || event.source !== deck.frame.contentWindow) return;
+  if (event.data?.yassarnahu === 'ready') { deck.at = event.data.section; deck.time ||= Date.now(); showDeck(); }
+  if (view !== 'section') return;
   if (event.data?.yassarnahu === 'act' && me?.role === 'admin' && can.accounts) actFor(event.data.teacher);
-  if (event.data?.yassarnahu === 'close') ACTIONS.go('all');
+  if (event.data?.yassarnahu === 'close') { goingUp = true; ACTIONS.go('all'); }
+  if (event.data?.yassarnahu === 'missing' && event.data.section && event.data.section !== section) return showDeck();
   if (event.data?.yassarnahu === 'missing') { toast('هذا القسم غير متاح لحسابك'); ACTIONS.go('all'); }
 });
 const PAGES = { all: allPage, section: sectionPage, week: weekPage, studs: studentsPage, month: monthPage, today: todayPage, rings: ringsPage, reps: reportsPage, set: settingsPage };
@@ -239,13 +268,43 @@ function choose() {
 }
 const wait = (text, retry = false) => { $('#root').innerHTML = `<section class="wait"><img src="${LOGO}" alt="شعار يسرناه"><p role="${retry ? 'alert' : 'status'}">${esc(text)}</p>${retry ? `<div class="act"><button class="btn" data-a="retry">أعد المحاولة</button><a class="btn l" href="${OLD}">افتح الشكل الحالي</a></div>` : ''}</section>`; };
 
+let goingUp = false, before = {};
 function render() {
   if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
   if (view === 'section' && $('#slot')?.dataset.section === section) return; // redrawing would reload the frame
   const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.ctl'].map(q => $(q)?.scrollTop || 0);
   $('#root').innerHTML = `<div class="app ${me.acting ? 'as' : ''}">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
   ['#sheet', '.rep', '.ctl'].forEach((q, k) => { if ($(q)) $(q).scrollTop = scroll[k]; });
+  showDeck(); if (view === 'all') setTimeout(warm, 60);
+  // «ارجع» buttons and finished steps reuse the page they came from instead of adding another.
+  pages.track({ up: goingUp || before.sub && !sub && before.view === view }); goingUp = false; before = { view, sub };
   if (tag) [...document.querySelectorAll(`#root [data-a="${tag.a}"]`)].find(b => b.dataset.v === tag.v && b.dataset.k === tag.k && (b.dataset.p === tag.p || tag.k?.startsWith('bonus')))?.focus({ preventScroll: true });
+}
+
+// ---------- زر الرجوع في المتصفح ----------
+const who = a => a.role === 'admin' ? 'admin' : `${a.acting ? 'as.' : ''}${a.username}`;
+const here = () => ({ who: who(me), view, ...(sub ? { sub } : {}), ...(view === 'section' ? { section } : {}) });
+const pages = createPageHistory({
+  place: here, home: () => ({ who: me ? who(me) : '', view: me ? NAV[me.role][0][0] : '' }), visit: visitPage,
+  onEdge: () => { if (me) toast('اضغط رجوع مرة أخرى للخروج من المنصة'); }, documents: () => [document, view === 'section' ? deck?.frame.contentDocument : null],
+});
+async function visitPage(target) {
+  if (switching || busy) return false;
+  if (!me || !view) return 'skip'; // sign-in and choice pages: nothing of the platform is behind them
+  if (view === 'section' && !await mayLeave()) return false;
+  if (target.who !== who(me)) {
+    const toAdmin = target.who === 'admin';
+    if (toAdmin && !(me.acting || can.adminReturn) || !toAdmin && !(me.role === 'admin' && can.ownRing && !target.who.startsWith('as.'))) return 'skip';
+    await sync?.flush();
+    if (sync?.dirty && !await confirm('لديك درجات لم تُرسل', 'ستبقى محفوظة على هذا الجهاز، وتُرسل عندما تفتح هذه الحلقة منه مرة أخرى.', 'انتقل الآن', 'ابقَ هنا')) return false;
+    if (me.acting) await moveTo(me.boss); else await switchAccount(() => toAdmin ? api.returnToAdmin() : api.openOwnRing());
+    if (!me || !view || who(me) !== target.who) return true;
+  }
+  if (sub === 'eval') sync?.flush();
+  if (target.view === 'section') { const known = SECTIONS[me.role].find(s => s[0] === target.section); if (!known) return 'skip'; ACTIONS.section(target.section); }
+  else if (target.sub) open(target.view, target.sub);
+  else ACTIONS.go(target.view);
+  return true;
 }
 
 // ---------- البيانات ----------
@@ -257,6 +316,7 @@ function openWeek(value) {
 }
 let asking = false;
 async function changed() {
+  touched = true;
   render();
   if (sync.state !== 'conflict' || asking) return;
   asking = true; const own = sync, names = new Map(data.students.map(s => [s.id, s.full_name]));
@@ -286,7 +346,7 @@ async function load() {
   can = { ...(me.acting ? { acting: true } : allowed), nimr: me.username === 'quran17' };
   if (me.role === 'teacher') { takeTeacher(next); openWeek(week); } else takeSchool(next);
   view ||= NAV[me.role][0][0];
-  render();
+  render(); if (me.role === 'admin') setTimeout(warm, 900);
 }
 const chosenHere = () => { try { return sessionStorage.getItem('yassarnahu-look-new') === me.id; } catch { return false; } };
 const setChosen = on => { try { on ? sessionStorage.setItem('yassarnahu-look-new', me.id) : sessionStorage.removeItem('yassarnahu-look-new'); } catch { /* storage blocked */ } };
@@ -299,7 +359,7 @@ async function enter(account) {
   wait('جارٍ الفتح…'); await load();
 }
 async function switchAccount(work) { // «حلقتي» and back
-  sync?.close(); sync = null; switching = true; wait('جارٍ الفتح…');
+  dropDeck(); sync?.close(); sync = null; switching = true; wait('جارٍ الفتح…');
   try { const account = await work(); reset(); switching = false; if (account) { me = account; setChosen(true); } await enter(account || { role: 'none' }); }
   catch (error) { switching = false; wait(errorText(error), true); }
 }
@@ -326,11 +386,11 @@ async function refresh() {
     if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); }
   } catch (error) { if (expired(error)) signedOut(); }
 }
-function reset() { sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
+function reset() { dropDeck(); sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
 function signedOut() { if (!me || switching) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
 async function guarded(work) {
   if (busy) return false; busy = true; render(); let ok = false;
-  try { await work(); ok = true; } catch (error) { if (expired(error)) signedOut(); else if (error.code !== 'conflict') toast(errorText(error)); }
+  try { await work(); ok = true; touched = true; } catch (error) { if (expired(error)) signedOut(); else if (error.code !== 'conflict') toast(errorText(error)); }
   finally { busy = false; render(); }
   return ok;
 }
@@ -338,6 +398,7 @@ const open = (next, page = '') => { clear(); view = next; sub = page; render(); 
 
 // The report itself is written in the platform's own editor (monthly-editor.mjs), with the same rules in every period.
 async function sendReport(rows) {
+  touched = true;
   try { await api.saveMonthly({ p_teacher: me.username, p_term: term.id, p_month: month, p_rows: rows, p_version: monthly.report?.version || 0 }); }
   catch (error) { if (expired(error)) signedOut(); else monthly = await api.monthly(me.username, term.id, month).catch(() => monthly); throw new Error(errorText(error)); }
   monthly = await api.monthly(me.username, term.id, month);
@@ -385,16 +446,16 @@ const ACTIONS = {
     if (can.adminReturn) return switchAccount(() => api.returnToAdmin());
     const answer = await ask(`<h2>لوحة الإدارة</h2><p>ادخل بحساب الإدارة. وترجع لحلقتك بعدها من زر «حلقتي» دون كلمة مرور.</p><label>اسم مستخدم الإدارة أو البريد<input name="user" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>كلمة المرور<input name="pass" type="password" dir="ltr" autocomplete="current-password"></label>${buttons('افتح لوحة الإدارة')}`, { need: f => f.user.trim() && f.pass ? '' : 'اكتب اسم المستخدم وكلمة المرور.' });
     if (!answer.value) return;
-    let account; switching = true;
+    let account; switching = true; dropDeck();
     await guarded(async () => { account = await api.openAdmin(answer.user.trim(), answer.pass); });
     switching = false;
     if (account) return switchAccount(async () => account);
   },
-  go(v) { if (view === 'section') refresh(); if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') { const fail = error => { if (expired(error)) signedOut(); else toast(errorText(error)); }; loadMovers().then(render, fail); loadControl().then(render, fail); } },
+  go(v) { if (view === 'section') { refresh(); goingUp ||= v === 'all'; } if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') { const fail = error => { if (expired(error)) signedOut(); else toast(errorText(error)); }; loadMovers().then(render, fail); loadControl().then(render, fail); } },
   async exitActing() {
     await sync?.flush();
     if (sync?.dirty && !await confirm('لديك درجات لم تُرسل', 'ستبقى محفوظة على هذا الجهاز، وتُرسل عندما تفتح لوحة هذا المعلم منه مرة أخرى.', 'ارجع للإدارة', 'ابقَ هنا')) return;
-    section = 'teacherAccounts'; return moveTo(me.boss, 'section');
+    section = 'teacherAccounts'; goingUp = true; return moveTo(me.boss, 'section');
   },
   undo() { const back = undo; clear(); back?.(); }, retry() { start(); },
   look(v) { const keep = $('#keep').checked; rememberLook(me.id, keep ? v : null); setChosen(v === 'new'); if (me.role === 'teacher') api.saveLook(v).catch(() => {}); if (v === 'old') return location.assign(OLD); wait('جارٍ الفتح…'); load().catch(error => wait(errorText(error), true)); },

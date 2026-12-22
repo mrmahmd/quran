@@ -47,3 +47,48 @@ html.embed .dashboard-shell :is(.fold-section>summary,.progress-details>summary,
 html.embed .dashboard-shell .roster-row{border:1px solid #DCE8E7!important}
 html.embed #dashboard-root .roster-archive-button:not(:disabled){background:#fff!important;color:#A32436!important;border:1.5px solid #E3B7BC!important}
 html.embed .dashboard-shell .monthly-admin-stats button{background:#fff!important;border:0!important;box-shadow:none!important}
+/* ===== «الرواق» inside every section: one ink for text, large figures, the four card colours, clear sizes ===== */
+html.embed{--ye:#FFF1CC;--rose:#FCE4DE;--lav:#E7E5F5;--aq:#DBF2F6;--ink2:#4A5B6B;scrollbar-width:thin}
+html.embed #dashboard-root{font-size:18px}
+html.embed #dashboard-root .dashboard-toolbar{display:flex!important;flex-wrap:wrap;align-items:center;gap:12px!important}
+html.embed #dashboard-root :is(.dashboard-toolbar,.monthly-toolbar,.mc-controls,.levels-period-bar) select,html.embed #dashboard-root :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){min-height:50px;border:1.5px solid #B9CDCF!important;border-radius:14px!important;background-color:#fff!important;color:#16243B!important;font-size:17px!important;font-weight:600;box-shadow:none!important}
+html.embed #dashboard-root :is(input,select,textarea,button,summary):focus-visible{outline:3px solid #17866A!important;outline-offset:2px}
+html.embed #dashboard-root :is(.solid-button,.light-button,.teal-button,.purple-button,.gold-button,.champions-download,#preview-teacher-progress,#preview-weekly-all,.roster-archive-button,.ctl-danger,.kx-switch,.progress-teacher-link,.fold-toggle,.progress-details-toggle){border-radius:14px!important;min-height:46px;font-size:16.5px!important;font-weight:700!important;box-shadow:none!important}
+html.embed #dashboard-root .light-button:not(:disabled){border-color:#B9CDCF!important}
+html.embed #dashboard-root :is(.fold-toggle,.progress-details-toggle){background:#16243B!important;color:#fff!important}
+html.embed #dashboard-root .progress-teacher-link{background:#fff!important;color:#16243B!important;border:1.5px solid #B9CDCF!important}
+/* Titles and figures */
+html.embed #dashboard-root :is(h3,h4,.fold-title>strong,.levels-periods>summary,.monthly-detail-title,.monthly-reading-student>strong,.mc-panel h3,.kx-overview-text>h3,.progress-teacher-name>strong,.levels-ring-name>strong,.ctl-main>strong,.nw-card>strong,.champ-body>h3,.month-workflow strong,.parent-visibility strong){color:#16243B!important}
+html.embed #dashboard-root :is(.admin-summary>div>strong,.progress-summary-card>strong,.progress-details-percent,.mc-kpi-value,.kx-tile>b,.kx-ring b,.levels-card>strong,.monthly-admin-stats strong,.ctl-stat>strong,.nw-stats b,.mc-juz-metric bdi){color:#16243B!important}
+html.embed #dashboard-root :is(.progress-summary-title,.progress-summary-link,.progress-summary-icon,.monthly-admin-stats span,.monthly-card-cta,.kx-tile>span,.levels-card>span,.mc-kpi-label){color:#16243B!important}
+html.embed #dashboard-root .progress-summary-card>strong{font-size:52px!important}html.embed #dashboard-root :is(.monthly-admin-stats strong,.levels-card>strong,.kx-tile>b){font-size:36px!important}html.embed #dashboard-root .admin-summary>div>strong{font-size:34px!important}html.embed #dashboard-root .admin-summary>.gold-summary>strong{font-size:23px!important}
+/* Quiet text: one grey, never under 15px */
+html.embed #dashboard-root :is(.progress-details p,.progress-teacher-name>small,.progress-summary-card>small,.fold-summary,.monthly-toolbar>span,.monthly-reading-heading p,.monthly-reading-index>span,.monthly-reading-class,.monthly-reading-note>p,.kx-overview-text>p,.kx-ring span,.kx-tile>small,.kx-eyebrow,.kx-control small,.mc-panel p,.mc-panel li,.mc-kpi-label>small,.mc-kpi-sentence,.mc-kpi-foot,.mc-kpi-foot *,.mc-legend>li,.mc-method,.mc-chart-empty,.mc-coverage>span,.wi-section p,.levels-card>small,.levels-ring-name>small,.levels-period-bar>span,.levels-periods small,.levels-periods th,.levels-periods td,.champ-week>span,.champ-teacher,.champ-waiting>h3,.champ-waiting b,.champ-waiting-chip,.nw-card>small,.nw-card>p,.nw-card-ribbon,.nw-stats span,.accounts-row small,.push-badge,.accounts-empty,.ctl-stat>span,.ctl-main>small,.ctl-pane small,.ctl-rings button,.support-empty>p,.status-missing,.week-workflow small,.month-workflow p,.parent-visibility p){font-size:15.5px!important;color:#4A5B6B!important;line-height:1.65}
+html.embed #dashboard-root :is(.progress-details p,.accounts-row small,.fold-summary,.progress-summary-card>small,.month-workflow p,.parent-visibility p,.kx-overview-text>p){font-size:16.5px!important}
+html.embed #dashboard-root :is(label,.mc-kind-switch>button,.mc-panel>summary,.wi-refreshed,.mc-chip,.monthly-reading-status,.monthly-range-word,.monthly-ayah-pill,.level-pill,.mc-juz-label,.ctl-pane .light-button,.ctl-danger){font-size:15.5px!important}
+html.embed #dashboard-root .dashboard-toolbar>label[data-filter="term"]{font-size:0!important;gap:0}
+/* The figures' cards take the home page's colours, in its order */
+html.embed #dashboard-root :is(.progress-summary-card,.admin-summary>div,.monthly-admin-stats>*,.levels-card,.kx-tile,.mc-kpi,.ctl-stat,.mc-juz-metric,.nw-stats>*){border:0!important;border-radius:22px!important;box-shadow:none!important;background-image:none!important}
+html.embed #dashboard-root :is(.progress-summary-card,.admin-summary>div,.monthly-admin-stats>*,.levels-card,.kx-tile,.mc-kpi,.ctl-stat,.mc-juz-metric):nth-child(5n+1){background:var(--aq)!important}
+html.embed #dashboard-root :is(.progress-summary-card,.admin-summary>div,.monthly-admin-stats>*,.levels-card,.kx-tile,.mc-kpi,.ctl-stat,.mc-juz-metric):nth-child(5n+2){background:var(--lav)!important}
+html.embed #dashboard-root :is(.progress-summary-card,.admin-summary>div,.monthly-admin-stats>*,.levels-card,.kx-tile,.mc-kpi,.ctl-stat,.mc-juz-metric):nth-child(5n+3){background:var(--rose)!important}
+html.embed #dashboard-root :is(.progress-summary-card,.admin-summary>div,.monthly-admin-stats>*,.levels-card,.kx-tile,.mc-kpi,.ctl-stat,.mc-juz-metric):nth-child(5n+4){background:var(--ye)!important}
+html.embed #dashboard-root :is(.progress-summary-card,.admin-summary>div,.monthly-admin-stats>*,.levels-card,.kx-tile,.mc-kpi,.ctl-stat,.mc-juz-metric):nth-child(5n){background:#fff!important}
+/* A level keeps its meaning by colour */
+html.embed #dashboard-root .levels-card.levels-card.tone-excellent{background:#D5EFE5!important}html.embed #dashboard-root .levels-card.levels-card.tone-average{background:var(--ye)!important}html.embed #dashboard-root .levels-card.levels-card.tone-struggling{background:var(--rose)!important}
+html.embed #dashboard-root :is(.progress-summary-card,.kx-tile,.mc-kpi,.levels-card)::before,html.embed #dashboard-root :is(.progress-summary-card,.kx-tile,.mc-kpi,.levels-card)::after{display:none!important}
+html.embed #dashboard-root .progress-track>i,html.embed #dashboard-root .kx-bar>i{background:#17866A!important}
+/* Names and rows */
+html.embed #dashboard-root .champ-body>h3{font-size:19px!important}html.embed #dashboard-root .champ-star{background:#FFD05C!important;box-shadow:none!important}
+html.embed #dashboard-root :is(.progress-teacher-row,.levels-ring){background:#fff!important;border:1.5px solid #DCE8E7!important;border-radius:18px!important;box-shadow:none!important}
+html.embed #dashboard-root :is(.progress-teacher-avatar,.ctl-avatar,.champ-class,.champ-class>bdi){background:#EAF4F3!important;color:#16243B!important;font-size:15.5px!important}
+html.embed #dashboard-root :is(.monthly-section thead,.monthly-reading-table thead,table thead),html.embed #dashboard-root thead th{background:#16243B!important;color:#fff!important;font-size:16px!important}
+html.embed #dashboard-root :is(.support-tabs,.mc-kind-switch,.kx-rounds){background:none!important;box-shadow:none!important;padding:0!important;gap:8px!important;border:0!important}
+html.embed #dashboard-root :is(.kx-round,.mc-kind-switch>button){background:#fff!important;color:#16243B!important;border:0!important;border-radius:14px!important;box-shadow:none!important}html.embed #dashboard-root .kx-round>small{color:inherit!important;font-size:14px!important}
+html.embed #dashboard-root :is(.kx-round.is-on,.mc-kind-switch>button:is(.is-on,.active,.is-active,[aria-pressed=true],[aria-selected=true],[aria-checked=true])){background:#16243B!important;color:#fff!important}
+html.embed #dashboard-root .empty-state h2{color:#16243B!important}html.embed #dashboard-root .empty-symbol{background:#EAF4F3!important;color:#17866A!important}
+html.embed #dashboard-root .status-pill{background:#fff!important;color:#16243B!important;border:0!important}
+html.embed #dashboard-root .support-tabs{display:flex!important;flex-wrap:wrap;width:auto!important}
+@media(max-width:760px){html.embed #dashboard-root .ctl-layout{grid-template-columns:minmax(0,1fr)!important}html.embed #dashboard-root .ctl-layout>*{min-width:0;max-width:100%}html.embed #dashboard-root .ctl-stats{flex-wrap:wrap}}
+html.embed #dashboard-root .my-account-card{background:#fff!important;box-shadow:none!important;border:0!important;border-radius:20px!important}
+html.embed #dashboard-root .my-account-card :is(dl,div){background-image:none!important;box-shadow:none!important}

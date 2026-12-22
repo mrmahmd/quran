@@ -13,7 +13,7 @@ import {reviewRosterRequests} from './roster-request-bulk.mjs?v=reasons1';
 import {askRemovalReason,reasonBlock,transferDecision} from './roster-request-reasons.mjs?v=reasons1';
 import {mountMyAccount, renderMyAccountPage} from './my-account.mjs?v=page1';
 import { arabicDigits } from './dashboard-numerals.mjs?v=1';
-import { monthlyRosterMarkup, openMonthlyEditor, normalizeName } from './monthly-editor.mjs?v=3';
+import { monthlyRosterMarkup, openMonthlyEditor, normalizeName } from './monthly-editor.mjs?v=4';
 import { foldOpen, foldClose, foldSection, bindFoldMemory } from './fold-section.mjs?v=1';
 import {notePlaceholder, teacherComparisonText, whatsappLink, whatsappNumber} from './whatsapp-message.mjs?v=2';
 import {mountTeacherAppearance} from './teacher-appearance.mjs?v=account1';
@@ -32,6 +32,7 @@ import { SCORE_FIELDS, emptyScores, scoreTotal, validateScores, termWeeks, semes
 import { applyEditedNominee, applySavedNominations, filterNominations, nominationGroups, nominationRoundLabels, nominationType, openRound, nominationFilterLabel, formatTestParts, testPartLabel, testPartOptions, normalizeIdentityNumber, validIdentityNumber, validTestParts } from './khairkom-model.mjs?v=nasfirst';
 import { buildWeeklyReport, buildKhairkomReport, buildChampionsReport, buildTeacherProgressReport, buildMonthlyReport } from './report-layout.mjs?v=levels1';
 import { summarizeTeacherProgress } from './admin-progress-model.mjs?v=monthly-admin1';
+import { createPageHistory } from './page-history.mjs?v=1';
 import { classChangeFor, classChangeBanner, classChangeSchoolNote, weekBeforeChange, monthBeforeChange, monthsBeforeChange, monthHistoryOnly, weekHistoryOnly } from './class-change.mjs?v=3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -51,7 +52,7 @@ function errorText(error) {
 // onActAsTeacher(teacher): the authorized administration account opens a teacher's dashboard.
 // onExitActing(): back from a teacher's dashboard (account.acting_admin) to the administration.
 // onSwitchToOwnRing() / onReturnToAdmin(): «حلقتي» switches the session to the linked teacher account and back (own-teacher-switch.sql).
-export async function mountDashboard(root, { repository: repo, account, onLogout, onChangePassword, onActAsTeacher, onExitActing, onSwitchToOwnRing, onReturnToAdmin, preview = false }) {
+export async function mountDashboard(root, { repository: repo, account, onLogout, onChangePassword, onActAsTeacher, onExitActing, onSwitchToOwnRing, onReturnToAdmin, preview = false, browserPages = false }) {
   const readOnly = account.readOnly === true;
   const acting = account.acting_admin === true;
   // own-teacher-ring.sql / own-teacher-switch.sql: one sign-in for the administration account and its own teacher account.
@@ -341,33 +342,42 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     chosenKnight = review()?.knight_student_id || '';
     selectedHonors = new Set(context.honors.map(row => row.student_id)); dirty = false; honorDirty = false; knightDirty = false;
   }
-  async function loadContext() {
+  // quiet: what is on screen stays until the new data arrives, and is kept if the person started typing meanwhile.
+  async function loadContext({ quiet = false } = {}) {
     const ticket = ++generation;
     const months = termMonths(selectedTerm());
     if (!months.includes(month)) month = months[0] || '';
     const scope = monthlyScope();
+    if (!quiet) {
     if (!admin) root.querySelector('#teacher-home').hidden = true;
     content.innerHTML = '<div class="empty-state"><span class="loading-ring"></span><h2>جارٍ تحميل بيانات الحلقة</h2></div>';
+    }
     try {
-      const [access,requests,rounds] = await Promise.all([termId?repo.weekStates(termId):Promise.resolve([]),repo.rosterRequests(),readRoundAccess()]);
-      const data = teacherId ? await repo.context(teacherId, termId) : { students: [], reviews: [], evaluations: [], honors: [] };
-      const report = admin && termId ? await repo.overview(termId) : null;
-      if (ticket !== generation || scope !== monthlyScope()) return;
-      const monthly = teacherId && termId && month ? await repo.monthly(teacherId, termId, month) : { report: null, entries: [] };
-      const monthsAccess = termId ? await repo.monthStates(termId) : [];
-      if (!classChangesLoaded) { [classChanges, rosterExceptions] = await Promise.all([repo.classChanges?.().catch(() => []) || [], repo.rosterExceptions?.().catch(() => []) || []]); classChangesLoaded = true; }
-      if (admin && !teacherPhones.size) teacherPhones = new Map((await repo.teacherContacts().catch(() => [])).filter(row => row.phone).map(row => [row.username, row.phone]));
-      const monthsOverview = monthlyReader && ['monthly','monthlyReport','monthlyProgress'].includes(view) && monthlyOverviewMode() && termId && month ? await repo.monthlyOverview(termId,month) : {reports:[],entries:[],students:[]};
-      const gallery = manager && termId ? await repo.champions(termId, week) : [];
-      if (ticket !== generation || scope !== monthlyScope()) return;
-      roundAccess = rounds;
-      if (!nominationRounds().includes(nominationPeriod)) nominationPeriod = nominationRounds().at(-1);
-      const combined = nominationViewer && termId ? await repo.khairkomReport(termId,contextNominationPeriod()) : null;
-      const nominations = termId ? await repo.khairkom(termId,contextNominationPeriod()) : { sets: [], rows: [], students: [] };
-      if (ticket !== generation || scope !== monthlyScope()) return;
+      // Everything at once: one waiting time instead of a dozen in a row. Only the nominations wait, for their open rounds.
+      const nominationsReady = readRoundAccess().then(rounds => {
+        if (ticket === generation) { roundAccess = rounds; if (!nominationRounds().includes(nominationPeriod)) nominationPeriod = nominationRounds().at(-1); }
+        const period = contextNominationPeriod();
+        return Promise.all([nominationViewer && termId ? repo.khairkomReport(termId,period) : null, termId ? repo.khairkom(termId,period) : { sets: [], rows: [], students: [] }]);
+      });
+      const [access, requests, data, report, monthly, monthsAccess, changes, phones, monthsOverview, gallery, [combined, nominations]] = await Promise.all([
+        termId ? repo.weekStates(termId) : [], repo.rosterRequests(),
+        teacherId ? repo.context(teacherId, termId) : { students: [], reviews: [], evaluations: [], honors: [] },
+        admin && termId ? repo.overview(termId) : null,
+        teacherId && termId && month ? repo.monthly(teacherId, termId, month) : { report: null, entries: [] },
+        termId ? repo.monthStates(termId) : [],
+        classChangesLoaded ? null : Promise.all([repo.classChanges?.().catch(() => []) || [], repo.rosterExceptions?.().catch(() => []) || []]),
+        admin && !teacherPhones.size ? repo.teacherContacts().catch(() => []) : null,
+        monthlyReader && ['monthly','monthlyReport','monthlyProgress'].includes(view) && monthlyOverviewMode() && termId && month ? repo.monthlyOverview(termId,month) : {reports:[],entries:[],students:[]},
+        manager && termId ? repo.champions(termId, week) : [],
+        nominationsReady,
+      ]);
+      if (ticket !== generation || scope !== monthlyScope() || dashboardClosed) return;
+      if (quiet && (unsaved() || busy || root.querySelector('dialog[open]') || content.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'))) return;
+      if (changes) { [classChanges, rosterExceptions] = changes; classChangesLoaded = true; }
+      if (phones) teacherPhones = new Map(phones.filter(row => row.phone).map(row => [row.username, row.phone]));
       loadedMonthlyScope = scope;
       rosterRequests=requests; rosterDirty=false; editingStudent=''; nominationReport = combined; context = data; overview = report; weekStates = access; monthlyData = monthly; monthStates=monthsAccess; monthlyOverview=monthsOverview; champions = gallery; khairkomData = nominations; loadNomineeDraft(nominations,contextNominationPeriod()); nominationDirty = false; loadScores(); loadMonthlyRows(); updateSelectors(); insightsRefreshedAt = Date.now(); render();
-    } catch (error) { if (ticket !== generation) return; content.innerHTML = '<div class="empty-state"><h2>تعذر تحميل البيانات</h2><p>اضغط تحديث البيانات للمحاولة مرة أخرى.</p></div>'; notify(errorText(error), true); }
+    } catch (error) { if (ticket !== generation || quiet) return; content.innerHTML = '<div class="empty-state"><h2>تعذر تحميل البيانات</h2><p>اضغط تحديث البيانات للمحاولة مرة أخرى.</p></div>'; notify(errorText(error), true); }
   }
   function empty(title, text, symbol = '✦') { return `<div class="empty-state"><span class="empty-symbol">${symbol}</span><h2>${esc(title)}</h2><p>${esc(text)}</p></div>`; }
   function renderTeacherHome() {
@@ -396,6 +406,64 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   const placeKey = `yassarnah.place.${account.role}${acting ? '.acting' : ''}.${account.username || account.email || 'viewer'}`;
   function readPlace() { try { return JSON.parse(sessionStorage.getItem(placeKey) || 'null') || {}; } catch { return {}; } }
   function savePlace() { try { sessionStorage.setItem(placeKey, JSON.stringify({ view, teacherId, termId, week, month })); } catch { /* storage off: a reload starts at the home page */ } }
+  // The browser's back button (page-history.mjs): off inside the new look's frame, which has its own.
+  const who = `${account.role}${acting ? '.acting' : ''}.${account.username || 'admin'}`;
+  const pages = browserPages ? createPageHistory({
+    place: () => ({ who, view, ...(admin && view === 'evaluation' ? { teacher: teacherId } : {}) }),
+    home: () => ({ who, view: admin ? 'reports' : 'home' }),
+    visit: visitPage, onEdge: () => notify('اضغط رجوع مرة أخرى للخروج من المنصة.'),
+  }) : null;
+  async function visitPage(target) {
+    if (dashboardClosed || busy) return false;
+    if (target.who !== who) {
+      const leave = target.who.startsWith('admin.') && (acting ? onExitActing : onReturnToAdmin); if (!leave) return 'skip';
+      if (unsaved() && !await confirm('تغييرات لم تُحفظ', 'هل تريد العودة للوحة الإدارة وترك التغييرات غير المحفوظة؟')) return false;
+      if (acting) teardown();
+      await leave(); return true;
+    }
+    if (!root.querySelector(`[data-view="${CSS.escape(target.view)}"]`)) return 'skip';
+    if (target.view !== view || target.teacher) { if (await openView(target.view) === false) return false; }
+    if (target.teacher && target.teacher !== teacherId) { teacherId = target.teacher; updateSelectors(); await loadContext(); }
+    return true;
+  }
+  // Khairkom's own data only, not the whole dashboard again. The other pages show the first round.
+  async function loadNominations(thenMonthly) {
+    const ticket = ++generation, load = period => Promise.all([nominationViewer && termId ? repo.khairkomReport(termId,period) : null, termId ? repo.khairkom(termId,period) : { sets: [], rows: [], students: [] }]);
+    content.innerHTML = '<div class="empty-state"><span class="loading-ring"></span><h2>جارٍ التحميل</h2></div>';
+    try {
+      const period = contextNominationPeriod(); let [rounds, loaded] = await Promise.all([readRoundAccess(), load(period)]);
+      if (ticket !== generation || dashboardClosed) return;
+      roundAccess = rounds; if (!nominationRounds().includes(nominationPeriod)) nominationPeriod = nominationRounds().at(-1);
+      if (contextNominationPeriod() !== period) { loaded = await load(contextNominationPeriod()); if (ticket !== generation || dashboardClosed) return; }
+      [nominationReport, khairkomData] = loaded; loadNomineeDraft(khairkomData, contextNominationPeriod()); nominationDirty = false;
+      if (thenMonthly) await refreshMonthlyRoster(); else render();
+    } catch (error) { if (ticket !== generation) return; content.innerHTML = '<div class="empty-state"><h2>تعذر تحميل البيانات</h2><p>اضغط تحديث البيانات للمحاولة مرة أخرى.</p></div>'; notify(errorText(error), true); }
+  }
+  // Opens a section after its unsaved-work check; false: the person chose to stay.
+  async function openView(nextView) {
+    if(rosterDirty){if(!await mayLeave())return false;rosterDirty=false;editingStudent='';}
+    if (view === 'khairkom' && nominationDirty) { if (!await mayLeave()) return false; loadNomineeDraft(khairkomData,nominationPeriod); nominationDirty=false; }
+    if (view === 'khairkom' && roundFour.hasUnsaved()) { if (!await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك ترشيحات الترشيح الرابع غير المحفوظة؟')) return false; roundFour.discard(); }
+    if (view === 'monthly' && monthlyDirty) { if (!await mayLeave()) return false; loadMonthlyRows(); }
+    if (view === 'evaluation' && dirty) { if (!await mayLeave()) return false; loadScores(); }
+    if ((view === 'honors' && honorDirty) || (view === 'knight' && knightDirty)) {
+      if (!await mayLeave()) return false;
+      selectedHonors = new Set(context.honors.map(row => row.student_id)); honorDirty = false;
+      chosenKnight = review()?.knight_student_id || ''; knightDirty = false;
+    }
+    if (view === 'levels' && studentLevels.hasUnsaved()) { if (!await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك تقديرات المستوى غير المحفوظة؟')) return false; studentLevels.discard(); }
+    if (nextView === 'nimrWeekly' && !weeklyNarrative && !nimrBoard) return;
+    if(view==='evaluation' && nextView!=='evaluation') weeklyEditing=false;
+    if (view === 'studentControl' && controlChanged && nextView !== 'studentControl') { controlChanged = false; view = nextView; await action(loadContext, ''); return; }
+    if (!admin && nextView === 'home' && teacherId !== account.username) { teacherId = account.username; view = nextView; updateSelectors(); await loadContext(); return; }
+    if(!admin && ['monthlyReport','monthlyProgress'].includes(view) && !['monthlyReport','monthlyProgress','setup','champions','khairkomReport'].includes(nextView)){teacherId=account.username;view=nextView;updateSelectors();await loadContext();return;}
+    if (['khairkom','khairkomReport'].includes(nextView)||['khairkom','khairkomReport'].includes(view)) {
+      const leaving = !['khairkom','khairkomReport'].includes(nextView);
+      view=nextView;await action(()=>loadNominations(leaving && ['monthly','monthlyReport','monthlyProgress'].includes(nextView)),'');
+    } else if(['monthlyReport','monthlyProgress'].includes(nextView)&&monthlyReader){view=nextView;await action(refreshMonthlyRoster,'');}
+    else if(nextView==='monthly'){view=nextView;await action(refreshMonthlyRoster,'');}
+    else { view = nextView; render(); }
+  }
   function render() { renderView(); injectClassChangeNotice(); }
   // Class changes (class-change.mjs): pages recorded before a ring changed class say whose students they show.
   // Called after every render of the pages concerned; it replaces its own earlier notice.
@@ -432,7 +500,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       historyMonths: months.map(month => monthBeforeChange(change, month)) };
   }
   function renderView() {
-    savePlace();
+    savePlace(); queueMicrotask(() => pages?.track());
     if (!admin && account.roster_manager && teacherId !== account.username && !['champions','setup','khairkomReport','nimrWeekly','account',...(monthlyReader?['monthlyReport','monthlyProgress']:[])].includes(view)) view = 'setup';
     teacherAppearance?.setView(view);
     const returnBar=root.querySelector('.teacher-workspace-return');if(returnBar)returnBar.hidden=view==='home';
@@ -811,7 +879,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   function renderMonthly() { applyPeriodTwoStarts(); renderMonthlyPage(); injectClassChangeNotice(); }
   function renderMonthlyPage() {
-    savePlace();
+    savePlace(); queueMicrotask(() => pages?.track());
     if (loadedMonthlyScope !== monthlyScope()) { renderMonthlyLoadError(); return; }
     const savedComplete = monthlyData.report && savedMonthlyProgress().complete;
     content.innerHTML = `<div class="section-heading"><div><p class="section-kicker teal-text">التقرير الشهري</p><h2>${monthlyOverviewMode()?'تقارير الحفظ والمراجعة الشهرية':'رحلة الحفظ والمراجعة'}</h2><p>${monthlyOverviewMode()?'اختر الشهر والمعلم لعرض مقدار حفظ ومراجعة كل طالب مباشرة، ثم اطبع تقرير الحلقة.':'اضغط «إدخال» أو «تعديل» بجوار الطالب لتسجيل حفظه ومراجعته. يُحفظ كل طالب فور الضغط على «حفظ»، ويمكنك التعديل ما دامت الفترة مفتوحة.'}</p></div><span class="status-pill teal-status">${monthlyData.report ? savedComplete ? '✓ تقرير مكتمل ومحفوظ' : '◷ مسودة محفوظة · غير مكتملة' : monthlyOverviewMode()?'لم يُرسل تقرير':'تقرير جديد'}</span></div><div class="monthly-toolbar">${periodSelect()}${monthlyOverviewMode()&&!admin?monthlyReaderPicker():''}${!monthlyReadonly() && !periodTwo() ? '<button class="teal-button" type="button" id="bulk-monthly" '+(!monthlyRows.size?'disabled':'')+'>⇄ تطبيق مقدار على عدة طلاب</button>' : ''}<button type="button" class="light-button" id="refresh-monthly-roster">↻ تحديث قائمة الطلاب</button><button class="light-button" id="print-monthly">▤ طباعة التقرير</button><span>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</span></div><div class="print-heading"><h2>التقرير الشهري — ${monthLabel(month)}</h2><p>${esc(teacher().full_name)} · ${esc(teacher().ring_name || teacher().class_name)}</p></div>${!monthlyOverviewMode()?monthWorkflow():''}${!monthlyOverviewMode()&&rangeOpt().requireRange?monthlyRangeNotice():''}${monthlyOverviewMode()?monthlyReadingHeading({teacher:teacher(),label:monthLabel(month)}):''}${!monthlyOverviewMode()?monthlyProgressCard():''}${adminEditsClosed() ? monthlyAdminEditing() : monthlyReadonly() ? monthlyData.report ? monthlyReadingSection() : empty('لم يُرسل تقرير هذا الشهر بعد', monthlyOverviewMode()?'لا يوجد تقرير محفوظ لهذه الحلقة في الشهر المختار.':monthOpen()?'سيظهر تقرير الحلقة هنا بعد حفظه بواسطة المعلم.':'هذا الشهر مغلق. يمكنك إعداد التقرير بعد أن تفتحه الإدارة.') : ` ${monthlyRoster()}<div class="print-only">${monthlyTable()}</div>`}<div class="save-bar"><span id="monthly-save-state">${adminEditsClosed() ? 'الفترة مغلقة على المعلمين · تُحفظ تعديلات الإدارة فورًا لكل طالب' : monthlyReadonly() ? 'اطلاع فقط · آخر نسخة محفوظة لدى المعلم' : monthlyDirty ? 'تغييرات لم تُحفظ بعد' : 'حفظ واحد لجميع طلاب الحلقة'}</span>${!monthlyReadonly() ? `<button class="teal-button" id="save-monthly" ${!monthlyRows.size ? 'disabled' : ''}>${monthlyData.report ? '✓ حفظ التعديلات' : '✓ حفظ التقرير الشهري'}</button>` : '<span>عرض تقرير الحلقة المحفوظ</span>'}</div>`;
@@ -1642,31 +1710,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       root.querySelector('#teacher-home')?.scrollIntoView({block:'start',behavior:'smooth'}); return;
     }
     const nav = event.target.closest('[data-view]');
-    if (nav && !busy) {
-      if(rosterDirty){if(!await mayLeave())return;rosterDirty=false;editingStudent='';}
-      if (view === 'khairkom' && nominationDirty) { if (!await mayLeave()) return; loadNomineeDraft(khairkomData,nominationPeriod); nominationDirty=false; }
-      if (view === 'khairkom' && roundFour.hasUnsaved()) { if (!await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك ترشيحات الترشيح الرابع غير المحفوظة؟')) return; roundFour.discard(); }
-      if (view === 'monthly' && monthlyDirty) { if (!await mayLeave()) return; loadMonthlyRows(); }
-      if (view === 'evaluation' && dirty) { if (!await mayLeave()) return; loadScores(); }
-      if ((view === 'honors' && honorDirty) || (view === 'knight' && knightDirty)) {
-        if (!await mayLeave()) return;
-        selectedHonors = new Set(context.honors.map(row => row.student_id)); honorDirty = false;
-        chosenKnight = review()?.knight_student_id || ''; knightDirty = false;
-      }
-      if (view === 'levels' && studentLevels.hasUnsaved()) { if (!await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك تقديرات المستوى غير المحفوظة؟')) return; studentLevels.discard(); }
-      const nextView = nav.dataset.view;
-      if (nextView === 'nimrWeekly' && !weeklyNarrative && !nimrBoard) return;
-      if(view==='evaluation' && nextView!=='evaluation') weeklyEditing=false;
-      if (view === 'studentControl' && controlChanged && nextView !== 'studentControl') { controlChanged = false; view = nextView; await action(loadContext, ''); return; }
-      if (!admin && nextView === 'home' && teacherId !== account.username) { teacherId = account.username; view = nextView; updateSelectors(); await loadContext(); return; }
-      if(!admin && ['monthlyReport','monthlyProgress'].includes(view) && !['monthlyReport','monthlyProgress','setup','champions','khairkomReport'].includes(nextView)){teacherId=account.username;view=nextView;updateSelectors();await loadContext();return;}
-      if (['khairkom','khairkomReport'].includes(nextView)||['khairkom','khairkomReport'].includes(view)) {
-        view=nextView;await action(loadContext,'');
-      } else if(['monthlyReport','monthlyProgress'].includes(nextView)&&monthlyReader){view=nextView;await action(refreshMonthlyRoster,'');}
-      else if(nextView==='monthly'){view=nextView;await action(refreshMonthlyRoster,'');}
-      else { view = nextView; render(); }
-      return;
-    }
+    if (nav && !busy) { await openView(nav.dataset.view); return; }
     const chip = event.target.closest('[data-score]');
     if (chip && !readonly() && !busy) {
       const card = chip.closest('[data-student]'), row = scores.get(card.dataset.student);
@@ -1886,11 +1930,12 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
       await action(async () => { const added=admin?await repo.addStudents(rows.map(row=>({...row,source_class:teacher().class_name||''}))):await repo.requestRosterAdditions(rows,teacherId); if(!Array.isArray(added)||added.length!==rows.length||added.some(row=>!row.id||!admin&&row.status!=='pending'))throw new Error('تعذر تأكيد إضافة الطلاب. حدّث القائمة قبل إعادة المحاولة.'); await loadContext(); }, admin?'تم حفظ الطلاب وربطهم بالمعلم.':'تم إرسال طلبات الإضافة للإدارة. ستظهر الأسماء في الحلقة بعد الموافقة.');
     }
   });
+  const unsaved = () => { const event = new Event('beforeunload', { cancelable: true }); beforeUnload(event); return event.defaultPrevented; };
   function beforeUnload(event) { if (dirty || honorDirty || knightDirty || monthlyDirty || nominationDirty || rosterDirty || roundFour.hasUnsaved() || (weeklyNarrative?.hasUnsaved() || nimrBoard?.hasUnsaved()) || studentLevels.hasUnsaved()) { event.preventDefault(); event.returnValue = ''; } }
   // Stops timers and window listeners when the dashboard closes (logout, or switching to or from a teacher's dashboard).
   function teardown() {
     if (dashboardClosed) return;
-    dashboardClosed = true; clearInterval(rosterPollTimer); clearInterval(insightsTimer); stopArabicDigits(); stopFoldMemory(); teacherAppearance?.destroy(); dashboardIdentity.destroy();
+    dashboardClosed = true; pages?.destroy(); clearInterval(rosterPollTimer); clearInterval(insightsTimer); stopArabicDigits(); stopFoldMemory(); teacherAppearance?.destroy(); dashboardIdentity.destroy();
     for (const type of ['input', 'change', 'click']) root.removeEventListener(type, queueTeacherSaveState);
     clearTimeout(messageTimer); window.removeEventListener('beforeunload', beforeUnload);
   }
@@ -1914,5 +1959,11 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
     if (place.view && root.querySelector(`[data-view="${CSS.escape(place.view)}"]`)) view = place.view;
     updateSelectors(); await loadContext();rosterPollTimer=setInterval(pollRosterRequests,30000);if(admin)insightsTimer=setInterval(refreshAdminInsights,60000);
   } catch (error) { content.innerHTML = empty('تعذر تحميل لوحة التحكم', 'اضغط تحديث البيانات بعد التأكد من اتصال الإنترنت.'); notify(errorText(error), true); }
-  return { destroy: teardown };
+  // The new look keeps one frame open and moves it between sections: nothing is loaded twice.
+  return { destroy: teardown, async open(nextView, { fresh = false } = {}) {
+    for (let k = 0; busy && k < 100; k++) await new Promise(done => setTimeout(done, 50));
+    root.querySelectorAll('.dashboard-message').forEach(note => { note.hidden = true; }); // it belongs to the section left behind
+    const before = generation; if (dashboardClosed || await openView(nextView) === false) return;
+    if (fresh && before === generation && view === nextView) await loadContext({ quiet: true });
+  } };
 }

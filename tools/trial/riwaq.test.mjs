@@ -139,3 +139,36 @@ test('the linked teacher sees «لوحة الإدارة», which still needs the
   assert.equal((await api.openAdmin((await server.db.query("select email from admin_accounts where own_teacher_username='quran49' limit 1")).rows[0].email, TRIAL_PASSWORD)).role, 'admin', 'the full e-mail works too');
   assert.equal((await api.openAdmin('trial-admin', TRIAL_PASSWORD)).role, 'admin'); assert.equal((await api.account()).role, 'admin');
 });
+test('one database for the two looks: what either saves, the other look and the administration read', async () => {
+  const { createDashboardRepository } = await import('../../dist/assets/dashboard-repository.mjs');
+  const { emptyScores } = await import('../../dist/assets/evaluation-model.mjs');
+  const oldLook = async (name, email = `${name}@quran-school.invalid`) => { const client = createClient(server.url, 'local', { auth: { persistSession: false, autoRefreshToken: false } }); const { error } = await client.auth.signInWithPassword({ email, password: TRIAL_PASSWORD }); assert.equal(error, null); return createDashboardRepository(client); };
+  const ring = 'quran46', { api: fresh, term, month } = await as(ring), current = await oldLook(ring), boss = (await as('trial-admin')).api;
+  const bossOld = await oldLook('trial-admin', (await server.db.query("select email from admin_accounts where own_teacher_username='quran49' limit 1")).rows[0].email);
+  const week = termWeeks(term).filter(w => w <= new Date().toISOString().slice(0, 10)).at(-1), readers = [['new', fresh], ['current', current], ['administration, new', boss], ['administration, current', bossOld]];
+  const review = context => context.reviews.find(r => r.week_start === week), students = (await fresh.context(ring, term.id)).students;
+  const full = student_id => ({ ...emptyScores(student_id), memorization: 4, revision: 2, improvement: 2, commitment: 2 });
+  const save = async (look, rows, submit) => look.saveWeek({ p_teacher: ring, p_term: term.id, p_week: week, p_rows: rows, p_submit: submit, p_version: review(await look.context(ring, term.id))?.version || 0 });
+  const everyone = async (label, read, expected) => { for (const [name, look] of readers) assert.deepEqual(await read(look), expected, `${label}: ${name}`); };
+  const marks = async look => { const context = await look.context(ring, term.id), r = review(context); return [r.status, r.knight_student_id || null, context.evaluations.filter(e => e.review_id === r.id && e.memorization !== null).map(e => [e.student_id, e.memorization]).sort()]; };
+  const sorted = value => students.map(s => [s.id, value(s.id)]).sort();
+  const chosen = review(await boss.context(ring, term.id))?.knight_student_id || null;
+  // The week: approved in the current look, corrected in the new one; the knight chosen in the new look.
+  await save(current, students.map(s => full(s.id)), true); await everyone('week', marks, ['submitted', chosen, sorted(() => 4)]);
+  await save(fresh, students.map((s, k) => k ? full(s.id) : { ...full(s.id), memorization: 3 }), true);
+  await fresh.knight({ p_teacher: ring, p_term: term.id, p_week: week, p_student: students[1].id, p_note: '', p_version: review(await fresh.context(ring, term.id)).version });
+  await everyone('corrected week and knight', marks, ['submitted', students[1].id, sorted(id => id === students[0].id ? 3 : 4)]);
+  assert.ok((await bossOld.overview(term.id)).reviews.some(r => r.teacher_username === ring && r.week_start === week && r.status === 'submitted')); assert.equal((await boss.schoolWeek(term.id, week, month)).find(r => r.username === ring).approved, true);
+  // The period report: written in one look, changed in the other.
+  const report = async look => { const { entries } = await look.monthly(ring, term.id, month); return entries.find(e => e.student_id === students[0].id)?.revision.surahs || null; };
+  const send = async (look, surahs) => { const saved = await look.monthly(ring, term.id, month), rules = { requireRange: saved.rangeRequired === true, periodTwo: isPeriodTwo(term, month) }, rows = mergeMonthlyRoster(students, saved.entries, [], rules);
+    const row = { ...rows.get(students[0].id), memorization: { none: true, text: '', range: null }, revision: revisionFromSurahs(surahs) }; rows.set(students[0].id, row);
+    await look.saveMonthly({ p_teacher: ring, p_term: term.id, p_month: month, p_rows: monthlyStudentPayload(rows.values(), saved.entries, students[0].id, rules), p_version: saved.report?.version || 0 }); };
+  await send(fresh, [114]); await everyone('report', report, [114]); await send(current, [113, 114]); await everyone('changed report', report, await report(fresh)); assert.equal((await report(boss)).length, 2);
+  // Levels, nominations of the ring and roster requests go through the same tables too.
+  await server.db.exec('update level_periods set is_open=true'); const [period] = await fresh.levelPeriods(term.id), level = async look => (await look.levelSheet(ring, period.id)).levels.map(l => [l.student_id, l.level]);
+  await fresh.saveStudentLevels({ p_teacher: ring, p_period: period.id, p_rows: [{ student_id: students[0].id, level: 'excellent', note: '' }], p_version: 0 }); await everyone('level', level, [[students[0].id, 'excellent']]);
+  await current.requestRosterStatus(students[2].id, false, 'other_ring', ''); await everyone('request', async look => (await look.rosterRequests()).filter(q => q.teacher_username === ring).length, 1);
+  // Trying the new look and leaving it again changes nothing that was saved.
+  const before = await marks(boss); await boss.inviteToLook(ring, true); await fresh.saveLook('new'); await fresh.saveLook('old'); await fresh.saveLook('new'); await everyone('after trying both looks', marks, before);
+});
