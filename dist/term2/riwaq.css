@@ -148,7 +148,7 @@ nav button{white-space:nowrap}@media(max-width:1180px) and (min-width:901px){.ba
 .bases .mt{margin-top:7px;background:#ffffff4d}
 .adm>.door{clip-path:none;border-radius:22px;overflow:hidden}
 @media(min-width:901px){
-.bar{margin-bottom:26px}nav button{font-size:17px}
+.bar{margin-bottom:44px}nav button{font-size:17px}
 .top h1{font-size:clamp(26px,2.2vw,34px)}.door .in h1{font-size:27px}.app .door .in{font-size:17px}:where(#root) .row small{font-size:15.5px}.app .door .go{font-size:18px}
 .step h2{font-size:19px}.step .tx p{font-size:15px}.step .go{font-size:16px}.key{font-size:15.5px}
 .ar b{font-size:19px}.ar small{font-size:14.5px}.ar.long b{font-size:15px}
@@ -156,5 +156,25 @@ nav button{white-space:nowrap}@media(max-width:1180px) and (min-width:901px){.ba
 .adm>.door{min-height:clamp(270px,25vw,340px)}.app .adm>.door .in{flex:1 0 auto}
 }
 @media(max-width:1180px) and (min-width:901px){.wall.sqs{--q:6;grid-template-columns:repeat(6,minmax(0,1fr))}.score>div{width:170px}.score small{white-space:normal}}
-@media(min-width:901px) and (max-height:780px){.bar{margin-bottom:18px}.wall.sqs{--q:8;gap:10px}.bases button{padding:7px 14px 10px}.bases b{font-size:24px}.score>b{font-size:38px}}
+@media(min-width:901px) and (max-height:780px){.bar{margin-bottom:28px}.wall.sqs{--q:8;gap:10px}.bases button{padding:7px 14px 10px}.bases b{font-size:24px}.score>b{font-size:38px}}
 @media(max-width:900px){.wall.sqs{--q:3}.adm .top{flex-wrap:wrap}.score{margin-inline-start:0!important}}
+/* الإعدادات: فتح الأسابيع والفترات وإغلاقها */
+.ctl{min-height:0;overflow:auto;padding:4px;margin:-4px}.pcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pc{background:#fff;border-radius:22px;padding:16px 18px;display:flex;flex-direction:column;gap:9px;box-shadow:0 3px 9px #16243b14}.pch{display:flex;justify-content:space-between;align-items:center}.pch b{font-size:32px;line-height:1.1;color:#5B56A6}.pc .mt{color:#5B56A6}.pc p{color:var(--mut);font-size:15px;line-height:1.55}
+.pc .sw{background:#EAF4F3;padding:9px 13px}.pc .sw small{font-size:14px}.pc .btn{margin-top:auto}
+.cap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:20px 0 12px}.cap small{color:var(--mut);font-size:15px}.cap .btn.l{box-shadow:0 1px 4px #16243b1f}
+.wkc.full .v{stroke:var(--gr)}.wkc .st{display:flex;align-items:center;gap:5px;color:#126B54}.wkc .st .i{width:15px;height:15px}.wkc.shut{background:#DDE7E8}.wkc.shut svg:not(.i){stroke:#BCCDCF}.wkc.shut .v{stroke:#7C909B}.wkc.shut .st{color:#41525F}
+.sws.one{grid-template-columns:minmax(0,460px)}
+@media(min-width:901px){.side:has(.ctl){height:100%}}
+@media(max-width:900px){.pcs{grid-template-columns:1fr}.ctl{overflow:visible}}
+/* لوحة المعلم: بطاقات بنص كبير واضح */
+.prog{width:100%;text-align:center}.prog .mt{height:12px;color:var(--gr);background:#DCE8E7}.prog p{margin-top:10px;font-weight:600}
+@media(min-width:901px){
+.wkp .step{height:410px}.wkp .step>img{height:158px}.wkp .step .tx{gap:9px;padding:0 14px 12px}.wkp .step h2{font-size:23px}.wkp .step .tx p{font-size:18px;line-height:1.6}.wkp .step .val{font-size:40px;line-height:1.2}.wkp .step .val small{font-size:19px}
+.wkp .step .go{--base:56px;font-size:18.5px}.wkp .step .go:disabled{font-size:17px}
+.app .wkp .door .in{padding-bottom:22px;gap:14px}.wkp .door .in h1{font-size:31px}.app .wkp .door .big{font-size:78px}.wkp .door .big small{font-size:28px}.wkp .prog p{font-size:19px}.app .wkp .door .go{--base:60px;font-size:21px}
+.wkp .sv{font-size:16px}
+}
+@media(min-width:901px) and (max-height:780px){.wkp .step{height:380px}.wkp .step>img{height:128px}.app .wkp .door .big{font-size:66px}}
+@media(max-width:1180px) and (min-width:901px){.wkp .step{height:300px}.wkp .step>img{height:92px}}
+@media(max-width:900px){.wkp .step{height:380px!important}.wkp .step .tx p{font-size:16px}.wkp .prog p{font-size:17px}}

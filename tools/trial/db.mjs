@@ -39,6 +39,7 @@ export async function createTrialDatabase() {
   }
   // From parent-visibility.sql, whose other half needs the live parent-report settings.
   await db.exec('alter table public.monthly_workflow_access add column parent_visible boolean not null default false');
+  await db.exec(sql('parent-visibility').match(/create or replace function public\.set_month_parent_visible[\s\S]*?to authenticated;/)[0]);
 
   // The first term as the school runs it: week 4 to week 16 without the November break, and today is its next-to-last week.
   const { rows: [{ week }] } = await db.query(`select to_char(d - extract(dow from d)::int,'YYYY-MM-DD') week from (select (now() at time zone 'Asia/Riyadh')::date d) t`);

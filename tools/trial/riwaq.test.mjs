@@ -103,3 +103,16 @@ test('short names stay different for students who share a name', () => {
   const list = ['سليم أحمد علي', 'سليم أمين علي', 'سليم أحمد حسن', 'عبد الله سالم', 'نوح'].map((full_name, id) => ({ id, full_name })), names = [...shortNames(list).values()];
   assert.deepEqual(names, ['سليم أحمد علي', 'سليم أمين', 'سليم أحمد حسن', 'عبد الله', 'نوح']);
 });
+test('settings: any week or period opens and closes, parents see a period, and the ratios match the saved work', async () => {
+  const boss = (await as('trial-admin')).api, { api, me, term, month } = await as('quran49'), months = reportMonths(term);
+  const before = await boss.termProgress(term, months), states = await boss.weekStates(term.id), old = Object.keys(before.weeks).sort()[0];
+  const ring = await boss.schoolWeek(term.id, old, month);
+  assert.deepEqual([before.teachers, before.weeks[old].approved, before.weeks[old].knights], [ring.length, ring.filter(r => r.approved).length, ring.filter(r => r.knight).length]);
+  assert.equal(before.months[month].completed, ring.filter(r => r.monthTotal && r.monthDone === r.monthTotal).length);
+  const week = async w => (await boss.weekStates(term.id)).find(s => s.week_start === w)?.is_open !== false, was = states.find(s => s.week_start === old)?.is_open !== false;
+  await boss.setWeekOpen(term.id, old, !was); assert.equal(await week(old), !was); await boss.setWeekOpen(term.id, old, was); assert.equal(await week(old), was);
+  const seen = async () => (await boss.monthStates(term.id)).find(s => s.month_start === months[0])?.parent_visible === true;
+  await boss.setMonthParentVisible(term.id, months[0], true); assert.equal(await seen(), true); await boss.setMonthParentVisible(term.id, months[0], false); assert.equal(await seen(), false);
+  await assert.rejects(api.setMonthParentVisible(term.id, months[0], true), says(/إدارة المدرسة فقط/), `${me.username} may not`);
+  await assert.rejects(api.setWeekOpen(term.id, old, true), says(/إدارة المدرسة فقط/));
+});

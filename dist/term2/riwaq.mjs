@@ -1,6 +1,6 @@
 // منصة يسرناه بشكل «الرواق»: الدخول، والاختيار بين الشكلين، ولوحة المعلم، ولوحة الإدارة.
 // ما لم يُنقل بعد إلى هذا الشكل يفتح في الشكل الحالي، بنفس الحساب ومن غير تسجيل دخول جديد.
-import { createApi } from './api.mjs?v=3';
+import { createApi } from './api.mjs?v=4';
 import { createWeekSync, isNetworkError } from './week-sync.mjs';
 import { isComplete, scoreTotal, sheetRows, sheetStudents, shortNames } from './week-model.mjs';
 import { SCORE_FIELDS, termWeeks, weekNumber } from '../assets/evaluation-model.mjs';
@@ -50,6 +50,7 @@ let can = {}, section = '', switching = false;
 let api, me = null, term = null, weeks = [], week = '', states = [], months = [], month = '', monthStates = [];
 let view = '', sub = '', cur = null, pickedStudent = '', busy = false, ticket = 0, quiet = false, undo = null, toastTimer;
 let data = null, sync = null, monthly = null, starts = new Map(), changes = [], exceptions = [], period = null, level = null, requests = [], look = { audience: 'none', teachers: [] };
+let control = null, setTab = 'open';
 let school = [], ringId = '', filter = 'all', report = 0, moveFrom = '', movers = [], rating = 0;
 
 const errorText = error => isNetworkError(error) ? 'تعذر الاتصال بالإنترنت. تأكد من الشبكة ثم أعد المحاولة.'
@@ -108,7 +109,7 @@ function weekPage() {
   const knight = student(sync.review?.knight_student_id), rows = [...monthRows().values()], written = rows.filter(monthDone).length;
   const title = !all ? 'لم تُضف أسماء طلابك بعد' : ok ? sync.dirty ? 'لديك تعديلات لم تُحفظ' : knight ? 'اكتمل أسبوعك، بارك الله فيك' : 'اعتُمد الأسبوع، اختر الفارس' : !isOpen(week) ? 'هذا الأسبوع مغلق' : full ? 'الكل جاهز، بقي اعتمادك' : `بقي ${students(all - d)} وتكتمل الحلقة`;
   const step = (h, c, t, bt, img, name, body, base, at = '50%') => `<section class="step ogee" style="--h:${h}%;--c:${c};--t:${t};--b:${c};--bt:${bt};--p:${at}"><img src="${P[img]}" alt=""><div class="tx"><h2>${name}</h2>${body}</div>${base}</section>`;
-  return `<div class="sc">${door('door', `<h1>قيّم طلابك</h1>${all ? `<div class="big">${d ? `${ar(d)} <small>من ${ar(all)}</small>` : ar(all)}${d ? "" : ` <small>${all >= 3 && all <= 10 ? "طلاب" : "طالبًا"}</small>`}</div>` : ""}<div class="chips">${list.map(s => `<button class="${complete(s) ? 'ok' : ''}" data-a="eval" data-v="${s.id}" aria-label="${esc(s.full_name)}، ${complete(s) ? 'تم تقييمه' : 'لم يُقيّم بعد'}">${esc(names.get(s.id))}</button>`).join('')}</div>`, all ? go(!edit ? 'اعرض الدرجات' : ok ? 'اعرض الدرجات أو عدّلها' : full ? 'راجع الدرجات' : 'أكمل التقييم', 'eval') : go('اطلب إضافة طلابك', 'add'), { style: '--b:var(--gr)' })}
+  return `<div class="sc wkp">${door('door', `<h1>قيّم طلابك</h1>${all ? `<div class="big">${d ? `${ar(d)} <small>من ${ar(all)}</small>` : ar(all)}${d ? "" : ` <small>${all >= 3 && all <= 10 ? "طلاب" : "طالبًا"}</small>`}</div>` : ""}${all ? `<div class="prog">${meter(pct(d, all))}<p>${full ? 'اكتمل تقييم الحلقة' : d ? `${per(pct(d, all))} من الحلقة` : 'لم تبدأ التقييم بعد'}</p></div>` : ''}`, all ? go(!edit ? 'اعرض الدرجات' : ok ? 'اعرض الدرجات أو عدّلها' : full ? 'راجع الدرجات' : 'أكمل التقييم', 'eval') : go('اطلب إضافة طلابك', 'add'), { style: '--b:var(--gr)' })}
   <div class="side">${head(`${weekSelect()} ${saveLine()}`, title)}<div class="steps">
   ${step(100, '#FFD05C', '#FFF3D2', '#33240A', 'columns', 'اعتماد الأسبوع', `<p>${ok ? 'وصلت النتائج إلى الإدارة.' : 'تصل النتائج إلى الإدارة بعد اعتمادك.'}</p>`, ok ? sync.dirty ? go('احفظ التعديلات', 'approve', '', busy ? 'disabled' : '') : done('تم الاعتماد') : !edit ? locked('الأسبوع مغلق') : full ? go(busy ? 'لحظة واحدة…' : 'اعتمد الأسبوع', 'approve', '', busy ? 'disabled' : '') : locked('بعد اكتمال التقييم'))}
   ${step(92, '#F08468', '#FDE5DF', '#2A0B04', 'cairo', 'فارس الأسبوع', knight ? `<div class="val">${esc(names.get(knight.id) || knight.full_name)}</div><p>${ar(scoreTotal(sync.rows.get(knight.id) || {}) ?? '–')} من ١٢ هذا الأسبوع</p>` : '<p>اختيارك وحدك، والدرجات للمساعدة فقط.</p>', !ok ? locked('بعد الاعتماد') : edit ? go(knight ? 'غيّر الفارس' : 'اختر الفارس', 'knight') : done(knight ? 'تم اختياره' : 'الأسبوع مغلق'), '58%')}
@@ -178,12 +179,27 @@ function reportsPage() {
   return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><button class="btn x" data-a="go" data-v="all">خيركم والمستويات والتقارير التفصيلية</button>`, go('اطبع التقرير', 'print'), { style: `--b:${c[0]};--bt:${c[1]}` })}
   <div class="side">${head(report === 2 ? monthSelect() : weekSelect(), REPORTS[report][0], `<h2>${total}</h2>`)}<div class="rep" tabindex="0" aria-label="جدول التقرير"><table style="--c:${c[0]}"><thead><tr><th>الحلقة</th><th>المعلم</th>${report === 1 ? '<th>الفارس</th>' : `<th style="width:38%">الإنجاز</th><th>العدد</th>${report === 0 ? '<th>المتوسط</th>' : ''}`}</tr></thead><tbody>${school.map(r => { const [a, b] = of(r); return `<tr><td><b>${esc(r.ring)}</b></td><td>${esc(r.name)}</td>${report === 1 ? `<td>${esc(r.knight || 'لم يُختر بعد')}</td>` : `<td><i style="--v:${b ? a / b * 100 : 0}%"></i></td><td>${ar(a)} من ${ar(b)}</td>${report === 0 ? `<td>${r.average == null ? '–' : ar(r.average.toFixed(1))}</td>` : ''}`}</tr>`; }).join('')}</tbody></table></div></div></div>`;
 }
+const parentSees = value => monthStates.find(row => row.month_start === value)?.parent_visible === true;
+const teachersN = n => cnt(n, 'معلم واحد', 'معلمان', 'معلمين', 'معلمًا');
+const switchButton = (id, value, title, text, on, color) => `<button class="sw" role="switch" aria-checked="${on}" data-a="${id}" data-v="${value}" style="--c:${color}" ${busy ? 'disabled' : ''}><span>${title}<small>${text}</small></span><i></i></button>`;
+function weekCard(w) {
+  const p = control.weeks[w] || { approved: 0, knights: 0 }, n = pct(p.approved + p.knights, control.teachers * 2), on = isOpen(w), later = w > today(), now = w === weeks.filter(x => x <= today()).at(-1);
+  const name = `أسبوع ${ar(weekNumber(term, weeks.indexOf(w)))}`;
+  return `<button class="sq wkc ${on ? '' : 'shut'} ${n === 100 ? 'full' : ''}" role="switch" aria-checked="${on}" data-a="weekOpen" data-v="${w}" ${busy ? 'disabled' : ''} aria-label="${name}، ${day(w)}، ${later ? 'لم يبدأ بعد' : `إنجازه ${per(n)}`}، ${on ? 'مفتوح' : 'مغلق'}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${FRAME}"/>${n ? `<path class="v" d="${FRAME}" pathLength="100" stroke-dasharray="${n} 100"/>` : ''}</svg><span class="nm long">${name}</span><span class="tn">${now ? 'هذا الأسبوع' : day(w)}</span><b>${later ? '–' : per(n)}</b><small class="st">${on ? '' : i('lock')}${on ? 'مفتوح' : 'مغلق'}</small></button>`;
+}
+function periodCard(m) {
+  const p = control.months[m], on = monthOpen(m), name = monthlyLabel(term, m);
+  return `<section class="pc"><div class="pch"><h2>${name}</h2>${p ? `<b>${per(p.percent)}</b>` : ''}</div>${p ? `${meter(p.percent)}<p>أكمل ${ar(p.completed)} من ${teachersN(p.total)}${p.partial ? `، و${ar(p.partial)} بدأ` : ''}${p.pending ? `، و${ar(p.pending)} لم يبدأ` : ''}</p>` : '<p>لم تبدأ هذه الفترة بعد</p>'}
+  ${switchButton('monthOpen', m, 'كتابة التقارير', on ? 'مفتوحة للمعلمين' : 'مغلقة أمام المعلمين', on, 'var(--pu)')}${switchButton('parentSee', m, 'أولياء الأمور', parentSees(m) ? 'يرون هذه الفترة' : 'لا يرون هذه الفترة', parentSees(m), 'var(--gr)')}${p ? `<button class="btn x" data-a="periodRep" data-v="${m}">من أكمل ومن بقي</button>` : ''}</section>`;
+}
+const SETTABS = [['open', 'الأسابيع والفترات'], ['look', 'تجربة الشكل الجديد']];
+const setTabs = () => `<div class="seg" role="group" aria-label="قسم الإعدادات">${SETTABS.map(([v, t]) => `<button data-a="setTab" data-v="${v}" ${pressed(setTab === v)}>${t}</button>`).join('')}</div>`;
+const openPart = () => `${head('الإعدادات', 'ما المفتوح للمعلمين الآن؟', setTabs())}${control ? `<div class="ctl" tabindex="0" aria-label="فتح الأسابيع والفترات وإغلاقها"><div class="pcs">${months.map(periodCard).join('')}</div><div class="cap"><h2>أسابيع التقييم</h2><small>اضغط على الأسبوع لتفتحه أو تغلقه. النسبة للتقييم المعتمد واختيار الفارس.</small></div><div class="wall sqs">${weeks.map(weekCard).join('')}</div><div class="cap"><small>فتح جولات خيركم وفترات مستوى الطلاب:</small><button class="btn l s" data-a="section" data-v="khairkom">ترشيحات خيركم</button><button class="btn l s" data-a="section" data-v="levels">مستوى الطلاب</button></div></div>` : '<p role="status">جارٍ حساب نسب الإنجاز…</p>'}`;
 function settingsPage() {
   const from = moveFrom || school[0]?.username, option = (r, on) => `<option value="${r.username}" ${on ? 'selected' : ''}>${esc(r.ring)}، ${esc(r.name)}</option>`, guest = u => look.teachers.find(t => t.teacher_username === u) || {}, invited = look.teachers.filter(t => t.invited).length;
-  const sw = (id, title, text, on, color) => `<button class="sw" role="switch" aria-checked="${on}" data-a="${id}" style="--c:${color}" ${busy ? 'disabled' : ''}><span>${title}<small>${text}</small></span><i></i></button>`;
   return `<div class="sc">${door('cairo', `<h1>انقل طالبًا</h1><label>من حلقة<select name="from" id="moveFrom">${school.map(r => option(r, r.username === from)).join('')}</select></label><label>الطالب<select name="student">${movers.map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join('') || '<option value="">لا طلاب في هذه الحلقة</option>'}</select></label><label>إلى حلقة<select name="to"><option value="">اختر الحلقة</option>${school.filter(r => r.username !== from).map(r => option(r, false)).join('')}</select></label>`, go('انقل الطالب', '', '', busy || !movers.length ? 'disabled' : ''), { form: 'tf' })}
-  <div class="side">${head('الإعدادات', 'ما المفتوح للمعلمين الآن؟', `${look.audience === 'invited' ? `<span class="sv">${invited ? `${cnt(invited, 'معلم مدعو', 'معلمان مدعوان', 'معلمين مدعوين', 'معلمًا مدعوًا')}` : 'لم تدعُ أحدًا بعد'}</span>` : ''}<button class="btn l" data-a="go" data-v="all">الحسابات والدعم الفني</button>`)}<div class="sws three">${sw('weekOpen', weekTitle(week), isOpen(week) ? 'مفتوح للتقييم' : 'مغلق', isOpen(week), 'var(--gr)')}${sw('monthOpen', monthlyLabel(term, month), monthOpen(month) ? 'تقريرها مفتوح' : 'تقريرها مغلق', monthOpen(month), 'var(--pu)')}<div class="sw aud"><span>تجربة الشكل الجديد</span><div class="seg" role="group" aria-label="لمن تُفتح تجربة الشكل الجديد">${[['none', 'مغلقة'], ['invited', 'لمن أختارهم'], ['all', 'للجميع']].map(([v, t]) => `<button data-a="audience" data-v="${v}" ${pressed(look.audience === v)} ${busy ? 'disabled' : ''}>${t}</button>`).join('')}</div></div></div>
-  <div class="rep" tabindex="0" aria-label="آراء المعلمين في الشكل الجديد"><table><thead><tr><th>المعلم</th><th>الحلقة</th><th>التجربة</th><th>يستخدم الآن</th><th>رأيه</th><th style="width:28%">ملاحظته</th></tr></thead><tbody>${[...school].sort((a, b) => !!guest(b.username).invited - !!guest(a.username).invited).map(r => { const t = guest(r.username); return `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.ring)}</td><td><button class="btn s ${t.invited ? '' : 'x'}" data-a="invite" data-v="${r.username}" ${pressed(t.invited)} aria-label="${t.invited ? 'ألغِ دعوة' : 'ادعُ'} ${esc(r.name)}" ${busy ? 'disabled' : ''}>${t.invited ? i('check') + 'مدعو' : 'ادعُه'}</button></td><td>${t.tried_at ? t.look === 'new' ? 'الجديد' : 'الحالي' : 'لم يجرّب'}</td><td>${RATING[t.rating] || '–'}</td><td><small>${esc(t.note || '–')}</small></td></tr>`; }).join('')}</tbody></table></div></div></div>`;
+  <div class="side">${setTab === 'open' ? openPart() : `${head('الإعدادات', 'لمن يفتح الشكل الجديد؟', `${look.audience === 'invited' ? `<span class="sv">${invited ? `${cnt(invited, 'معلم مدعو', 'معلمان مدعوان', 'معلمين مدعوين', 'معلمًا مدعوًا')}` : 'لم تدعُ أحدًا بعد'}</span>` : ''}${setTabs()}`)}<div class="sws one"><div class="sw aud"><span>تجربة الشكل الجديد</span><div class="seg" role="group" aria-label="لمن تُفتح تجربة الشكل الجديد">${[['none', 'مغلقة'], ['invited', 'لمن أختارهم'], ['all', 'للجميع']].map(([v, t]) => `<button data-a="audience" data-v="${v}" ${pressed(look.audience === v)} ${busy ? 'disabled' : ''}>${t}</button>`).join('')}</div></div></div>
+  <div class="rep" tabindex="0" aria-label="آراء المعلمين في الشكل الجديد"><table><thead><tr><th>المعلم</th><th>الحلقة</th><th>التجربة</th><th>يستخدم الآن</th><th>رأيه</th><th style="width:28%">ملاحظته</th></tr></thead><tbody>${[...school].sort((a, b) => !!guest(b.username).invited - !!guest(a.username).invited).map(r => { const t = guest(r.username); return `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.ring)}</td><td><button class="btn s ${t.invited ? '' : 'x'}" data-a="invite" data-v="${r.username}" ${pressed(t.invited)} aria-label="${t.invited ? 'ألغِ دعوة' : 'ادعُ'} ${esc(r.name)}" ${busy ? 'disabled' : ''}>${t.invited ? i('check') + 'مدعو' : 'ادعُه'}</button></td><td>${t.tried_at ? t.look === 'new' ? 'الجديد' : 'الحالي' : 'لم يجرّب'}</td><td>${RATING[t.rating] || '–'}</td><td><small>${esc(t.note || '–')}</small></td></tr>`; }).join('')}</tbody></table></div>`}</div></div>`;
 }
 // ---------- كل الأقسام ----------
 const sections = () => SECTIONS[me.role].filter(s => !s[5] || s[5](can));
@@ -223,9 +239,9 @@ const wait = (text, retry = false) => { $('#root').innerHTML = `<section class="
 function render() {
   if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
   if (view === 'section' && $('#slot')?.dataset.section === section) return; // redrawing would reload the frame
-  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.wall.many'].map(q => $(q)?.scrollTop || 0);
+  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.ctl'].map(q => $(q)?.scrollTop || 0);
   $('#root').innerHTML = `<div class="app">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
-  ['#sheet', '.rep', '.wall.many'].forEach((q, k) => { if ($(q)) $(q).scrollTop = scroll[k]; });
+  ['#sheet', '.rep', '.ctl'].forEach((q, k) => { if ($(q)) $(q).scrollTop = scroll[k]; });
   if (tag) [...document.querySelectorAll(`#root [data-a="${tag.a}"]`)].find(b => b.dataset.v === tag.v && b.dataset.k === tag.k && (b.dataset.p === tag.p || tag.k?.startsWith('bonus')))?.focus({ preventScroll: true });
 }
 
@@ -253,6 +269,7 @@ async function loadTeacher() {
 function takeTeacher(next) { starts = new Map(Object.entries(next.next || {})); changes = next.moved; exceptions = next.rules; data = next.context; monthly = next.reportData; period = next.chosen; level = next.sheet; requests = next.sent; }
 async function loadSchool() { const [rows, sent, teachers, audience] = await Promise.all([api.schoolWeek(term.id, week, month), api.rosterRequests(), api.lookTeachers(), api.lookAudience()]); return { rows, sent, look: { audience, teachers } }; }
 function takeSchool(next) { school = next.rows; requests = next.sent; look = next.look; }
+async function loadControl() { const own = me.id, next = await api.termProgress(term, months.filter(m => m <= today())); if (me?.id === own) control = next; }
 async function loadMovers() { const id = moveFrom || school[0]?.username; movers = id ? await api.ringStudents(id) : []; }
 async function load() {
   const turn = ++ticket;
@@ -296,7 +313,7 @@ async function refresh() {
     if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); }
   } catch (error) { if (expired(error)) signedOut(); }
 }
-function reset() { sync?.close(); sync = null; me = null; data = null; view = ''; sub = ''; ticket++; clear(); }
+function reset() { sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
 function signedOut() { if (!me || switching) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
 async function guarded(work) {
   if (busy) return false; busy = true; render(); let ok = false;
@@ -346,10 +363,11 @@ async function decide(id, approve) {
   await guarded(async () => { await api.decideRosterRequest(id, approve, note, choice); takeSchool(await loadSchool()); toast(approve ? 'قُبل الطلب' : 'رُفض الطلب'); });
 }
 
+const unfinished = v => { const p = control?.months[v]; return p?.remaining ? ` لم يكمل ${teachersN(p.remaining)} من ${ar(p.total)} تقارير هذه الفترة بعد.` : ''; };
 const ACTIONS = {
   section(v) { section = v; open('section'); },
   ownRing() { return switchAccount(() => api.openOwnRing()); }, toAdmin() { return switchAccount(() => api.returnToAdmin()); },
-  go(v) { if (view === 'section') refresh(); if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') loadMovers().then(render, error => toast(errorText(error))); },
+  go(v) { if (view === 'section') refresh(); if (v === 'month') pickedStudent = ''; open(v); if (v === 'set') { const fail = error => { if (expired(error)) signedOut(); else toast(errorText(error)); }; loadMovers().then(render, fail); loadControl().then(render, fail); } },
   undo() { const back = undo; clear(); back?.(); }, retry() { start(); },
   look(v) { const keep = $('#keep').checked; rememberLook(me.id, keep ? v : null); setChosen(v === 'new'); if (me.role === 'teacher') api.saveLook(v).catch(() => {}); if (v === 'old') return location.assign(OLD); wait('جارٍ الفتح…'); load().catch(error => wait(errorText(error), true)); },
   toOld() { rememberLook(me.id, null); setChosen(false); location.assign(OLD); },
@@ -398,8 +416,23 @@ const ACTIONS = {
   rep(v) { report = +v; if (view === 'reps') render(); else open('reps'); }, print() { print(); },
   async roster(v) { const r = school.find(x => x.username === v); try { const list = await api.ringStudents(v); await ask(`<h2>طلاب حلقة ${esc(r.ring)}</h2><div class="cf">${list.map((s, k) => `<div>${ar(k + 1)}. ${esc(s.full_name)}</div>`).join('') || 'لا طلاب في هذه الحلقة'}</div><div class="act"><button class="btn x" value="no">إغلاق</button></div>`); } catch (error) { toast(errorText(error)); } },
   accept(v) { return decide(v, true); }, reject(v) { return decide(v, false); },
-  async weekOpen() { const to = !isOpen(week); if (!to && !await confirm(`إغلاق ${weekTitle(week)}؟`, 'لن يستطيع المعلمون تعديل تقييم هذا الأسبوع حتى تفتحه من جديد.', 'أغلق الأسبوع')) return; await guarded(async () => { await api.setWeekOpen(term.id, week, to); states = await api.weekStates(term.id); toast(to ? 'فُتح الأسبوع للمعلمين' : 'أُغلق الأسبوع'); }); },
-  async monthOpen() { const to = !monthOpen(month), name = monthlyLabel(term, month); if (!to && !await confirm(`إغلاق تقرير ${name}؟`, 'لن يستطيع المعلمون كتابة تقارير هذه الفترة حتى تفتحها من جديد.', 'أغلق التقرير')) return; await guarded(async () => { await api.setMonthOpen(term.id, month, to); monthStates = await api.monthStates(term.id); toast(to ? 'فُتح التقرير للمعلمين' : 'أُغلق التقرير'); }); },
+  setTab(v) { setTab = v; render(); },
+  async weekOpen(v) {
+    const to = !isOpen(v), name = weekTitle(v);
+    if (!await confirm(to ? `فتح ${name}؟` : `إغلاق ${name}؟`, to ? 'يستطيع كل المعلمين تعديل تقييم هذا الأسبوع حتى تغلقه.' : 'لن يستطيع المعلمون تعديل تقييم هذا الأسبوع حتى تفتحه من جديد. الدرجات المحفوظة لا تتغير.', to ? 'افتح الأسبوع' : 'أغلق الأسبوع')) return;
+    await guarded(async () => { await api.setWeekOpen(term.id, v, to); states = await api.weekStates(term.id); toast(to ? `فُتح ${name} للمعلمين` : `أُغلق ${name}`); });
+  },
+  async monthOpen(v) {
+    const to = !monthOpen(v), name = monthlyLabel(term, v);
+    if (!await confirm(to ? `فتح تقارير ${name}؟` : `إغلاق تقارير ${name}؟`, to ? 'يستطيع كل المعلمين كتابة تقارير هذه الفترة وتعديلها.' : `لن يستطيع المعلمون كتابة تقارير هذه الفترة حتى تفتحها من جديد. التقارير المحفوظة لا تتغير.${unfinished(v)}`, to ? 'افتح الفترة' : 'أغلق الفترة')) return;
+    await guarded(async () => { await api.setMonthOpen(term.id, v, to); monthStates = await api.monthStates(term.id); toast(to ? `فُتحت ${name} للمعلمين` : `أُغلقت ${name}`); });
+  },
+  async parentSee(v) {
+    const to = !parentSees(v), name = monthlyLabel(term, v);
+    if (!await confirm(to ? `إظهار ${name} لأولياء الأمور؟` : `إخفاء ${name} عن أولياء الأمور؟`, to ? `تظهر ${name} في صفحة «تقرير ابني» لكل أولياء الأمور.${unfinished(v)}` : 'لن تظهر في صفحة «تقرير ابني» حتى تعيد إظهارها. البيانات المحفوظة لا تتغير.', to ? 'أظهرها' : 'أخفها')) return;
+    await guarded(async () => { await api.setMonthParentVisible(term.id, v, to); monthStates = await api.monthStates(term.id); toast(to ? `ظهرت ${name} لأولياء الأمور` : `أُخفيت ${name} عن أولياء الأمور`); });
+  },
+  async periodRep(v) { report = 2; if (await guarded(async () => { month = v; takeSchool(await loadSchool()); })) open('reps'); },
   async audience(v) {
     if (v === look.audience) return;
     if (v === 'none' && !await confirm('إغلاق تجربة الشكل الجديد؟', 'يدخل كل المعلمين إلى الشكل الحالي، ولا يتأثر أي شيء حفظوه.', 'أغلق التجربة')) return;
