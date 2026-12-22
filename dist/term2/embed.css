@@ -14,3 +14,36 @@ html.embed #dashboard-root :is(#download-champions,.gold-button):not(:disabled){
 html.embed .dashboard-toolbar{box-shadow:none!important;border:0!important;border-radius:14px!important;margin-top:0!important;background:#fff!important}
 html.embed #dashboard-content>*{box-shadow:none}
 html.embed #dashboard-root :is(.r4-save,#save-honors):not(:disabled){background:#16243B!important;box-shadow:none!important}
+/* The page title is already above the frame: no second title, no toolbar box, no week switch (Settings has it). */
+html.embed .dashboard-shell:not(:has(.acting-banner)) .section-kicker,html.embed .admin-workspace .week-workflow,html.embed[data-embed=reports] :is(.progress-hero,.roster-request-alert){display:none!important}
+html.embed:is([data-embed=champions],[data-embed=monthlyProgress],[data-embed=monthly],[data-embed=levels],[data-embed=rosterRequests],[data-embed=setup],[data-embed=nimrWeekly],[data-embed=teacherAccounts],[data-embed=supportInbox],[data-embed=platformIssues],[data-embed=studentControl]) .dashboard-shell:not(:has(.acting-banner)) .section-heading h2{display:none!important}
+html.embed .dashboard-shell .section-heading{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px!important;margin-bottom:14px!important;align-items:center!important}
+html.embed .dashboard-shell .section-heading h2{font-size:24px!important;color:#16243B!important}
+html.embed .dashboard-shell .dashboard-toolbar{background:none!important;padding:0!important;margin:0 0 14px!important}
+html.embed .dashboard-shell .dashboard-help{margin:0!important}
+html.embed .dashboard-shell .dashboard-help summary{color:#16243B!important;text-decoration:underline;text-underline-offset:6px;font-size:16px!important}
+html.embed .dashboard-shell .dashboard-help[open]{background:#fff!important;padding:12px 18px!important;border-radius:16px}
+/* Flat white cards */
+html.embed .dashboard-shell :is(.monthly-toolbar,.monthly-reading-heading,.month-workflow,.parent-visibility,.report-intro,.fold-section,.admin-detail-table,.roster-summary,.setup-card,.wi-section,.mc-panel,.mc-kpi,.kx-control,.kx-overview,.monthly-admin-summary,.levels-periods,.levels-period-bar,.levels-rings,.levels-follow,.accounts-row,.accounts-log,.support-list,.nw-card,.empty-state,.progress-summary-card,.progress-details,.champ-tile,.champ-waiting,.admin-summary>div,.ctl-stat,.ctl-pane,.ctl-rings,.roster-request-filters,.save-bar){background:#fff!important;background-image:none!important;box-shadow:none!important;border:0!important;border-radius:18px!important}
+html.embed .dashboard-shell .empty-state{max-width:none!important;width:100%!important}
+html.embed .dashboard-shell .champions-grid:has(>.empty-state:only-child){display:block!important}
+/* Buttons and filters: ink for the main action and for the chosen filter, white for the rest */
+html.embed #dashboard-root :is(.teal-button,.purple-button,.monthly-finish-button,.fold-toggle):not(:disabled){background:#16243B!important;color:#fff!important;border-color:#16243B!important;box-shadow:none!important}
+html.embed #dashboard-root .light-button:not(:disabled){background:#fff!important;color:#16243B!important;border:1.5px solid #8FA3AE!important;box-shadow:none!important}
+html.embed #dashboard-root :is(.pi-tab,.nw-filters button,.support-tabs button,.roster-request-filters button){background:#fff!important;color:#16243B!important;border:0!important;box-shadow:none!important;border-radius:12px!important}
+html.embed #dashboard-root :is(.pi-tab.is-active,.nw-filters button:is(.active,.is-active,[aria-pressed=true],[aria-selected=true]),.support-tabs button:is(.active,.is-active,[aria-pressed=true],[aria-selected=true]),.roster-request-filters button:is(.active,.is-active,.selected,[aria-pressed=true])){background:#16243B!important;color:#fff!important}
+/* «حسابي» is a dialog in the current look: here it is the page itself */
+html.embed[data-embed=account]:has(dialog.my-account[open]) .dashboard-main{visibility:hidden}
+html.embed[data-embed=account] dialog.my-account{margin:0 auto!important;top:0!important;max-height:100%!important;width:min(640px,100%)!important;border:0!important;box-shadow:none!important;border-radius:20px!important}
+html.embed[data-embed=account] dialog.my-account::backdrop{background:#EAF4F3!important;backdrop-filter:none!important}
+html.embed[data-embed=account] dialog.my-account[open]{display:block!important;padding:26px 30px!important}
+html.embed[data-embed=account] .dashboard-shell:not(:has(.acting-banner)) .my-account-page .section-heading,html.embed[data-embed=account] .my-account-body #my-account-title{display:none!important}
+html.embed[data-embed=account] .my-account-body{display:block!important;width:100%!important;max-width:none!important}
+html.embed[data-embed=account] dialog.my-account form{width:100%;max-width:none}
+html.embed .dashboard-shell .kx-hero h2{display:none!important}
+html.embed #dashboard-root .kx-hero button:not(:disabled){background:#fff!important;color:#16243B!important;border:0!important}
+html.embed .dashboard-shell .ctl-stat *{color:#16243B!important}
+html.embed .dashboard-shell :is(.fold-section>summary,.progress-details>summary,.roster-row,.roster-row>*){background-image:none!important;background-color:#fff!important}
+html.embed .dashboard-shell .roster-row{border:1px solid #DCE8E7!important}
+html.embed #dashboard-root .roster-archive-button:not(:disabled){background:#fff!important;color:#A32436!important;border:1.5px solid #E3B7BC!important}
+html.embed .dashboard-shell .monthly-admin-stats button{background:#fff!important;border:0!important;box-shadow:none!important}

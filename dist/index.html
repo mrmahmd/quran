@@ -8,7 +8,7 @@
     <title>يسرناه | مدارس الأندلس الأهلية</title>
     <script>
       // ?embed=<section>: the new look (term2/) shows one section of this dashboard inside its own frame.
-      if (window.parent !== window && new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
+      if (window.parent !== window && new URLSearchParams(location.search).has('embed')) { document.documentElement.classList.add('embed'); document.documentElement.dataset.embed = new URLSearchParams(location.search).get('embed'); }
       // A saved session opens the dashboard: show a short loading screen instead of the login form.
       // app.js removes the class when the session is restored or found invalid; 15s is a safety net.
       try {
@@ -53,7 +53,7 @@
     <link rel="stylesheet" href="assets/khairkom-admin.css?v=2" />
     <link rel="stylesheet" href="assets/khairkom-levels.css?v=1" />
     <link rel="stylesheet" href="assets/monthly-editor.css?v=2" />
-    <link rel="stylesheet" href="term2/embed.css?v=1" />
+    <link rel="stylesheet" href="term2/embed.css?v=2" />
   </head>
   <body>
     <div id="restore-splash" role="status" aria-live="polite"><img src="assets/yassarnahu-1448.png" alt="" /><p>جارٍ فتح لوحتك…</p></div>
