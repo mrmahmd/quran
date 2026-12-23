@@ -13,8 +13,9 @@ import { monthHistoryOnly } from '../assets/class-change.mjs';
 import { LEVELS, levelLabel } from '../assets/student-levels-model.mjs';
 import { rememberLook, rememberedLook } from '../assets/look-choice.mjs?v=3';
 import { AYAT, ICONS } from './ui-data.mjs';
-import { createAdminWeek, WEEK_TABS } from './admin-week.mjs?v=1';
-import { createAdminPeriod, PERIOD_TABS } from './admin-period.mjs?v=1';
+import { createAdminWeek, WEEK_TABS } from './admin-week.mjs?v=2';
+import { createAdminRing } from './admin-ring.mjs?v=1';
+import { createAdminPeriod, PERIOD_TABS } from './admin-period.mjs?v=2';
 
 window.__riwaqReady = true; // index.html offers the current look when this file never runs
 const $ = query => document.querySelector(query);
@@ -34,7 +35,7 @@ const WEEK_NAMES = ['', 'الأول', 'الثاني', 'الثالث', 'الرا�
 const FIELD_NAMES = { ...Object.fromEntries(SCORE_FIELDS.map(f => [f.key, f.label])), bonus_memorization: 'تميّز الحفظ', bonus_revision: 'تميّز المراجعة' };
 const RATING = ['', 'لم يعجبه', 'مقبول', 'أعجبه'];
 const REASONS = [['other_ring', 'ينتقل إلى حلقة أخرى'], ['left_school', 'ترك المدرسة'], ['mistake', 'أُضيف بالخطأ'], ['other', 'سبب آخر']];
-const NAV = { teacher: [['week', 'هذا الأسبوع', 'cal'], ['studs', 'طلابي', 'users'], ['month', 'تقرير الفترة', 'book'], ['all', 'كل الأقسام', 'grid']], admin: [['today', 'نظرة عامة', 'cal'], ['rings', 'الحلقات', 'users'], ['reps', 'التقارير', 'chart'], ['set', 'الإعدادات', 'gear'], ['all', 'كل الأقسام', 'grid']] };
+const NAV = { teacher: [['week', 'هذا الأسبوع', 'cal'], ['studs', 'طلابي', 'users'], ['month', 'تقرير الفترة', 'book'], ['all', 'كل الأقسام', 'grid']], admin: [['today', 'نظرة عامة', 'cal'], ['rings', 'الحلقات', 'users'], ['set', 'الإعدادات', 'gear'], ['all', 'كل الأقسام', 'grid']] };
 // Sections written once for the platform and shown here inside the new look: [id, title, line, icon, tone, who].
 const SECTIONS = {
   teacher: [
@@ -59,7 +60,7 @@ let api, me = null, term = null, weeks = [], week = '', states = [], months = []
 let view = '', sub = '', cur = null, pickedStudent = '', busy = false, ticket = 0, quiet = false, undo = null, toastTimer;
 let data = null, sync = null, monthly = null, starts = new Map(), changes = [], exceptions = [], period = null, level = null, requests = [], look = { audience: 'none', teachers: [] };
 let control = null, setTab = 'open';
-let school = [], ringId = '', filter = 'all', report = 0, moveFrom = '', movers = [], rating = 0;
+let school = [], lateOnly = false, moveFrom = '', movers = [], rating = 0;
 
 const errorText = error => isNetworkError(error) ? 'تعذر الاتصال بالإنترنت. تأكد من الشبكة ثم أعد المحاولة.'
   : /[\u0600-\u06ff]/.test(error?.message || '') ? error.message : 'حدث خطأ غير متوقع. أعد المحاولة بعد قليل.';
@@ -155,7 +156,7 @@ function monthPage() {
 
 // ---------- الإدارة ----------
 const TONE = [['#17866A', '#fff'], ['#F08468', '#2A0B04'], ['#5B56A6', '#fff'], ['#3DB8C8', '#04242D']];
-const REPORTS = [['التقييم الأسبوعي', 'check'], ['فارس الأسبوع', 'star'], ['تقرير الفترة', 'book']];
+const REPORTS = [['التقييم الأسبوعي', 'check', 'reports'], ['فارس الأسبوع', 'star', 'champions'], ['تقرير الفترة', 'book', 'monthlyProgress']];
 const pct = (n, of) => of ? Math.round(n * 100 / of) : 0;
 const per = n => `${ar(n)}٪`;
 const meter = n => `<i class="mt" style="--v:${n}%"></i>`;
@@ -170,48 +171,13 @@ const fitSquare = n => `max(${[6, 7, 8, 9, 10, 11, 12].map(q => { const r = Math
 function todayPage() {
   const late = school.filter(r => !r.approved), ok = school.length - late.length, wait = requests.filter(q => q.status === 'pending'), ringOf = u => school.find(r => r.username === u);
   const what = q => `${{ add: 'إضافة', archive: q.reason === 'other_ring' ? 'نقل' : 'حذف', restore: 'استعادة' }[q.kind]} ${esc(q.student_name)}`;
-  const shown = wait.slice(0, 3), knights = school.filter(r => r.knight).length, months = school.filter(r => r.monthTotal && r.monthDone === r.monthTotal).length;
+  const only = lateOnly && late.length > 0, shown = wait.slice(0, 3), knights = school.filter(r => r.knight).length, months = school.filter(r => r.monthTotal && r.monthDone === r.monthTotal).length;
   // The same measure as the current look: an approved evaluation and a chosen knight for every ring.
   const tasks = ok + knights, week100 = pct(tasks, school.length * 2);
-  return `<div class="sc adm ov">${door('door', `<h1>${late.length || wait.length ? 'يحتاج تدخلك' : 'لا شيء ينتظرك'}</h1><div>${late.length ? `<div class="row"><div><b>${rings(late.length)} لم تعتمد</b><small>${late.slice(0, 8).map(r => esc(r.ring)).join('، ')}${late.length > 8 ? '…' : ''}</small></div></div>` : ''}${shown.map(q => `<div class="row"><div><b>${what(q)}</b><small>حلقة ${esc(ringOf(q.teacher_username)?.ring)}، ${esc(ringOf(q.teacher_username)?.name)}</small></div><div class="act"><button class="btn s" data-a="accept" data-v="${q.id}" aria-label="قبول ${what(q)}" ${busy ? 'disabled' : ''}>قبول</button><button class="btn s x" data-a="reject" data-v="${q.id}" aria-label="رفض ${what(q)}" ${busy ? 'disabled' : ''}>رفض</button></div></div>`).join('')}${wait.length > 3 ? `<div class="row"><div><small>و${cnt(wait.length - 3, 'طلب آخر', 'طلبان آخران', 'طلبات أخرى', 'طلبًا آخر')} بعدها</small></div></div>` : ''}</div><button class="btn x" data-a="section" data-v="reports">${i('file')}تقارير الأسبوع PDF</button>`, late.length ? go('اعرض الحلقات المتأخرة', 'late') : done('اعتمدت كل الحلقات'))}
+  return `<div class="sc adm ov">${door('door', `<h1>${late.length || wait.length ? 'يحتاج تدخلك' : 'لا شيء ينتظرك'}</h1><div>${late.length ? `<div class="row"><div><b>${rings(late.length)} لم تعتمد</b><small>${late.slice(0, 8).map(r => esc(r.ring)).join('، ')}${late.length > 8 ? '…' : ''}</small></div></div>` : ''}${shown.map(q => `<div class="row"><div><b>${what(q)}</b><small>حلقة ${esc(ringOf(q.teacher_username)?.ring)}، ${esc(ringOf(q.teacher_username)?.name)}</small></div><div class="act"><button class="btn s" data-a="accept" data-v="${q.id}" aria-label="قبول ${what(q)}" ${busy ? 'disabled' : ''}>قبول</button><button class="btn s x" data-a="reject" data-v="${q.id}" aria-label="رفض ${what(q)}" ${busy ? 'disabled' : ''}>رفض</button></div></div>`).join('')}${wait.length > 3 ? `<div class="row"><div><small>و${cnt(wait.length - 3, 'طلب آخر', 'طلبان آخران', 'طلبات أخرى', 'طلبًا آخر')} بعدها</small></div></div>` : ''}</div><button class="btn x" data-a="section" data-v="reports">${i('file')}تقارير الأسبوع PDF</button>`, late.length ? go(only ? 'اعرض كل الحلقات' : 'اعرض الحلقات المتأخرة', 'late', '', pressed(only)) : done('اعتمدت كل الحلقات'))}
   <div class="side">${head(weekSelect(), !school.length ? 'لا توجد حلقات بعد' : !late.length ? 'اعتمدت كل الحلقات' : ok ? `${rings(ok)} اعتمدت، و${rings(late.length)} تنتظر` : 'لم تعتمد أي حلقة بعد', school.length ? `<div class="score"><b>${per(week100)}</b><div><span>إنجاز الأسبوع</span>${meter(week100)}<small>${ar(tasks)} من ${ar(school.length * 2)}، التقييم والفارس</small></div></div>` : '')}
-  <div class="bases three">${[ok, knights, months].map((n, x) => `<button data-a="rep" data-v="${x}" style="--c:${TONE[x][0]};--bt:${TONE[x][1]}"><span>${i(REPORTS[x][1])}${REPORTS[x][0]}</span><b>${per(pct(n, school.length))}</b> <small>${ar(n)} من ${ar(school.length)} حلقة</small>${meter(pct(n, school.length))}</button>`).join('')}</div>
-  <div class="fit" style="--s:${fitSquare(school.length)}"><div class="wall sqs">${school.map(r => ringCard(r)).join('')}</div></div></div></div>`;
-}
-const FILTERS = { all: ['الكل', () => true], ok: ['اعتمدت', r => r.approved], go: ['بدأت', r => !r.approved && r.done > 0], no: ['لم تبدأ', r => !r.approved && !r.done] };
-const LATE = r => !r.approved;
-function ringsPage() {
-  const list = school.filter(filter === 'late' ? LATE : FILTERS[filter][1]), r = list.find(x => x.username === ringId) || list[0] || school[0], seen = look.teachers.find(t => t.teacher_username === r?.username);
-  if (!r) return `<div class="full">${head('الحلقات', 'لا توجد حلقات بعد')}</div>`;
-  return `<div class="sc adm">${door('zayed', `<h1>حلقة ${esc(r.ring)}</h1><p>${esc(r.name)}</p><dl><div><dt>تم تقييمهم</dt><dd>${ar(r.done)} من ${ar(r.size)}</dd></div><div><dt>المتوسط</dt><dd>${r.average == null ? 'لا يوجد بعد' : `${ar(r.average.toFixed(1))} من ١٢`}</dd></div><div><dt>الفارس</dt><dd>${esc(r.knight || 'لم يُختر')}</dd></div><div><dt>${monthlyLabel(term, month)}</dt><dd>${ar(r.monthDone)} من ${ar(r.monthTotal)}</dd></div><div><dt>الشكل الذي يستخدمه</dt><dd>${seen?.look === 'new' ? 'الجديد' : 'الحالي'}</dd></div></dl>`, go('اعرض طلابها', 'roster', r.username))}
-  <div class="side">${head(weekSelect(), filter === 'all' ? rings(school.length) : list.length ? `${rings(list.length)} ${filter === 'late' ? 'لم تعتمد' : ''}` : 'لا توجد حلقات', `<div class="seg" role="group" aria-label="تصفية الحلقات">${Object.entries(FILTERS).map(([k, v]) => `<button data-a="filter" data-v="${k}" ${pressed(filter === k)}>${v[0]}</button>`).join('')}</div>`)}<div class="wall sqs">${list.map(x => ringCard(x, x.username === r.username)).join('')}</div></div></div>`;
-}
-function reportsPage() {
-  const c = TONE[report], sum = k => school.reduce((n, r) => n + r[k], 0), of = r => report === 0 ? [r.done, r.size] : report === 1 ? [r.knight ? 1 : 0, 1] : [r.monthDone, r.monthTotal];
-  const total = report === 0 ? `${ar(sum('done'))} من ${students(sum('size'))}` : report === 1 ? cnt(school.filter(r => r.knight).length, 'فارس واحد', 'فارسان', 'فرسان', 'فارسًا') : `${ar(sum('monthDone'))} من ${students(sum('monthTotal'))}`;
-  return `<div class="sc">${door('columns', `<h1>اختر التقرير</h1><div class="pick" role="group" aria-label="نوع التقرير">${REPORTS.map((x, k) => `<button data-a="rep" data-v="${k}" style="--c:${TONE[k][0]};--bt:${TONE[k][1]}" ${pressed(report === k)}>${x[0]}</button>`).join('')}</div><button class="btn x" data-a="go" data-v="all">خيركم والمستويات والتقارير التفصيلية</button>`, go('حمّل التقرير PDF', 'ringsPdf'), { style: `--b:${c[0]};--bt:${c[1]}` })}
-  <div class="side">${head(report === 2 ? monthSelect() : weekSelect(), REPORTS[report][0], `<h2>${total}</h2>`)}<div class="rep" tabindex="0" aria-label="جدول التقرير"><table style="--c:${c[0]}"><thead><tr><th>الحلقة</th><th>المعلم</th>${report === 1 ? '<th>الفارس</th>' : `<th style="width:38%">الإنجاز</th><th>العدد</th>${report === 0 ? '<th>المتوسط</th>' : ''}`}</tr></thead><tbody>${school.map(r => { const [a, b] = of(r); return `<tr><td><b>${esc(r.ring)}</b></td><td>${esc(r.name)}</td>${report === 1 ? `<td>${esc(r.knight || 'لم يُختر بعد')}</td>` : `<td><i style="--v:${b ? a / b * 100 : 0}%"></i></td><td>${ar(a)} من ${ar(b)}</td>${report === 0 ? `<td>${r.average == null ? '–' : ar(r.average.toFixed(1))}</td>` : ''}`}</tr>`; }).join('')}</tbody></table></div></div></div>`;
-}
-// The table on the screen as an A4 file, in the look of all the platform's reports.
-async function ringsPdf() {
-  if (busy) return;
-  busy = true;
-  const button = $('[data-a=ringsPdf]'), text = button.textContent;
-  button.disabled = true; button.textContent = 'جارٍ تجهيز الملف…';
-  try {
-    const { downloadSheets, escapeHtml, layoutReport, reportArticle, reportCell: cell, reportChip, reportMeter, reportTable } = await import('../assets/report-sheet.mjs?v=1');
-    const sum = k => school.reduce((n, r) => n + r[k], 0), row = (r, k, rest) => `<tr>${cell(k + 1, 'rs-no')}${cell(r.ring)}<th scope="row">${escapeHtml(r.name)}</th>${rest}</tr>`;
-    const share = (a, b) => reportMeter(pct(a, b)) + cell(`${a} من ${b}`);
-    const first = [['م', 6], ['الحلقة', 14], ['المعلم', 32, 'start']], meta = [term.name, report === 2 ? monthlyLabel(term, month) : weekTitle(week)];
-    const knights = school.filter(r => r.knight).length, common = { meta, onePage: true };
-    const article = report === 1
-      ? { tone: 'gold', kicker: 'نحتفي بالاجتهاد والتحسن', title: 'فرسان الأسبوع في حلقاتنا', stats: [[knights, 'حلقات اختارت فارسها', 'gold'], [school.length - knights, 'حلقات لم تختر بعد', 'coral']], body: reportTable([...first, ['فارس الأسبوع', 48, 'start']], school.map((r, k) => row(r, k, `<td class="rs-start">${r.knight ? `<b class="rs-big">${escapeHtml(r.knight)}</b>` : reportChip('لم يُختر بعد', 'coral')}</td>`))) }
-      : report === 0
-        ? { tone: 'green', kicker: 'متابعة الأسبوع', title: 'التقييم الأسبوعي للحلقات', stats: [[`${pct(sum('done'), sum('size'))}%`, 'نسبة الإنجاز', 'green'], [sum('done'), 'طلاب تم تقييمهم', 'blue'], [sum('size') - sum('done'), 'طلاب لم يُقيَّموا بعد', 'coral']], body: reportTable([...first, ['الإنجاز', 22], ['العدد', 13], ['المتوسط من 12', 13]], school.map((r, k) => row(r, k, share(r.done, r.size) + cell(r.average == null ? '—' : r.average.toFixed(1), 'rs-big')))) }
-        : { tone: 'purple', kicker: 'تقارير الفترة', title: 'إنجاز الحلقات في الفترة', stats: [[`${pct(sum('monthDone'), sum('monthTotal'))}%`, 'نسبة الإنجاز', 'purple'], [sum('monthDone'), 'طلاب اكتملت بياناتهم', 'green'], [sum('monthTotal') - sum('monthDone'), 'طلاب لم تكتمل بياناتهم', 'coral']], body: reportTable([...first, ['الإنجاز', 28], ['العدد', 20]], school.map((r, k) => row(r, k, share(r.monthDone, r.monthTotal)))) };
-    await downloadSheets(await layoutReport(reportArticle({ ...common, ...article })));
-  } catch { toast('تعذر تجهيز الملف. تحقق من الاتصال وحاول مرة أخرى'); }
-  finally { busy = false; button.disabled = false; button.textContent = text; }
+  <div class="bases three">${[ok, knights, months].map((n, x) => `<button data-a="section" data-v="${REPORTS[x][2]}" style="--c:${TONE[x][0]};--bt:${TONE[x][1]}"><span>${i(REPORTS[x][1])}${REPORTS[x][0]}</span><b>${per(pct(n, school.length))}</b> <small>${ar(n)} من ${ar(school.length)} حلقة</small>${meter(pct(n, school.length))}</button>`).join('')}</div>
+  <div class="fit" style="--s:${fitSquare(school.length)}"><div class="wall sqs">${(only ? late : school).map(r => ringCard(r)).join('')}</div></div></div></div>`;
 }
 const parentSees = value => monthStates.find(row => row.month_start === value)?.parent_visible === true;
 const teachersN = n => cnt(n, 'معلم واحد', 'معلمان', 'معلمين', 'معلمًا');
@@ -252,6 +218,16 @@ const pd = () => adminPeriod ||= createAdminPeriod({
     failed: error => { if (!expired(error)) return false; signedOut(); return true; } },
 });
 let adminPeriod = null;
+// One ring's file: its students, week, period and levels together.
+const onRing = () => me?.role === 'admin' && view === 'rings';
+const rg = () => adminRing ||= createAdminRing({
+  api, state: () => ({ term, week, month, school }),
+  ui: { ar, esc, i, pct, per, meter, head, pressed, students, weekSelect, monthSelect, monthName: value => monthlyLabel(term, value), errorText, render,
+    failed: error => { if (!expired(error)) return false; signedOut(); return true; },
+    openTeacher: () => can.accounts ? actFor : null,
+    openIn: (v, username) => { if (v === 'evaluation') wk().setRing(username); else pd().pickRing(username); ACTIONS.section(v); } },
+});
+let adminRing = null;
 const onWeek = () => me?.role === 'admin' && view === 'section' && section in WEEK_TABS;
 const wk = () => adminWeek ||= createAdminWeek({
   api, state: () => ({ term, week, school, section, isOpen }),
@@ -305,7 +281,7 @@ addEventListener('message', event => {
   if (event.data?.yassarnahu === 'missing' && event.data.section && event.data.section !== section) return showDeck();
   if (event.data?.yassarnahu === 'missing') { toast('هذا القسم غير متاح لحسابك'); ACTIONS.go('all'); }
 });
-const PAGES = { all: allPage, section: sectionPage, week: weekPage, studs: studentsPage, month: monthPage, today: todayPage, rings: ringsPage, reps: reportsPage, set: settingsPage };
+const PAGES = { all: allPage, section: sectionPage, week: weekPage, studs: studentsPage, month: monthPage, today: todayPage, rings: () => rg().page(), set: settingsPage };
 
 // ---------- الدخول والاختيار ----------
 function login(message = '') {
@@ -334,6 +310,7 @@ function render() {
   if (before.view === view && before.sub === sub && scrollY !== pageAt) scrollTo(0, pageAt);
   if (onWeek()) wk().mounted(); else adminWeek?.left();
   if (onPeriod()) pd().mounted(); else adminPeriod?.left();
+  if (onRing()) rg().mounted(); else adminRing?.left();
   showDeck(); if (view === 'all') setTimeout(warm, 60);
   // «ارجع» buttons and finished steps reuse the page they came from instead of adding another.
   pages.track({ up: goingUp || before.sub && !sub && before.view === view }); goingUp = false; before = { view, sub };
@@ -350,6 +327,7 @@ const pages = createPageHistory({
 async function visitPage(target) {
   if (switching || busy) return false;
   if (!me || !view) return 'skip'; // sign-in and choice pages: nothing of the platform is behind them
+  if (target.who === who(me) && !PAGES[target.view]) return 'skip'; // a page that no longer exists
   if (view === 'section' && !await mayLeave()) return false;
   if (target.who !== who(me)) {
     const toAdmin = target.who === 'admin';
@@ -442,10 +420,10 @@ async function refresh() {
     const next = me.role === 'teacher' ? await loadTeacher() : await loadSchool();
     if (turn !== ticket || at !== [week, month].join() || busy) return;
     states = nextStates; monthStates = nextMonths;
-    if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); adminWeek?.refresh(); adminPeriod?.refresh(); }
+    if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); adminWeek?.refresh(); adminPeriod?.refresh(); adminRing?.refresh(); }
   } catch (error) { if (expired(error)) signedOut(); }
 }
-function reset() { dropDeck(); adminWeek?.reset(); adminPeriod?.reset(); sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
+function reset() { dropDeck(); adminWeek?.reset(); adminPeriod?.reset(); adminRing?.reset(); lateOnly = false; sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
 function signedOut() { if (!me || switching) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
 async function guarded(work) {
   if (busy) return false; busy = true; render(); let ok = false;
@@ -560,9 +538,7 @@ const ACTIONS = {
     await guarded(async () => { await api.requestRosterStatus(v, false, answer.reason, answer.note.trim()); requests = await api.rosterRequests(); toast('وصل الطلب إلى الإدارة'); });
   },
   // الإدارة
-  ring(v) { ringId = v; if (view === 'rings') return render(); filter = 'all'; open('rings'); }, filter(v) { filter = v; render(); }, late() { filter = 'late'; ringId = ''; open('rings'); },
-  rep(v) { report = +v; if (view === 'reps') render(); else open('reps'); }, ringsPdf,
-  async roster(v) { const r = school.find(x => x.username === v); try { const list = await api.ringStudents(v); await ask(`<h2>طلاب حلقة ${esc(r.ring)}</h2><div class="cf">${list.map((s, k) => `<div>${ar(k + 1)}. ${esc(s.full_name)}</div>`).join('') || 'لا طلاب في هذه الحلقة'}</div><div class="act"><button class="btn x" value="no">إغلاق</button></div>`); } catch (error) { toast(errorText(error)); } },
+  ring(v) { rg().pick(v); if (view !== 'rings') open('rings'); }, late() { lateOnly = !lateOnly; render(); },
   accept(v) { return decide(v, true); }, reject(v) { return decide(v, false); },
   setTab(v) { setTab = v; render(); },
   async weekOpen(v) {
@@ -580,7 +556,7 @@ const ACTIONS = {
     if (!await confirm(to ? `إظهار ${name} لأولياء الأمور؟` : `إخفاء ${name} عن أولياء الأمور؟`, to ? `تظهر ${name} في صفحة «تقرير ابني» لكل أولياء الأمور.${unfinished(v)}` : 'لن تظهر في صفحة «تقرير ابني» حتى تعيد إظهارها. البيانات المحفوظة لا تتغير.', to ? 'أظهرها' : 'أخفها')) return;
     await guarded(async () => { await api.setMonthParentVisible(term.id, v, to); monthStates = await api.monthStates(term.id); toast(to ? `ظهرت ${name} لأولياء الأمور` : `أُخفيت ${name} عن أولياء الأمور`); });
   },
-  async periodRep(v) { report = 2; if (await guarded(async () => { month = v; takeSchool(await loadSchool()); })) open('reps'); },
+  async periodRep(v) { if (await guarded(async () => { month = v; takeSchool(await loadSchool()); })) ACTIONS.section('monthlyProgress'); },
   async audience(v) {
     if (v === look.audience) return;
     if (v === 'none' && !await confirm('إغلاق تجربة الشكل الجديد؟', 'يدخل كل المعلمين إلى الشكل الحالي، ولا يتأثر أي شيء حفظوه.', 'أغلق التجربة')) return;
@@ -597,7 +573,8 @@ const ACTIONS = {
 };
 for (const name of ['wkFocus', 'wkShow', 'wkSort', 'wkRing', 'wkRetry', 'wkPdf', 'wkAct', 'wkReopen']) ACTIONS[name] = (...args) => wk().actions[name](...args);
 for (const name of ['pdFocus', 'pdShow', 'pdSort', 'pdRing', 'pdRetry', 'pdPdf', 'pdEdit', 'pdReview', 'pdJuz', 'pdWhats', 'pdLevelView', 'pdLevelRing', 'pdLevelNew', 'pdLevelEdit', 'pdLevelOpen']) ACTIONS[name] = (...args) => pd().actions[name](...args);
-setInterval(() => { if ((onWeek() || onPeriod()) && document.visibilityState === 'visible' && !busy && !document.querySelector('dialog[open]') && !document.activeElement?.matches('select')) { adminWeek?.refresh(); adminPeriod?.refresh(); } }, 60000);
+for (const name of ['rgPick', 'rgSort', 'rgRetry', 'rgAct', 'rgScores', 'rgReport', 'rgLevels']) ACTIONS[name] = (...args) => rg().actions[name](...args);
+setInterval(() => { if ((onWeek() || onPeriod() || onRing()) && document.visibilityState === 'visible' && !busy && !document.querySelector('dialog[open]') && !document.activeElement?.matches('select')) { adminWeek?.refresh(); adminPeriod?.refresh(); adminRing?.refresh(); } }, 60000);
 addEventListener('beforeunload', event => { if (adminWeek?.unsaved()) event.preventDefault(); });
 document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if (view === 'section' && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin', 'exitActing'].includes(b.dataset.a)) mayLeave(b.dataset.a).then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
 document.addEventListener('change', async event => {
@@ -606,6 +583,7 @@ document.addEventListener('change', async event => {
     if (id === 'week') { if (me.role === 'teacher') { openWeek(value); render(); } else { week = value; await load(); } }
     else if (id === 'month') { month = value; pickedStudent = ''; adminPeriod?.monthPicked(); await load(); }
     else if (onPeriod() && pd().change(id, value)) return;
+    else if (id === 'rgring') rg().pick(value);
     else if (id === 'wkring') wk().pickRing(value);
     else if (id === 'moveFrom') { moveFrom = value; await loadMovers(); render(); }
   } catch (error) { if (expired(error)) signedOut(); else wait(errorText(error), true); }

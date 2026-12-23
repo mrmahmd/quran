@@ -24,6 +24,14 @@ export function scoreRows({ context, changes, username, week, weeks, sort = 'nam
   return { review, rows, insights, rated: marks.size, knight: context.students.find(s => s.id === review?.knight_student_id) || null };
 }
 
+// How many students each ring rated and its average, as an A4 report.
+function averageReport({ escapeHtml, reportArticle, reportCell: cell, reportMeter, reportTable }, { school, term, week }) {
+  const sum = k => school.reduce((n, r) => n + r[k], 0), share = (a, b) => b ? Math.round(a * 100 / b) : 0;
+  return reportArticle({ tone: 'green', kicker: 'متابعة الأسبوع', title: 'متوسط الحلقات في الأسبوع', meta: [term.name, `الأسبوع ${weekNumber(term, termWeeks(term).indexOf(week))}`], onePage: true,
+    stats: [[`${share(sum('done'), sum('size'))}%`, 'نسبة الإنجاز', 'green'], [sum('done'), 'طلاب تم تقييمهم', 'blue'], [sum('size') - sum('done'), 'طلاب لم يُقيَّموا بعد', 'coral']],
+    body: reportTable([['م', 6], ['الحلقة', 14], ['المعلم', 32, 'start'], ['الإنجاز', 22], ['العدد', 13], ['المتوسط من 12', 13]], school.map((r, k) => `<tr>${cell(k + 1, 'rs-no')}${cell(r.ring)}<th scope="row">${escapeHtml(r.name)}</th>${reportMeter(share(r.done, r.size))}${cell(`${r.done} من ${r.size}`)}${cell(r.average == null ? '—' : r.average.toFixed(1), 'rs-big')}</tr>`)) });
+}
+
 export function createAdminWeek({ api, state, ui }) {
   const { ar, esc, i, pct, per, meter, head, pressed, students, teachersN, weekSelect, confirm, toast, errorText, failed, render, guarded, reloadSchool, openTeacher } = ui;
   let focus = 'weekly', show = 'all', sort = 'name', ring = '', making = '', waiting = 0, turn = 0;
@@ -33,7 +41,7 @@ export function createAdminWeek({ api, state, ui }) {
   const key = () => { const { term, week } = state(); return tab() === 'evaluation' ? `s|${term.id}|${ringNow()}` : `p|${term.id}|${week}`; };
   const ringNow = () => ring || state().school[0]?.username || '';
   const number = () => { const { term, week } = state(); return weekNumber(term, termWeeks(term).indexOf(week)); };
-  const decimal = value => value == null ? '–' : ar(Number.isInteger(value) ? value : value.toFixed(1));
+  const decimal = value => value == null ? '–' : ar(value.toFixed(1).replace(/\.0$/, ''));
   const summary = data => summarizeTeacherProgress(data.teachers, data.reviews, data.champions, data.nominations.rows, state().week, number());
   const loadingBox = () => problem ? `<div class="wkno"><p>${esc(problem)}</p><button class="btn" data-a="wkRetry">أعد المحاولة</button></div>` : '<div class="wkno"><p role="status">جارٍ التحميل…</p></div>';
   const pdf = (id, text, extra = '') => `<button class="btn ${extra}" data-a="wkPdf" data-v="${id}" ${making ? 'disabled' : ''}>${making === id ? 'جارٍ تجهيز الملف…' : text}</button>`;
@@ -47,11 +55,12 @@ export function createAdminWeek({ api, state, ui }) {
     if (!cards.some(c => c[0] === focus)) focus = 'weekly';
     const done = row => focus === 'weekly' ? row.weeklyComplete : row[focus], left = p.rows.filter(r => !done(r)).length;
     const list = p.rows.filter(row => show === 'all' || (show === 'done') === !!done(row));
+    const more = new Map(state().school.map(r => [r.username, r]));
     const mark = (yes, text, none) => `<td><span class="ck ${yes ? 'y' : ''}">${yes ? i('check') + text : none}</span></td>`;
     return `<div class="bases wkc4" style="--k:${cards.length}">${cards.map(([id, title, icon, tone]) => `<button class="t-${tone}" data-a="wkFocus" data-v="${id}" ${pressed(focus === id)}><span>${i(icon)}${title}</span><b>${per(p.percent[id])}</b> <small>${ar(p.completed[id])} من ${ar(p.total)}</small>${meter(p.percent[id])}</button>`).join('')}</div>
     <div class="wkbar"><div class="seg" role="group" aria-label="من يظهر في الجدول">${[['all', `الكل ${ar(p.total)}`], ['left', `بقي ${ar(left)}`], ['done', `أنجز ${ar(p.total - left)}`]].map(([v, t]) => `<button data-a="wkShow" data-v="${v}" ${pressed(show === v)}>${t}</button>`).join('')}</div>
-      <div class="act">${pdf('progress', 'إنجاز المعلمين PDF')}${pdf('weekly', 'درجات كل الحلقات PDF')}<button class="btn l" data-a="weekOpen" data-v="${state().week}">${i('lock')}${open ? 'أغلق الأسبوع' : 'افتح الأسبوع'}</button></div></div>
-    <div class="rep wkt" tabindex="0" aria-label="إنجاز المعلمين"><table><thead><tr><th>الحلقة</th><th>المعلم</th><th>التقييم</th><th>الفارس</th>${p.khairkomRequired ? '<th>خيركم</th>' : ''}<th></th></tr></thead><tbody>${list.map(r => `<tr><td><b>${esc(r.ring_name || r.class_name)}</b></td><td>${esc(r.full_name)}${classBefore(r.username)}</td>${mark(r.evaluation, 'اعتُمد', 'لم يُعتمد')}${mark(r.champion, 'اختير', 'لم يُختر')}${p.khairkomRequired ? mark(r.khairkom, `${ar(r.nominations)} مرشح`, 'لم يُرشّح') : ''}<td class="e"><button class="btn x s" data-a="wkRing" data-v="${esc(r.username)}" aria-label="درجات طلاب ${esc(r.full_name)}">درجات طلابه</button></td></tr>`).join('') || `<tr><td class="none" colspan="6">${show === 'done' ? 'لم ينجز أحد بعد' : 'لم يبقَ أحد، أنجز الجميع'}</td></tr>`}</tbody></table></div>`;
+      <div class="act">${pdf('progress', 'إنجاز المعلمين PDF')}${pdf('average', 'متوسط الحلقات PDF')}${pdf('weekly', 'درجات كل الحلقات PDF')}<button class="btn l" data-a="weekOpen" data-v="${state().week}">${i('lock')}${open ? 'أغلق الأسبوع' : 'افتح الأسبوع'}</button></div></div>
+    <div class="rep wkt" tabindex="0" aria-label="إنجاز المعلمين"><table><thead><tr><th>الحلقة</th><th>المعلم</th><th>من قُيّموا</th><th>المتوسط</th><th>التقييم</th><th>الفارس</th>${p.khairkomRequired ? '<th>خيركم</th>' : ''}<th></th></tr></thead><tbody>${list.map(r => `<tr><td><b>${esc(r.ring_name || r.class_name)}</b></td><td>${esc(r.full_name)}${classBefore(r.username)}</td><td>${ar(more.get(r.username)?.done ?? 0)} من ${ar(more.get(r.username)?.size ?? 0)}</td><td>${decimal(more.get(r.username)?.average)}</td>${mark(r.evaluation, 'اعتُمد', 'لم يُعتمد')}${mark(r.champion, 'اختير', 'لم يُختر')}${p.khairkomRequired ? mark(r.khairkom, `${ar(r.nominations)} مرشح`, 'لم يُرشّح') : ''}<td class="e"><button class="btn x s" data-a="wkRing" data-v="${esc(r.username)}" aria-label="درجات طلاب ${esc(r.full_name)}">درجات طلابه</button></td></tr>`).join('') || `<tr><td class="none" colspan="8">${show === 'done' ? 'لم ينجز أحد بعد' : 'لم يبقَ أحد، أنجز الجميع'}</td></tr>`}</tbody></table></div>`;
   }
 
   // ---------- الفرسان ----------
@@ -133,6 +142,7 @@ export function createAdminWeek({ api, state, ui }) {
       const [sheets, reports] = await Promise.all([import('../assets/report-sheet.mjs?v=1'), import('../assets/report-layout.mjs?v=sheets1')]);
       let markup;
       if (kind === 'progress') { const data = await api.teacherProgress(term.id, week); markup = reports.buildTeacherProgressReport({ ...common, progress: summarizeTeacherProgress(data.teachers, data.reviews, data.champions, data.nominations.rows, week, common.weekNumber) }); }
+      if (kind === 'average') markup = averageReport(sheets, state());
       if (kind === 'champions') markup = reports.buildChampionsReport({ ...common, champions: await api.champions(term.id, week) });
       if (kind === 'weekly') { const [teachers, overview, classChanges] = await Promise.all([api.teachers(), api.overview(term.id), api.classChanges()]); markup = reports.buildWeeklyReport({ ...common, teachers, overview, classChanges }); }
       if (kind === 'ring') { const [teachers, overview, classChanges] = await Promise.all([api.teachers(), api.context(username, term.id), api.classChanges()]); markup = reports.buildWeeklyReport({ ...common, teachers, overview, classChanges, teacherUsername: username }); }
@@ -145,6 +155,7 @@ export function createAdminWeek({ api, state, ui }) {
     page, mounted,
     left() { page.on = false; asked = ''; },
     refresh() { if (page.on && tab() !== 'nimrWeekly' && !making) load(true); },
+    setRing(value) { ring = value; },
     pickRing(value) { ring = value; asked = ''; render(); },
     unsaved: () => !!board?.hasUnsaved(),
     reset() { turn++; page.on = false; board = progress = scores = null; ring = asked = problem = making = ''; waiting = 0; focus = 'weekly'; show = 'all'; },

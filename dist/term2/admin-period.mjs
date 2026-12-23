@@ -37,6 +37,11 @@ export function schoolComparison({ school, teachers, weeks }) {
   }).filter(Boolean).sort((a, b) => (b.changes.memorization.rate ?? -99) - (a.changes.memorization.rate ?? -99));
 }
 
+// The level period shown first: the open one of today, else the last that has begun.
+export function currentLevelPeriod(periods, now = new Date().toISOString().slice(0, 10)) {
+  return periods.find(p => p.is_open && p.starts_on <= now && p.ends_on >= now) || periods.filter(p => p.starts_on <= now).at(-1) || periods[0] || null;
+}
+
 export function createAdminPeriod({ api, state, ui }) {
   const { ar, esc, i, per, meter, head, pressed, students, teachersN, monthSelect, confirm, ask, buttons, toast, errorText, failed, render, day } = ui;
   let focus = 'all', show = 'all', sort = 'name', ring = '', mode = '', skip = false, levelId = '', levelRing = '', levelView = 'rings', making = '';
@@ -165,8 +170,8 @@ export function createAdminPeriod({ api, state, ui }) {
     const { term, month } = state(), [teachers, classChanges] = await Promise.all([api.teachers(), api.classChanges()]), base = { teachers, classChanges };
     if (overview()) { const [all, rosterExceptions] = await Promise.all([api.monthlyOverview(term.id, month), api.rosterExceptions()]); return { ...base, ...all, rosterExceptions }; }
     if (tab() === 'levels') {
-      const periods = await api.levelPeriods(term.id) || [], now = new Date().toISOString().slice(0, 10);
-      if (!periods.some(p => p.id === levelId)) levelId = (periods.find(p => p.is_open && p.starts_on <= now && p.ends_on >= now) || periods.filter(p => p.starts_on <= now).at(-1) || periods[0])?.id || '';
+      const periods = await api.levelPeriods(term.id) || [];
+      if (!periods.some(p => p.id === levelId)) levelId = currentLevelPeriod(periods)?.id || '';
       return { ...base, periods, levels: await api.levelsOverview([levelId, periods[periods.findIndex(p => p.id === levelId) - 1]?.id]) };
     }
     const { months } = scope(), own = ring;
@@ -262,6 +267,7 @@ export function createAdminPeriod({ api, state, ui }) {
     refresh() { if (on && !making && data?.key === key()) load(true); },
     reload() { if (on) load(true); },
     reset() { turn++; on = false; data = null; ring = mode = levelId = levelRing = asked = problem = making = ''; focus = show = 'all'; sort = 'name'; levelView = 'rings'; skip = false; phones = new Map(); },
+    pickRing(value) { ring = levelRing = value; levelId = ''; show = 'all'; problem = ''; },
     monthPicked() { mode = ''; },
     // Who has not finished the shown period, for the warning before it is closed or shown to the parents.
     progress(month) { const { term } = state(); return overview() && data?.key === key() && month === state().month ? summarizeMonthlyTeachers(data.teachers, { ...data, month, periodTwo: isPeriodTwo(term, month) }) : null; },

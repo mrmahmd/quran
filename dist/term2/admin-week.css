@@ -50,3 +50,9 @@
 .cf.pl{display:block;max-height:52vh;overflow:auto}.cf.pl>div{padding:8px 0;border-bottom:1px solid var(--ln)}.cf.pl small{display:block;color:var(--mut)}
 .pdp .top p{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:900px){.pdp .top p{margin-bottom:8px}.cm table{min-width:660px}:is(.cm,.rd) :is(td,th):first-child{position:sticky;inset-inline-start:0;background:#fff;min-width:120px}:is(.cm,.rd) thead th:first-child{z-index:2;background:var(--pu)}.pdt .sh{min-width:110px}.wktabs button{padding-inline:8px}}
+/* ملف الحلقة (admin-ring.mjs) */
+.rgf .top p{display:flex;gap:8px;flex-wrap:wrap}.rgf .top .rgp{grid-template-columns:44px 270px 44px;align-items:center}.rgf .top .rgp .btn{height:44px;background:#fff}
+.rgc{--k:4}.rgc small{white-space:nowrap}.rgc .kc b{display:block;font-size:20px;line-height:1.5}
+.rgt td small{display:block;color:var(--mut);line-height:1.3}.rgt .t{font-size:19px;font-weight:700}.rgt .nil .t{font-size:14px;font-weight:600;color:#6B1D0C}.rgt .is-missing{color:#8A2E17}.rgt .is-absent,.rgt .is-none{color:var(--mut)}.rgt th:first-child{width:24%}.rgt .am{font-size:15px;line-height:1.4}
+.fw{list-style:none;margin:0;padding:0;display:grid;gap:7px}.fw li{background:#FDE5DF;border-radius:11px;padding:7px 12px;line-height:1.5}.fw small{display:block;color:#6B1D0C}
+@media(max-width:900px){.rgf .top .rgp{grid-template-columns:44px minmax(0,1fr) 44px;width:100%}.rgf .top p{margin-bottom:8px}.rgc small{white-space:normal}.rgt table{min-width:640px}.rgt :is(td,th):first-child{position:sticky;inset-inline-start:0;background:#fff;min-width:120px}.rgt th:first-child{z-index:2;background:var(--ink)}}
