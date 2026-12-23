@@ -49,7 +49,7 @@ export function createApi(createClient, config) {
       const optional = async query => { const { data, error } = await query; if (error) { if (error.code === 'PGRST202') return null; throw error; } return data; };
       if (role === 'admin') { const can = await optional(client.rpc('my_admin_capabilities')) || {}; return { accounts: can.act_as_teacher === true, support: can.support_inbox === true, control: can.student_control === true, ownRing: can.act_as_teacher === true && can.own_teacher || null }; }
       const [roster, khairkom, linked] = await Promise.all([optional(client.rpc('is_roster_manager')), optional(client.rpc('khairkom_permissions')), optional(client.rpc('has_linked_admin'))]);
-      return { roster: roster === true, khairkom: khairkom?.view === true, adminReturn: !!adminReturn(), adminLink: linked === true };
+      return { roster: roster === true, khairkom: khairkom?.view === true, khairkomEdit: khairkom?.edit_identity === true, khairkomAdd: khairkom?.add_nomination === true, adminReturn: !!adminReturn(), adminLink: linked === true };
     },
     // «حلقتي» (own-teacher-switch.sql): the administration's session waits on this device, as in assets/app.js.
     async openOwnRing() {
@@ -101,6 +101,17 @@ export function createApi(createClient, config) {
     monthStates: repo.monthStates, setMonthOpen: repo.setMonthOpen, setMonthParentVisible: repo.setMonthParentVisible, monthly: repo.monthly, saveMonthly: repo.saveMonthly, memorizationContinuations: repo.memorizationContinuations, classChanges: repo.classChanges, rosterExceptions: repo.rosterExceptions,
     levelPeriods: repo.levelPeriods, levelSheet: repo.levelSheet, saveStudentLevels: repo.saveStudentLevels,
     rosterRequests: repo.rosterRequests, requestRosterAdditions: repo.requestRosterAdditions, requestRosterStatus: repo.requestRosterStatus, decideRosterRequest: repo.decideRosterRequest, manageStudent: repo.manageStudent,
+    // The name alone: the student stays in the ring that holds them now.
+    async renameStudent(id, name) { const row = await value(client.from('students').select('teacher_username,active').eq('id', id).single()); return repo.manageStudent({ p_id: id, p_name: name, p_teacher: row.teacher_username, p_active: row.active }); },
+    khairkom: repo.khairkom, khairkomReport: repo.khairkomReport, khairkomRoundState: repo.khairkomRoundState, khairkomCandidates: repo.khairkomCandidates, addKhairkomNomination: repo.addKhairkomNomination, updateKhairkomNominee: repo.updateKhairkomNominee, saveKhairkom: repo.saveKhairkom,
+    setKhairkomSecondMonthOpen: repo.setKhairkomSecondMonthOpen, setKhairkomThirdRoundOpen: repo.setKhairkomThirdRoundOpen, setKhairkomFourthRoundOpen: repo.setKhairkomFourthRoundOpen, setKhairkomLevelsOpen: repo.setKhairkomLevelsOpen, saveKhairkomLevels: repo.saveKhairkomLevels, khairkomRoundFourStatus: repo.khairkomRoundFourStatus, khairkomCheckIdentity: repo.khairkomCheckIdentity, honors: repo.honors,
+    async khairkomLatestRound(term) { const rows = await value(client.from('khairkom_nomination_sets').select('period_no').eq('term_id', term).order('period_no', { ascending: false }).limit(1)); return rows[0]?.period_no || 0; },
+    // The saved honours of the whole school, with the students they name.
+    async honorsList(term) {
+      const honors = await pages(() => client.from('semester_honors').select('teacher_username,student_id,note').eq('term_id', term).order('teacher_username').order('student_id')), ids = honors.map(row => row.student_id), students = [];
+      for (let from = 0; from < ids.length; from += 100) students.push(...await value(client.from('students').select('id,full_name,source_class').in('id', ids.slice(from, from + 100))));
+      return { honors, students };
+    },
     ringStudents: teacher => pages(() => client.from('students').select('id,full_name').eq('teacher_username', teacher).eq('active', true).order('full_name').order('id')),
     // تجربة الشكل الجديد (new-look-trial.sql). قبل وجود الجدول: التجربة مغلقة.
     async lookAllowed() { const { data, error } = await client.rpc('new_look_allowed'); if (error) { if (error.code === 'PGRST202') return false; throw error; } return data === true; },

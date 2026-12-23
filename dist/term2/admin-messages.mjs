@@ -124,10 +124,15 @@ export function createAdminMessages({ api, state, ui }) {
       async msLink(v) {
         const row = current(), s = directory.find(x => x.id === v); if (!row || !s) return;
         const moves = row.current && row.current.id !== s.id ? ` الرقم مربوط الآن بـ ${esc(row.current.name)} وسيُنقل منه.` : '', other = s.linked ? ' ولهذا الطالب رقم آخر سيحل هذا الرقم مكانه.' : '';
-        if (!await confirm('ربط رقم الإقامة؟', `يُربط الرقم ${latin(row.iqama)} بالطالب ${esc(s.name)}${s.teacher ? ` (${esc(s.teacher)})` : ''}، ويظهر تقريره لولي الأمر فورًا.${moves}${other}`, 'اربط الرقم')) return;
-        picked[tab()] = row.id;
-        return save(async () => { await api.supportLinkStudent(row.id, s.id); directory = null; seek = null; }, 'رُبط الرقم، والتقرير متاح الآن لولي الأمر');
+        const answer = await ask(`<h2>ربط رقم الإقامة؟</h2><p>يُربط الرقم ${latin(row.iqama)} بالطالب ${esc(s.name)}${s.teacher ? ` (${esc(s.teacher)})` : ''}، ويظهر تقريره لولي الأمر فورًا.${moves}${other}</p><label style="margin-top:12px">اسم الطالب في السجل بعد الربط<input name="full_name" maxlength="150" value="${esc(row.student_name)}"></label><p class="hint">هذا هو الاسم الذي كتبه ولي الأمر، ويظهر بعد الربط في حلقته وتقاريره.${s.name === row.student_name ? '' : ` <button type="button" class="lk" data-a="msKeep" data-v="${esc(s.name)}">أبقِ الاسم الحالي</button>`}</p>${buttons('اربط الرقم')}`, { need: f => f.full_name.trim().length < 3 ? 'اكتب اسم الطالب كاملًا.' : '' });
+        if (!answer.value) return;
+        picked[tab()] = row.id; const name = answer.full_name.trim().replace(/\s+/g, ' '), renamed = name !== s.name;
+        return save(async () => {
+          await api.supportLinkStudent(row.id, s.id); directory = null; seek = null;
+          if (renamed) try { await api.renameStudent(s.id, name); } catch (error) { await load(true); throw new Error(`رُبط الرقم، لكن الاسم لم يتغيّر: ${errorText(error)}`); }
+        }, renamed ? 'رُبط الرقم وتغيّر الاسم، والتقرير متاح الآن لولي الأمر' : 'رُبط الرقم، والتقرير متاح الآن لولي الأمر');
       },
+      msKeep(v) { document.querySelector('#dlg [name=full_name]').value = v; },
       msStatus(v) { const row = current(); picked[tab()] = row.id; return save(() => api.supportSetStatus(row.id, v), v === 'done' ? 'أُغلق الطلب' : 'أُعيد فتح الطلب'); },
       async msDecide(v) {
         const row = current(), reply = (drafts.get(row.id) || '').trim(), block = row.category === 'khairkom_block';

@@ -110,6 +110,19 @@ export async function createTrialDatabase() {
     ['quran49', 'khairkom_block', blocked[0].id, 'الطالب لم يُختبر في الترشيح الأول، وأريد ترشيحه الآن', 'open', null, 3], ['quran52', 'evaluation', null, 'لا أستطيع اعتماد تقييم الأسبوع الماضي', 'open', null, 26],
     ['quran49', 'monthly', null, 'هل أكتب المراجعة للطالب الغائب؟', 'resolved', 'نعم، اختر «غائب» في التقرير.', 90]])
     await db.query(`insert into quran_private.platform_issues(teacher_username,actor_id,category,student_id,term_id,period_no,message,status,reply,created_at,resolved_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,now()-$10*interval '1 hour',case when $8<>'open' then now() end)`, [teacher, users.get(teacher).id, category, student, term, category === 'khairkom_block' ? 4 : null, message, status, reply, hours]);
+  // Nominations: the third round closed, the fourth open; «quran49» has not reviewed the fourth, and «quran55» reviewed it without nominees.
+  await db.query('update school_terms set khairkom_fourth_round_open=true where id=$1', [term]);
+  await db.exec('set session_replication_role=replica'); // the guards ask for a signed-in teacher; these rows are seeds
+  let number = 3000000000;
+  for (const [round, teachers] of [[3, ['quran41', 'quran44', 'quran50']], [4, ['quran41', 'quran42', 'quran44', 'quran46', 'quran50', 'quran52', 'quran55']]]) for (const [n, teacher] of teachers.entries()) {
+    const { rows: [{ id }] } = await db.query('insert into khairkom_nomination_sets(teacher_username,term_id,period_no) values($1,$2,$3) returning id', [teacher, term, round]);
+    if (teacher !== 'quran55') for (let k = 0; k < 2 + n % 4; k++) {
+      const s = await some(teacher, k * 2), parts = k % 3 === 1 ? [] : [[30], [29, 30], [26, 27, 28, 29, 30], [31]][(n + k) % 4], level = !parts.length && round === 4 && n % 2 ? 3 + n : null;
+      await db.query("insert into khairkom_nominations(set_id,teacher_username,student_id,memorization_amount,identity_number,test_parts,recitation_level) values($1,$2,$3,'-',$4,$5::smallint[],$6)", [id, teacher, s.id, String(++number), parts, level]);
+    }
+  }
+  await db.exec('set session_replication_role=origin');
+  for (const [teacher, note] of [['quran41', 'التزام وتحسن مستمر'], ['quran44', ''], ['quran52', '']]) for (const n of [0, 3, 5]) await db.query('insert into semester_honors(term_id,teacher_username,student_id,note) values($1,$2,$3,$4)', [term, teacher, (await some(teacher, n)).id, note]);
   await db.exec(`insert into quran_private.push_subscriptions(teacher_username,endpoint,p256dh,auth) select username,'https://push.invalid/'||username,repeat('k',40),repeat('a',16) from teacher_accounts where username in ('quran41','quran49','quran50')`);
   return { db, users, term, week };
 }
