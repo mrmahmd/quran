@@ -1,6 +1,6 @@
 // منصة يسرناه بشكل «الرواق»: الدخول، والاختيار بين الشكلين، ولوحة المعلم، ولوحة الإدارة.
 // ما لم يُنقل بعد إلى هذا الشكل يفتح في الشكل الحالي، بنفس الحساب ومن غير تسجيل دخول جديد.
-import { createApi } from './api.mjs?v=5';
+import { createApi } from './api.mjs?v=6';
 import { createWeekSync, isNetworkError } from './week-sync.mjs';
 import { isComplete, scoreTotal, sheetRows, sheetStudents, shortNames } from './week-model.mjs';
 import { SCORE_FIELDS, termWeeks, weekNumber } from '../assets/evaluation-model.mjs';
@@ -13,6 +13,7 @@ import { monthHistoryOnly } from '../assets/class-change.mjs';
 import { LEVELS, levelLabel } from '../assets/student-levels-model.mjs';
 import { rememberLook, rememberedLook } from '../assets/look-choice.mjs?v=3';
 import { AYAT, ICONS } from './ui-data.mjs';
+import { createAdminWeek, WEEK_TABS } from './admin-week.mjs?v=1';
 
 window.__riwaqReady = true; // index.html offers the current look when this file never runs
 const $ = query => document.querySelector(query);
@@ -241,7 +242,16 @@ function allPage() {
   if (me.role === 'admin') return `<div class="full">${head('لوحة الإدارة', 'كل الأقسام')}<div class="grps">${GROUPS.map(([title, tone]) => [title, tone, list.filter(s => s[4] === tone)]).filter(g => g[2].length).map(([title, tone, items]) => `<section class="grp t-${tone}" style="--k:${items.length}" aria-labelledby="g-${tone}"><h2 id="g-${tone}">${title}</h2><div>${items.map(tile).join('')}</div></section>`).join('')}</div></div>`;
   return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="secs ${list.length <= 8 ? 'few' : ''}" style="--n:${list.length > 12 ? 7 : list.length > 8 ? 6 : Math.ceil(list.length / 2)}">${list.map(tile).join('')}</div></div>`;
 }
-const sectionPage = () => `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p></div></div>`;
+// The week's four sections are one page of the new look; the others still open in the frame.
+const onWeek = () => me?.role === 'admin' && view === 'section' && section in WEEK_TABS;
+const wk = () => adminWeek ||= createAdminWeek({
+  api, state: () => ({ term, week, school, section, isOpen }),
+  ui: { ar, esc, i, pct, per, meter, head, pressed, students, teachersN, weekSelect, confirm, toast, errorText, guarded, render, goSection: v => ACTIONS.section(v),
+    failed: error => { if (!expired(error)) return false; signedOut(); return true; },
+    reloadSchool: async () => takeSchool(await loadSchool()), openTeacher: () => can.accounts ? actFor : null },
+});
+let adminWeek = null;
+const sectionPage = () => onWeek() ? wk().page() : `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p></div></div>`;
 // One frame for all the sections, opened ahead of time and kept: moving to a section is then immediate.
 // It lies over #slot, outside #root, because a frame that moves in the page loads again.
 let deck = null, touched = false;
@@ -265,9 +275,11 @@ function showDeck() {
   if (slot) { const r = slot.getBoundingClientRect(); Object.assign(deck.box.style, { left: `${r.left + scrollX}px`, top: `${r.top + scrollY}px`, width: `${r.width}px`, height: `${r.height}px` }); deck.frame.title = SECTIONS[me.role].find(s => s[0] === section)[1]; }
 }
 addEventListener('resize', () => showDeck());
-const warm = () => { if (me && view && !deck && document.visibilityState === 'visible') openDeck(SECTIONS[me.role][0][0]); };
+const warm = () => { if (me && view && !deck && document.visibilityState === 'visible') openDeck(SECTIONS[me.role].find(s => me.role !== 'admin' || !(s[0] in WEEK_TABS))[0]); };
 // A section keeps unsaved work inside its frame: ask before leaving it, with the section's own check.
-async function mayLeave() {
+async function mayLeave(action = '') {
+  // A reply being written to al-Nimr stays in its place between the pages; only signing out or another account drops it.
+  if (onWeek()) return !adminWeek?.unsaved() || !['logout', 'toOld', 'ownRing'].includes(action) || confirm('رد لم يُرسل', 'هل تريد الخروج وترك الرد غير المرسل؟', 'اخرج', 'ابقَ هنا');
   const frame = view === 'section' && deck?.frame; if (!frame) return true;
   try { const event = new Event('beforeunload', { cancelable: true }); frame.contentWindow.dispatchEvent(event); if (!event.defaultPrevented) return true; } catch { return true; }
   const leave = await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟', 'انتقل دون حفظ', 'ابقَ هنا');
@@ -300,14 +312,17 @@ function choose() {
 const wait = (text, retry = false) => { $('#root').innerHTML = `<section class="wait"><img src="${LOGO}" alt="شعار يسرناه"><p role="${retry ? 'alert' : 'status'}">${esc(text)}</p>${retry ? `<div class="act"><button class="btn" data-a="retry">أعد المحاولة</button><a class="btn l" href="${OLD}">افتح الشكل الحالي</a></div>` : ''}</section>`; };
 
 let goingUp = false, before = {};
+const SCROLLS = ['#sheet', '.rep', '.ctl', '.wks', '.wka'];
 function render() {
   if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
   if (view === 'section' && $('#slot')?.dataset.section === section) return; // redrawing would reload the frame
-  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = ['#sheet', '.rep', '.ctl'].map(q => [$(q)?.scrollTop || 0, $(q)?.scrollLeft || 0]), pageAt = scrollY;
+  if (onWeek() && section === 'nimrWeekly' && $('#nimr')) return; // the reply being written keeps its place
+  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = SCROLLS.map(q => [$(q)?.scrollTop || 0, $(q)?.scrollLeft || 0]), pageAt = scrollY;
   $('#root').innerHTML = `<div class="app ${me.acting ? 'as' : ''}">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
   // On a phone the marks table also scrolls sideways: a press on a mark must leave it, and the page, where they were.
-  ['#sheet', '.rep', '.ctl'].forEach((q, k) => { if ($(q)) [$(q).scrollTop, $(q).scrollLeft] = scroll[k]; });
+  SCROLLS.forEach((q, k) => { if ($(q)) [$(q).scrollTop, $(q).scrollLeft] = scroll[k]; });
   if (before.view === view && before.sub === sub && scrollY !== pageAt) scrollTo(0, pageAt);
+  if (onWeek()) wk().mounted(); else adminWeek?.left();
   showDeck(); if (view === 'all') setTimeout(warm, 60);
   // «ارجع» buttons and finished steps reuse the page they came from instead of adding another.
   pages.track({ up: goingUp || before.sub && !sub && before.view === view }); goingUp = false; before = { view, sub };
@@ -416,10 +431,10 @@ async function refresh() {
     const next = me.role === 'teacher' ? await loadTeacher() : await loadSchool();
     if (turn !== ticket || at !== [week, month].join() || busy) return;
     states = nextStates; monthStates = nextMonths;
-    if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); }
+    if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); adminWeek?.refresh(); }
   } catch (error) { if (expired(error)) signedOut(); }
 }
-function reset() { dropDeck(); sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
+function reset() { dropDeck(); adminWeek?.reset(); sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
 function signedOut() { if (!me || switching) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
 async function guarded(work) {
   if (busy) return false; busy = true; render(); let ok = false;
@@ -569,12 +584,16 @@ const ACTIONS = {
     setChosen(false); reset(); await api.logout(); login();
   },
 };
-document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if (view === 'section' && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin', 'exitActing'].includes(b.dataset.a)) mayLeave().then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
+for (const name of ['wkFocus', 'wkShow', 'wkSort', 'wkRing', 'wkRetry', 'wkPdf', 'wkAct', 'wkReopen']) ACTIONS[name] = (...args) => wk().actions[name](...args);
+setInterval(() => { if (onWeek() && document.visibilityState === 'visible' && !busy && !document.querySelector('dialog[open]') && !document.activeElement?.matches('select')) adminWeek?.refresh(); }, 60000);
+addEventListener('beforeunload', event => { if (adminWeek?.unsaved()) event.preventDefault(); });
+document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if (view === 'section' && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin', 'exitActing'].includes(b.dataset.a)) mayLeave(b.dataset.a).then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
 document.addEventListener('change', async event => {
   const { id, value } = event.target;
   try {
     if (id === 'week') { if (me.role === 'teacher') { openWeek(value); render(); } else { week = value; await load(); } }
     else if (id === 'month') { month = value; pickedStudent = ''; await load(); }
+    else if (id === 'wkring') wk().pickRing(value);
     else if (id === 'moveFrom') { moveFrom = value; await loadMovers(); render(); }
   } catch (error) { if (expired(error)) signedOut(); else wait(errorText(error), true); }
 });

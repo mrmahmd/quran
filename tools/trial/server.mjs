@@ -39,7 +39,7 @@ export async function startTrialServer(port = 0) {
   // JSON like PostgREST: dates stay as text.
   const json = async (tx, query, values) => (await tx.query(`select coalesce(json_agg(to_json(q)),'[]'::json) data from (${query}) q`, values)).rows[0].data;
 
-  async function rest(user, url, body) {
+  async function rest(user, url, body, method, prefer) {
     const name = url.pathname.slice('/rest/v1/'.length);
     if (name.startsWith('rpc/')) {
       const fn = name.slice(4); ident(fn);
@@ -69,6 +69,15 @@ export async function startTrialServer(port = 0) {
       else throw Object.assign(new Error(`مرشح غير مدعوم في الخادم التجريبي: ${key}`), { status: 400 });
     }
     const columns = (url.searchParams.get('select') || '*').split(',').map(c => c.trim() === '*' ? '*' : ident(c.trim())).join(',');
+    // Plain table writes, still as the signed-in account: only the sent columns are named, so column permissions hold too.
+    if (['POST', 'PATCH'].includes(method) && !prefer.includes('resolution=')) {
+      const table = `public.${ident(name)}`, keys = Object.keys(Array.isArray(body) ? body[0] : body), names = keys.map(ident).join(',');
+      if (method === 'PATCH' && !where.length) throw Object.assign(new Error('تعديل بلا مرشح'), { status: 400 });
+      values.push(JSON.stringify([].concat(body)));
+      const sent = `(select ${names} from json_populate_recordset(null::${table},$${values.length}::json))`;
+      const write = method === 'POST' ? `insert into ${table}(${names}) ${sent}` : `update ${table} set (${names})=${sent} where ${where.join(' and ')}`;
+      return asUser(user, async tx => (await tx.query(`with w as (${write} returning ${columns}) select coalesce(json_agg(to_json(w)),'[]'::json) data from w`, values)).rows[0].data);
+    }
     return asUser(user, tx => json(tx, `select ${columns} from public.${ident(name)}${where.length ? ' where ' + where.join(' and ') : ''}${order}${limit}`, values));
   }
 
@@ -103,7 +112,8 @@ export async function startTrialServer(port = 0) {
       if (url.pathname === '/auth/v1/user') return user ? send(200, profile(user)) : send(401, { code: 'bad_jwt', message: 'انتهت الجلسة' });
       if (url.pathname === '/auth/v1/logout') return send(204);
       if (url.pathname.startsWith('/rest/v1/')) {
-        const data = await rest(user, url, body);
+        const data = await rest(user, url, body, req.method, String(req.headers.prefer || ''));
+        if (req.method === 'HEAD') { res.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Range': `*/${data.length}` }); return res.end(); } // a count only
         if (hit && fault.mode === 'drop') return req.socket.destroy(); // saved, but the answer never arrives
         if (req.headers.accept?.includes('vnd.pgrst.object')) return data.length === 1 ? send(200, data[0]) : send(406, { code: 'PGRST116', message: 'صفوف غير متوقعة' });
         return send(200, data);
