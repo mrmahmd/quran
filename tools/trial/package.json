@@ -1,2 +1,2 @@
-{ "name": "yassarnahu-trial", "private": true, "type": "module", "scripts": { "start": "node server.mjs", "test": "node --test api.test.mjs riwaq.test.mjs admin-week.test.mjs admin-period.test.mjs admin-ring.test.mjs" },
+{ "name": "yassarnahu-trial", "private": true, "type": "module", "scripts": { "start": "node server.mjs", "test": "node --test api.test.mjs riwaq.test.mjs admin-week.test.mjs admin-period.test.mjs admin-ring.test.mjs admin-messages.test.mjs" },
   "dependencies": { "@electric-sql/pglite": "0.6.3", "@supabase/supabase-js": "2.117.1" } }

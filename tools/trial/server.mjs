@@ -101,16 +101,25 @@ export async function startTrialServer(port = 0) {
         }
         const name = String(body.username || '').trim().toLowerCase().split('@')[0], user = users.get(name);
         if (body.action !== 'login') return send(400, { message: 'هذه الخدمة غير متاحة في النسخة التجريبية.' });
-        return user && body.password === TRIAL_PASSWORD ? send(200, session(user)) : send(403, { message: 'اسم المستخدم أو كلمة المرور غير صحيحة.' });
+        return user && body.password === (user.password || TRIAL_PASSWORD) ? send(200, session(user)) : send(403, { message: 'اسم المستخدم أو كلمة المرور غير صحيحة.' });
       }
       const user = userOf(req.headers.authorization);
       if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
         const owner = users.get(String(body.email || '').split('@')[0]);
-        return owner && body.password === TRIAL_PASSWORD ? send(200, session(owner)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' });
+        return owner && body.password === (owner.password || TRIAL_PASSWORD) ? send(200, session(owner)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' });
       }
       if (url.pathname === '/auth/v1/token') { const owner = refresh.get(body.refresh_token); refresh.delete(body.refresh_token); return owner ? send(200, session(owner)) : send(400, { code: 'refresh_token_not_found', message: 'انتهت الجلسة' }); }
+      if (url.pathname === '/auth/v1/user' && req.method === 'PUT' && user) { if (body.password === (user.password || TRIAL_PASSWORD)) return send(422, { code: 422, error_code: 'same_password', msg: 'same' }); user.password = body.password; return send(200, profile(user)); }
       if (url.pathname === '/auth/v1/user') return user ? send(200, profile(user)) : send(401, { code: 'bad_jwt', message: 'انتهت الجلسة' });
       if (url.pathname === '/auth/v1/logout') return send(204);
+      // The two edge functions behind «حسابات المعلمين», with the same rules and records; no message leaves this computer.
+      if (url.pathname === '/functions/v1/teacher-password' || url.pathname === '/functions/v1/send-teacher-push') {
+        const boss = user && (await db.query('select 1 from admin_accounts where auth_user_id=$1 and active and can_act_as_teacher', [user.id])).rows[0];
+        if (!boss) return send(403, { message: 'هذه الصلاحية لحساب الإدارة المخوّل فقط' });
+        if (url.pathname.endsWith('teacher-password')) { users.get(body.teacher).password = body.password; await db.query('select public.record_teacher_password_change($1,$2)', [user.id, body.teacher]); return send(200, { ok: true }); }
+        const { rows: [{ made }] } = await db.query('select public.push_create_message($1,$2,$3,$4) made', [user.id, body.teacher, body.title, body.body]), delivered = made.subscriptions.length;
+        await db.query('select public.push_record_result($1,$2,$3)', [made.id, delivered, []]); return send(200, { id: made.id, devices: delivered, delivered, removed: 0 });
+      }
       if (url.pathname.startsWith('/rest/v1/')) {
         const data = await rest(user, url, body, req.method, String(req.headers.prefer || ''));
         if (req.method === 'HEAD') { res.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Range': `*/${data.length}` }); return res.end(); } // a count only

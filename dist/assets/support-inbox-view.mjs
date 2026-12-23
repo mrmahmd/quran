@@ -30,8 +30,8 @@ export function whatsappNumberFor(phone) {
   return /^\d{10,15}$/.test(value) ? value : '';
 }
 
-export function parentMessage(row, studentName) {
-  return `السلام عليكم ورحمة الله،\nوصلنا طلبكم بخصوص تقرير الطالب ${studentName || row.student_name}.\nتم ربط رقم الإقامة بحساب الطالب، ويمكنكم الآن عرض تقرير الحفظ والمراجعة من هنا:\n${reportUrl()}\n\nمنصة يسرناه · مدارس الأندلس الأهلية`;
+export function parentMessage(row, studentName, url = reportUrl()) {
+  return `السلام عليكم ورحمة الله،\nوصلنا طلبكم بخصوص تقرير الطالب ${studentName || row.student_name}.\nتم ربط رقم الإقامة بحساب الطالب، ويمكنكم الآن عرض تقرير الحفظ والمراجعة من هنا:\n${url}\n\nمنصة يسرناه · مدارس الأندلس الأهلية`;
 }
 
 // The first two words of the name are usually enough to find the student.

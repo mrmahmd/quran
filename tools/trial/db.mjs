@@ -28,7 +28,7 @@ export async function createTrialDatabase() {
     'week-workflow-control', 'khairkom-supervision', 'khairkom-supervisor-add', 'khairkom-nominee-edit', 'monthly-four-periods-lock', 'monthly-allow-teacher-edits', 'monthly-partial-drafts',
     'monthly-workflow-control', 'monthly-nimr-read', 'teacher-appearance', 'teacher-own-roster', 'roster-approval', 'weekly-teacher-edits', 'khairkom-periods', 'school-account-recovery',
     'khairkom-second-month-access', 'khairkom-third-round', 'khairkom-nas-duha', 'nimr-weekly-report', 'dashboard-viewers', 'teacher-profile', 'term-skipped-weeks', 'student-levels', 'act-as-teacher',
-    'nimr-weekly-review', 'parent-support-requests', 'monthly-range-required', 'student-control-center', 'monthly-joined-students', 'monthly-roster-exceptions', 'class-changes', 'student-previous-records', 'report-periods', 'roster-request-reasons', 'khairkom-fourth-round',
+    'nimr-weekly-review', 'parent-support-requests', 'parent-support-suggestions', 'monthly-range-required', 'student-control-center', 'monthly-joined-students', 'monthly-roster-exceptions', 'class-changes', 'student-previous-records', 'report-periods', 'roster-request-reasons', 'khairkom-fourth-round',
     'platform-issues-bulk-unblock', 'khairkom-fourth-round-open', 'monthly-admin-edit', 'teacher-push-notifications', 'khairkom-recitation-levels', 'own-teacher-ring', 'own-teacher-switch', 'own-teacher-admin-link', 'new-look-trial'];
   // The school's own rows in three of them (real names) stay out; the tables and rules are the same.
   const only = { 'class-changes': text => text.split('insert into public.class_changes')[0] + 'commit;', 'monthly-range-required': text => text.split('do $$\ndeclare teachers')[0] + 'commit;',
@@ -93,5 +93,23 @@ export async function createTrialDatabase() {
   await db.query(`insert into admin_accounts(email,activation_hash,auth_user_id,activated_at) values('trial-office@example.invalid','-',$1,now())`, [await addUser('trial-office', 'trial-office@example.invalid')]);
   await db.query(`insert into level_periods(term_id,name,starts_on,ends_on,is_open) values($1,'الفترة الأولى',$2,$3,false)`, [term, shift(-80), shift(-20)]);
   await db.exec(`update public.new_look_settings set audience='invited'; insert into public.new_look_teachers(teacher_username,invited) values('quran49',true),('quran50',true)`);
+  // Messages waiting for the administration: parents whose number shows no report, and teachers' questions.
+  const some = async (teacher, n) => (await db.query('select id,full_name,source_class from students where teacher_username=$1 order by full_name offset $2 limit 1', [teacher, n])).rows[0];
+  await db.exec(`insert into quran_private.parent_report_settings(hash_key) values(decode(repeat('ab',32),'hex'))`);
+  const [right, wrong, other, moved] = [await some('quran41', 2), await some('quran42', 1), await some('quran42', 5), await some('quran44', 3)];
+  const hash = `extensions.hmac(convert_to($1,'UTF8'),decode(repeat('ab',32),'hex'),'sha256')`;
+  await db.query(`insert into quran_private.parent_report_links values(${hash},$2)`, ['1000000002', other.id]);
+  for (const [name, iqama, cls, phone, note, status, hours, linked] of [
+    [right.full_name, '1000000001', '1A', '0500000001', 'لا يظهر لي تقرير ابني بعد كتابة الرقم', 'new', 2], [wrong.full_name, '1000000002', '1B', '0500000002', 'يظهر لي تقرير طالب آخر', 'new', 20],
+    [moved.full_name, '1000000003', '1A', null, null, 'new', 50], ['صهيب المخترع', '1000000004', null, '0500000004', null, 'new', 75], [right.full_name, '1000000005', '1A', '0500000005', null, 'done', 120, right.id]])
+    await db.query(`insert into quran_private.parent_support_requests(student_name,iqama,class_name,phone,note,status,created_at,resolved_at,linked_student_id) values($1,$2,$3,$4,$5,$6,now()-$7*interval '1 hour',case when $6='done' then now() end,$8)`, [name, iqama, cls, phone, note, status, hours, linked || null]);
+  const { rows: [{ id: set }] } = await db.query(`insert into khairkom_nomination_sets(teacher_username,term_id,period_no) values('quran49',$1,1) returning id`, [term]), blocked = [await some('quran49', 0), await some('quran49', 4)];
+  for (const [n, s] of blocked.entries()) await db.query(`insert into khairkom_nominations(set_id,teacher_username,student_id,memorization_amount,identity_number,test_parts) values($1,'quran49',$2,'جزء عم',$3,array[30]::smallint[])`, [set, s.id, `200000000${n}`]);
+  await db.exec(`update teacher_accounts set phone='0500000049' where username='quran49'`);
+  for (const [teacher, category, student, message, status, reply, hours] of [
+    ['quran49', 'khairkom_block', blocked[0].id, 'الطالب لم يُختبر في الترشيح الأول، وأريد ترشيحه الآن', 'open', null, 3], ['quran52', 'evaluation', null, 'لا أستطيع اعتماد تقييم الأسبوع الماضي', 'open', null, 26],
+    ['quran49', 'monthly', null, 'هل أكتب المراجعة للطالب الغائب؟', 'resolved', 'نعم، اختر «غائب» في التقرير.', 90]])
+    await db.query(`insert into quran_private.platform_issues(teacher_username,actor_id,category,student_id,term_id,period_no,message,status,reply,created_at,resolved_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,now()-$10*interval '1 hour',case when $8<>'open' then now() end)`, [teacher, users.get(teacher).id, category, student, term, category === 'khairkom_block' ? 4 : null, message, status, reply, hours]);
+  await db.exec(`insert into quran_private.push_subscriptions(teacher_username,endpoint,p256dh,auth) select username,'https://push.invalid/'||username,repeat('k',40),repeat('a',16) from teacher_accounts where username in ('quran41','quran49','quran50')`);
   return { db, users, term, week };
 }

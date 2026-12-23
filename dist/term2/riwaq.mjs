@@ -1,6 +1,6 @@
 // منصة يسرناه بشكل «الرواق»: الدخول، والاختيار بين الشكلين، ولوحة المعلم، ولوحة الإدارة.
 // ما لم يُنقل بعد إلى هذا الشكل يفتح في الشكل الحالي، بنفس الحساب ومن غير تسجيل دخول جديد.
-import { createApi } from './api.mjs?v=7';
+import { createApi } from './api.mjs?v=8';
 import { createWeekSync, isNetworkError } from './week-sync.mjs';
 import { isComplete, scoreTotal, sheetRows, sheetStudents, shortNames } from './week-model.mjs';
 import { SCORE_FIELDS, termWeeks, weekNumber } from '../assets/evaluation-model.mjs';
@@ -14,6 +14,8 @@ import { LEVELS, levelLabel } from '../assets/student-levels-model.mjs';
 import { rememberLook, rememberedLook } from '../assets/look-choice.mjs?v=3';
 import { AYAT, ICONS } from './ui-data.mjs';
 import { createAdminWeek, WEEK_TABS } from './admin-week.mjs?v=2';
+import { ACCOUNT_TABS, createAdminAccounts } from './admin-accounts.mjs?v=1';
+import { createAdminMessages, MESSAGE_TABS } from './admin-messages.mjs?v=1';
 import { createAdminRing } from './admin-ring.mjs?v=1';
 import { createAdminPeriod, PERIOD_TABS } from './admin-period.mjs?v=2';
 
@@ -209,8 +211,14 @@ function allPage() {
   if (me.role === 'admin') return `<div class="full">${head('لوحة الإدارة', 'كل الأقسام')}<div class="grps">${GROUPS.map(([title, tone]) => [title, tone, list.filter(s => s[4] === tone)]).filter(g => g[2].length).map(([title, tone, items]) => `<section class="grp t-${tone}" style="--k:${items.length}" aria-labelledby="g-${tone}"><h2 id="g-${tone}">${title}</h2><div>${items.map(tile).join('')}</div></section>`).join('')}</div></div>`;
   return `<div class="full">${head(me.role === 'teacher' ? `حلقة ${esc(me.ring)}` : 'لوحة الإدارة', 'كل الأقسام')}<div class="secs ${list.length <= 8 ? 'few' : ''}" style="--n:${list.length > 12 ? 7 : list.length > 8 ? 6 : Math.ceil(list.length / 2)}">${list.map(tile).join('')}</div></div>`;
 }
-// The week's four sections are one page of the new look, and the period's four another; the rest still open in the frame.
-const NATIVE = { ...WEEK_TABS, ...PERIOD_TABS };
+// The week, the period, the messages and the accounts are pages of the new look; the rest still open in the frame.
+const NATIVE = { ...WEEK_TABS, ...PERIOD_TABS, ...MESSAGE_TABS, ...ACCOUNT_TABS };
+const adminOn = tabs => me?.role === 'admin' && view === 'section' && section in tabs;
+const onMessages = () => adminOn(MESSAGE_TABS), onAccounts = () => adminOn(ACCOUNT_TABS);
+const lostSession = error => { if (!expired(error)) return false; signedOut(); return true; };
+const ms = () => adminMessages ||= createAdminMessages({ api, state: () => ({ section }), ui: { ar, esc, i, head, pressed, students, ask, buttons, confirm, toast, guarded, errorText, render, day, failed: lostSession } });
+const ac = () => adminAccounts ||= createAdminAccounts({ api, state: () => ({ section, school, me, can }), ui: { ar, esc, i, head, pressed, teachersN, ask, buttons, confirm, toast, guarded, errorText, render, failed: lostSession, openTeacher } });
+let adminMessages = null, adminAccounts = null;
 const onPeriod = () => me?.role === 'admin' && view === 'section' && section in PERIOD_TABS;
 const pd = () => adminPeriod ||= createAdminPeriod({
   api, state: () => ({ term, month, school, section, monthOpen, parentSees }),
@@ -224,7 +232,7 @@ const rg = () => adminRing ||= createAdminRing({
   api, state: () => ({ term, week, month, school }),
   ui: { ar, esc, i, pct, per, meter, head, pressed, students, weekSelect, monthSelect, monthName: value => monthlyLabel(term, value), errorText, render,
     failed: error => { if (!expired(error)) return false; signedOut(); return true; },
-    openTeacher: () => can.accounts ? actFor : null,
+    openTeacher: () => can.accounts ? openTeacher : null,
     openIn: (v, username) => { if (v === 'evaluation') wk().setRing(username); else pd().pickRing(username); ACTIONS.section(v); } },
 });
 let adminRing = null;
@@ -233,10 +241,10 @@ const wk = () => adminWeek ||= createAdminWeek({
   api, state: () => ({ term, week, school, section, isOpen }),
   ui: { ar, esc, i, pct, per, meter, head, pressed, students, teachersN, weekSelect, confirm, toast, errorText, guarded, render, goSection: v => ACTIONS.section(v),
     failed: error => { if (!expired(error)) return false; signedOut(); return true; },
-    reloadSchool: async () => takeSchool(await loadSchool()), openTeacher: () => can.accounts ? actFor : null },
+    reloadSchool: async () => takeSchool(await loadSchool()), openTeacher: () => can.accounts ? openTeacher : null },
 });
 let adminWeek = null;
-const sectionPage = () => onWeek() ? wk().page() : onPeriod() ? pd().page() : `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p></div></div>`;
+const sectionPage = () => onWeek() ? wk().page() : onPeriod() ? pd().page() : onMessages() ? ms().page() : onAccounts() ? ac().page() : `<div class="full">${head('كل الأقسام', SECTIONS[me.role].find(s => s[0] === section)[1], '<button class="btn l" data-a="go" data-v="all">ارجع لكل الأقسام</button>')}<div class="slot" id="slot" data-section="${section}"><p role="status">جارٍ الفتح…</p></div></div>`;
 // One frame for all the sections, opened ahead of time and kept: moving to a section is then immediate.
 // It lies over #slot, outside #root, because a frame that moves in the page loads again.
 let deck = null, touched = false;
@@ -263,9 +271,11 @@ addEventListener('resize', () => showDeck());
 const warm = () => { if (me && view && !deck && document.visibilityState === 'visible') openDeck(SECTIONS[me.role].find(s => me.role !== 'admin' || !(s[0] in NATIVE))[0]); };
 // A section keeps unsaved work inside its frame: ask before leaving it, with the section's own check.
 async function mayLeave(action = '') {
+  if (['logout', 'toOld', 'ownRing'].includes(action) && !await dropReply()) return false;
   // A reply being written to al-Nimr stays in its place between the pages; only signing out or another account drops it.
   if (onWeek()) return !adminWeek?.unsaved() || !['logout', 'toOld', 'ownRing'].includes(action) || confirm('رد لم يُرسل', 'هل تريد الخروج وترك الرد غير المرسل؟', 'اخرج', 'ابقَ هنا');
-  if (onPeriod()) return true;
+  if (onPeriod() || onMessages()) return true;
+  if (onAccounts()) return !ac().typing() || confirm('كلمة مرور لم تُحفظ', 'هل تريد الانتقال وترك ما كتبته؟', 'انتقل دون حفظ', 'ابقَ هنا');
   const frame = view === 'section' && deck?.frame; if (!frame) return true;
   try { const event = new Event('beforeunload', { cancelable: true }); frame.contentWindow.dispatchEvent(event); if (!event.defaultPrevented) return true; } catch { return true; }
   const leave = await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك التغييرات غير المحفوظة؟', 'انتقل دون حفظ', 'ابقَ هنا');
@@ -298,12 +308,12 @@ function choose() {
 const wait = (text, retry = false) => { $('#root').innerHTML = `<section class="wait"><img src="${LOGO}" alt="شعار يسرناه"><p role="${retry ? 'alert' : 'status'}">${esc(text)}</p>${retry ? `<div class="act"><button class="btn" data-a="retry">أعد المحاولة</button><a class="btn l" href="${OLD}">افتح الشكل الحالي</a></div>` : ''}</section>`; };
 
 let goingUp = false, before = {};
-const SCROLLS = ['#sheet', '.rep', '.ctl', '.wks', '.wka'];
+const SCROLLS = ['#sheet', '.rep', '.ctl', '.wks', '.wka', '.mil', '.msd'];
 function render() {
   if (quiet || !me || !view || me.role === 'teacher' && !sync) return;
   if (view === 'section' && $('#slot')?.dataset.section === section) return; // redrawing would reload the frame
   if (onWeek() && section === 'nimrWeekly' && $('#nimr')) return; // the reply being written keeps its place
-  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, scroll = SCROLLS.map(q => [$(q)?.scrollTop || 0, $(q)?.scrollLeft || 0]), pageAt = scrollY;
+  const at = document.activeElement?.dataset, tag = at?.a ? { ...at } : null, field = /^(ms|ac|pw)[A-Z]/.test(document.activeElement?.id) ? document.activeElement.id : '', scroll = SCROLLS.map(q => [$(q)?.scrollTop || 0, $(q)?.scrollLeft || 0]), pageAt = scrollY;
   $('#root').innerHTML = `<div class="app ${me.acting ? 'as' : ''}">${bar()}${sub === 'eval' ? evalPage() : sub === 'knight' ? knightPage() : PAGES[view]()}</div>`;
   // On a phone the marks table also scrolls sideways: a press on a mark must leave it, and the page, where they were.
   SCROLLS.forEach((q, k) => { if ($(q)) [$(q).scrollTop, $(q).scrollLeft] = scroll[k]; });
@@ -311,10 +321,13 @@ function render() {
   if (onWeek()) wk().mounted(); else adminWeek?.left();
   if (onPeriod()) pd().mounted(); else adminPeriod?.left();
   if (onRing()) rg().mounted(); else adminRing?.left();
+  if (onMessages()) ms().mounted(); else adminMessages?.left();
+  if (onAccounts()) ac().mounted(); else adminAccounts?.left();
   showDeck(); if (view === 'all') setTimeout(warm, 60);
   // «ارجع» buttons and finished steps reuse the page they came from instead of adding another.
   pages.track({ up: goingUp || before.sub && !sub && before.view === view }); goingUp = false; before = { view, sub };
   if (tag) [...document.querySelectorAll(`#root [data-a="${tag.a}"]`)].find(b => b.dataset.v === tag.v && b.dataset.k === tag.k && (b.dataset.p === tag.p || tag.k?.startsWith('bonus')))?.focus({ preventScroll: true });
+  else if (field) $(`#${field}`)?.focus({ preventScroll: true }); // still typing after a background refresh
 }
 
 // ---------- زر الرجوع في المتصفح ----------
@@ -405,6 +418,13 @@ async function moveTo(account, page = '') {
   reset(); me = account; week = ''; month = ''; pickedStudent = ''; view = page; wait('جارٍ الفتح…');
   try { await load(); scrollTo(0, 0); } catch (error) { if (expired(error)) signedOut(); else wait(errorText(error), true); }
 }
+// An answer being written to a teacher stays between the pages; another account or signing out drops it.
+const dropReply = async () => !adminMessages?.unsaved() || confirm('رد لم يُرسل', 'كتبت ردًا على رسالة معلم ولم ترسله. هل تتركه؟', 'اتركه', 'ابقَ هنا');
+// Every opening of a teacher's dashboard is written in the log first; the frame's own sections write it themselves.
+async function openTeacher(username) {
+  if (!await dropReply()) return;
+  if (await guarded(() => api.logTeacherOpen(username))) return actFor(username);
+}
 function actFor(username) {
   const r = school.find(x => x.username === username);
   if (!r) { toast('هذا المعلم غير نشط'); return ACTIONS.go('all'); }
@@ -420,10 +440,10 @@ async function refresh() {
     const next = me.role === 'teacher' ? await loadTeacher() : await loadSchool();
     if (turn !== ticket || at !== [week, month].join() || busy) return;
     states = nextStates; monthStates = nextMonths;
-    if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); adminWeek?.refresh(); adminPeriod?.refresh(); adminRing?.refresh(); }
+    if (me.role === 'teacher') { takeTeacher(next); sync.refresh(next.context); } else { takeSchool(next); render(); refreshPages(); }
   } catch (error) { if (expired(error)) signedOut(); }
 }
-function reset() { dropDeck(); adminWeek?.reset(); adminPeriod?.reset(); adminRing?.reset(); lateOnly = false; sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
+function reset() { dropDeck(); adminWeek?.reset(); adminPeriod?.reset(); adminRing?.reset(); adminMessages?.reset(); adminAccounts?.reset(); lateOnly = false; sync?.close(); sync = null; me = null; data = null; control = null; view = ''; sub = ''; ticket++; clear(); }
 function signedOut() { if (!me || switching) return; reset(); login('انتهت الجلسة. سجّل الدخول من جديد، وما لم يُرسل محفوظ على هذا الجهاز.'); }
 async function guarded(work) {
   if (busy) return false; busy = true; render(); let ok = false;
@@ -574,27 +594,34 @@ const ACTIONS = {
 for (const name of ['wkFocus', 'wkShow', 'wkSort', 'wkRing', 'wkRetry', 'wkPdf', 'wkAct', 'wkReopen']) ACTIONS[name] = (...args) => wk().actions[name](...args);
 for (const name of ['pdFocus', 'pdShow', 'pdSort', 'pdRing', 'pdRetry', 'pdPdf', 'pdEdit', 'pdReview', 'pdJuz', 'pdWhats', 'pdLevelView', 'pdLevelRing', 'pdLevelNew', 'pdLevelEdit', 'pdLevelOpen']) ACTIONS[name] = (...args) => pd().actions[name](...args);
 for (const name of ['rgPick', 'rgSort', 'rgRetry', 'rgAct', 'rgScores', 'rgReport', 'rgLevels']) ACTIONS[name] = (...args) => rg().actions[name](...args);
-setInterval(() => { if ((onWeek() || onPeriod() || onRing()) && document.visibilityState === 'visible' && !busy && !document.querySelector('dialog[open]') && !document.activeElement?.matches('select')) { adminWeek?.refresh(); adminPeriod?.refresh(); adminRing?.refresh(); } }, 60000);
-addEventListener('beforeunload', event => { if (adminWeek?.unsaved()) event.preventDefault(); });
-document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if (view === 'section' && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin', 'exitActing'].includes(b.dataset.a)) mayLeave(b.dataset.a).then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
+for (const name of ['msRetry', 'msFilter', 'msBack', 'msPick', 'msCopy', 'msLink', 'msStatus', 'msDecide', 'msBulk']) ACTIONS[name] = (...args) => ms().actions[name](...args);
+for (const name of ['acRetry', 'acFilter', 'acOpen', 'acNew', 'acPass', 'acCopy', 'acTpl', 'acPush']) ACTIONS[name] = (...args) => ac().actions[name](...args);
+const refreshPages = () => { for (const page of [adminWeek, adminPeriod, adminRing, adminMessages, adminAccounts]) page?.refresh(); };
+setInterval(() => { if ((onWeek() || onPeriod() || onRing() || onMessages() || onAccounts()) && document.visibilityState === 'visible' && !busy && !document.querySelector('dialog[open]') && !document.activeElement?.matches('select,textarea,input')) refreshPages(); }, 60000);
+addEventListener('beforeunload', event => { if (adminWeek?.unsaved() || adminMessages?.unsaved()) event.preventDefault(); });
+document.addEventListener('click', event => { const b = event.target.closest('[data-a]'); if (b && !b.disabled) { if ((view === 'section' || adminMessages?.unsaved()) && !b.closest('#dlg') && ['go', 'stud', 'ring', 'logout', 'toOld', 'swap', 'ownRing', 'toAdmin', 'exitActing', onAccounts() ? 'section' : ''].includes(b.dataset.a)) mayLeave(b.dataset.a).then(ok => { if (ok) ACTIONS[b.dataset.a](b.dataset.v, b.dataset.k, b); }); else ACTIONS[b.dataset.a]?.(b.dataset.v, b.dataset.k, b); } else if (!event.target.closest('.sr') && $('#res')) $('#res').innerHTML = ''; });
 document.addEventListener('change', async event => {
   const { id, value } = event.target;
   try {
     if (id === 'week') { if (me.role === 'teacher') { openWeek(value); render(); } else { week = value; await load(); } }
     else if (id === 'month') { month = value; pickedStudent = ''; adminPeriod?.monthPicked(); await load(); }
     else if (onPeriod() && pd().change(id, value)) return;
+    else if (onMessages() && ms().change(event.target)) return;
     else if (id === 'rgring') rg().pick(value);
     else if (id === 'wkring') wk().pickRing(value);
     else if (id === 'moveFrom') { moveFrom = value; await loadMovers(); render(); }
   } catch (error) { if (expired(error)) signedOut(); else wait(errorText(error), true); }
 });
+document.addEventListener('toggle', event => { if (onMessages()) ms().toggle(event.target); }, true);
 document.addEventListener('input', event => {
+  if (onMessages() && ms().input(event.target) || onAccounts() && ac().input(event.target)) return;
   if (event.target.id !== 'q') return;
   const q = event.target.value.trim().toLowerCase(), list = (me.role === 'teacher' ? active().map(s => ['stud', s.id, s.full_name]) : school.map(r => ['ring', r.username, `${r.name}، ${r.ring}`])).filter(x => x[2].toLowerCase().includes(q)).slice(0, 6);
   $('#res').innerHTML = q ? `<div class="res">${list.map(x => `<button data-a="${x[0]}" data-v="${esc(x[1])}">${esc(x[2])}</button>`).join('') || '<p>لا توجد نتيجة</p>'}</div>` : '';
 });
 document.addEventListener('submit', async event => {
-  const form = event.target; if (!['login', 'tf'].includes(form.id)) return; // dialogs handle their own forms
+  const form = event.target; if (form.id === 'pwf') { event.preventDefault(); return ac().submit(form); }
+  if (!['login', 'tf'].includes(form.id)) return; // dialogs handle their own forms
   event.preventDefault(); if (busy) return;
   if (form.id === 'tf') {
     const { student: id, to } = Object.fromEntries(new FormData(form)), s = movers.find(x => x.id === id), target = school.find(r => r.username === to);
@@ -616,7 +643,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // only from a resting page (no unsaved marks, no dialog, no section frame, no acting for a teacher).
 const VERSION = new URL(import.meta.url).searchParams.get('v');
 async function newer() {
-  const resting = () => me && view && (view !== 'section' || onWeek() && !adminWeek?.unsaved() || onPeriod()) && !sub && !busy && !me.acting && !sync?.dirty && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
+  const resting = () => me && view && (view !== 'section' || onWeek() && !adminWeek?.unsaved() || onPeriod() || onMessages() || onAccounts()) && !adminMessages?.unsaved() && !(onAccounts() && ac().typing()) && !sub && !busy && !me.acting && !sync?.dirty && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
   if (!VERSION || !resting()) return;
   try {
     const page = await (await fetch('./', { cache: 'reload' })).text(), latest = page.match(/riwaq\.mjs\?v=(\d+)/)?.[1];

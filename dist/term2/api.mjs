@@ -23,7 +23,7 @@ export function createApi(createClient, config) {
     if (!data.session) return null;
     const uid = data.session.user.id;
     const admin = await value(client.from('admin_accounts').select('email,active').eq('auth_user_id', uid).maybeSingle());
-    if (admin?.active) return { id: uid, role: 'admin', name: 'إدارة المدرسة' };
+    if (admin?.active) return { id: uid, role: 'admin', name: 'إدارة المدرسة', login: admin.email.split('@')[0] };
     const teacher = await value(client.from('teacher_accounts').select('username,full_name,class_name,ring_name,active').eq('auth_user_id', uid).maybeSingle());
     if (teacher?.active) return { id: uid, role: 'teacher', name: teacher.full_name, username: teacher.username, ring: teacher.class_name };
     return { id: uid, role: 'none' };
@@ -86,12 +86,17 @@ export function createApi(createClient, config) {
       const back = await client.auth.setSession({ access_token: saved.access_token, refresh_token: saved.refresh_token });
       if (!back.error) await client.auth.signOut({ scope: 'local' });
     },
+    // The signed-in account's own password. The session is checked first, as in assets/app.js.
+    async changePassword(password) { const { error: ended } = await client.auth.getUser(); if (ended) throw ended; const { error } = await client.auth.updateUser({ password }); if (error) throw error; },
     onSignedOut: fn => client.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') fn(); }),
     async term() { const terms = await repo.terms(); return terms.find(row => row.active) || null; },
     weekStates: repo.weekStates, context: repo.context, saveWeek: repo.saveWeek, knight: repo.knight, teachers: repo.teachers, setWeekOpen: repo.setWeekOpen,
     teacherProgress: repo.teacherProgress, champions: repo.champions, overview: repo.overview, reopen: repo.reopen,
     nimrWeeklyReports: repo.nimrWeeklyReports, nimrWeeklyMessages: repo.nimrWeeklyMessages, nimrWeeklyWaiting: repo.nimrWeeklyWaiting, reviewNimrWeeklyReport: repo.reviewNimrWeeklyReport, markNimrWeeklySeen: repo.markNimrWeeklySeen,
     monthlyOverview: repo.monthlyOverview, monthlyComparison: repo.monthlyComparison, monthlyTrend: repo.monthlyTrend, monthlySchoolComparison: repo.monthlySchoolComparison, adminSaveMonthlyEntry: repo.adminSaveMonthlyEntry,
+    supportInbox: repo.supportInbox, supportStudentDirectory: repo.supportStudentDirectory, supportLinkStudent: repo.supportLinkStudent, supportSetStatus: repo.supportSetStatus,
+    platformIssuesInbox: repo.platformIssuesInbox, resolvePlatformIssue: repo.resolvePlatformIssue, platformIssueBlockedStudents: repo.platformIssueBlockedStudents, unblockTeacherStudents: repo.unblockTeacherStudents,
+    teacherLogins: repo.teacherLogins, teacherAccessLog: repo.teacherAccessLog, logTeacherOpen: repo.logTeacherOpen, setTeacherPassword: repo.setTeacherPassword, teacherPushOverview: repo.teacherPushOverview, teacherPushHistory: repo.teacherPushHistory, sendTeacherPush: repo.sendTeacherPush,
     levelsOverview: repo.levelsOverview, saveLevelPeriod: repo.saveLevelPeriod, teacherContacts: repo.teacherContacts,
     monthStates: repo.monthStates, setMonthOpen: repo.setMonthOpen, setMonthParentVisible: repo.setMonthParentVisible, monthly: repo.monthly, saveMonthly: repo.saveMonthly, memorizationContinuations: repo.memorizationContinuations, classChanges: repo.classChanges, rosterExceptions: repo.rosterExceptions,
     levelPeriods: repo.levelPeriods, levelSheet: repo.levelSheet, saveStudentLevels: repo.saveStudentLevels,
