@@ -473,6 +473,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   }
   // Opens a section after its unsaved-work check; false: the person chose to stay.
   async function openView(nextView) {
+    closeReport(); // an open report preview belongs to the section left behind
     if(rosterDirty){if(!await mayLeave())return false;rosterDirty=false;editingStudent='';}
     if (view === 'khairkom' && nominationDirty) { if (!await mayLeave()) return false; loadNomineeDraft(khairkomData,nominationPeriod); nominationDirty=false; }
     if (view === 'khairkom' && roundFour.hasUnsaved()) { if (!await confirm('تغييرات لم تُحفظ', 'هل تريد الانتقال وترك ترشيحات الترشيح الرابع غير المحفوظة؟')) return false; roundFour.discard(); }
@@ -1979,6 +1980,7 @@ export async function mountDashboard(root, { repository: repo, account, onLogout
   } catch (error) { content.innerHTML = empty('تعذر تحميل لوحة التحكم', 'اضغط تحديث البيانات بعد التأكد من اتصال الإنترنت.'); notify(errorText(error), true); }
   // The new look keeps one frame open and moves it between sections: nothing is loaded twice.
   return { destroy: teardown, async open(nextView, { fresh = false } = {}) {
+    closeReport();
     for (let k = 0; busy && k < 100; k++) await new Promise(done => setTimeout(done, 50));
     root.querySelectorAll('.dashboard-message').forEach(note => { note.hidden = true; }); // it belongs to the section left behind
     const before = generation; if (dashboardClosed || await openView(nextView) === false) return;
