@@ -91,6 +91,8 @@ export function createApi(createClient, config) {
     weekStates: repo.weekStates, context: repo.context, saveWeek: repo.saveWeek, knight: repo.knight, teachers: repo.teachers, setWeekOpen: repo.setWeekOpen,
     teacherProgress: repo.teacherProgress, champions: repo.champions, overview: repo.overview, reopen: repo.reopen,
     nimrWeeklyReports: repo.nimrWeeklyReports, nimrWeeklyMessages: repo.nimrWeeklyMessages, nimrWeeklyWaiting: repo.nimrWeeklyWaiting, reviewNimrWeeklyReport: repo.reviewNimrWeeklyReport, markNimrWeeklySeen: repo.markNimrWeeklySeen,
+    monthlyOverview: repo.monthlyOverview, monthlyComparison: repo.monthlyComparison, monthlyTrend: repo.monthlyTrend, monthlySchoolComparison: repo.monthlySchoolComparison, adminSaveMonthlyEntry: repo.adminSaveMonthlyEntry,
+    levelsOverview: repo.levelsOverview, saveLevelPeriod: repo.saveLevelPeriod, teacherContacts: repo.teacherContacts,
     monthStates: repo.monthStates, setMonthOpen: repo.setMonthOpen, setMonthParentVisible: repo.setMonthParentVisible, monthly: repo.monthly, saveMonthly: repo.saveMonthly, memorizationContinuations: repo.memorizationContinuations, classChanges: repo.classChanges, rosterExceptions: repo.rosterExceptions,
     levelPeriods: repo.levelPeriods, levelSheet: repo.levelSheet, saveStudentLevels: repo.saveStudentLevels,
     rosterRequests: repo.rosterRequests, requestRosterAdditions: repo.requestRosterAdditions, requestRosterStatus: repo.requestRosterStatus, decideRosterRequest: repo.decideRosterRequest, manageStudent: repo.manageStudent,

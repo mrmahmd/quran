@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
-const sql = name => readFileSync(new URL(`../../supabase/${name}.sql`, import.meta.url), 'utf8');
+const sql = name => readFileSync(new URL(`../../supabase/${name}.sql`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 // Local test accounts only (this server listens on 127.0.0.1).
 export const TRIAL_PASSWORD = 'trial-2027';
 const FIRST = ['يوسف', 'عمر', 'آدم', 'حمزة', 'سيف', 'زياد', 'مالك', 'أنس', 'ريان', 'ياسين', 'كريم', 'بلال', 'تميم', 'فارس', 'عبد الله', 'عمر', 'نوح', 'سليم', 'رامي', 'هادي', 'جاد', 'أدهم', 'وائل', 'باسل'];
@@ -28,9 +28,12 @@ export async function createTrialDatabase() {
     'week-workflow-control', 'khairkom-supervision', 'khairkom-supervisor-add', 'khairkom-nominee-edit', 'monthly-four-periods-lock', 'monthly-allow-teacher-edits', 'monthly-partial-drafts',
     'monthly-workflow-control', 'monthly-nimr-read', 'teacher-appearance', 'teacher-own-roster', 'roster-approval', 'weekly-teacher-edits', 'khairkom-periods', 'school-account-recovery',
     'khairkom-second-month-access', 'khairkom-third-round', 'khairkom-nas-duha', 'nimr-weekly-report', 'dashboard-viewers', 'teacher-profile', 'term-skipped-weeks', 'student-levels', 'act-as-teacher',
-    'nimr-weekly-review', 'parent-support-requests', 'student-control-center', 'monthly-joined-students', 'student-previous-records', 'report-periods', 'roster-request-reasons', 'khairkom-fourth-round',
+    'nimr-weekly-review', 'parent-support-requests', 'monthly-range-required', 'student-control-center', 'monthly-joined-students', 'monthly-roster-exceptions', 'class-changes', 'student-previous-records', 'report-periods', 'roster-request-reasons', 'khairkom-fourth-round',
     'platform-issues-bulk-unblock', 'khairkom-fourth-round-open', 'monthly-admin-edit', 'teacher-push-notifications', 'khairkom-recitation-levels', 'own-teacher-ring', 'own-teacher-switch', 'own-teacher-admin-link', 'new-look-trial'];
-  const only = { 'term-skipped-weeks': text => text.split('do $$declare before_data')[0] + 'commit;', 'student-previous-records': text => text.split('-- parent_report_lookup: after')[0] + 'commit;' };
+  // The school's own rows in three of them (real names) stay out; the tables and rules are the same.
+  const only = { 'class-changes': text => text.split('insert into public.class_changes')[0] + 'commit;', 'monthly-range-required': text => text.split('do $$\ndeclare teachers')[0] + 'commit;',
+    'monthly-roster-exceptions': text => text.replace(/insert into public\.monthly_roster_exceptions[\s\S]*?on conflict do nothing;/, ''),
+    'term-skipped-weeks': text => text.split('do $$declare before_data')[0] + 'commit;', 'student-previous-records': text => text.split('-- parent_report_lookup: after')[0] + 'commit;' };
   for (const file of FILES) {
     try { await db.exec((only[file] || (text => text))(sql(file))); } catch (error) { throw new Error(`${file}.sql: ${error.message}`); }
     // Two supervisors that the Khairkom and weekly-report migrations look for by username.
@@ -82,6 +85,9 @@ export async function createTrialDatabase() {
     const memorized = n ? range(85, 1, 83, 20, 'من سورة البروج آية 1 إلى سورة المطففين آية 20') : range(93, 1, 86, 17, 'من سورة الضحى آية 1 إلى سورة الطارق آية 17');
     await db.query(`insert into monthly_entries(report_id,teacher_username,student_id,memorization,revision) select $1,$2,id,$3::jsonb,$4::jsonb from students where teacher_username=$2`, [id, username, memorized, range(114, 1, 114, 6, 'من سورة الناس آية 1 إلى سورة الناس آية 6')]);
   }
+  // Two rings exchanged classes three weeks ago: their reports before it belong to the other class.
+  await db.query(`insert into class_changes(teacher_username,changed_on,class_before,class_after,students_now_with,students_now_with_name,history_of_class_after,history_of_class_after_name)
+    values('quran46',$1,'3A','3B','quran45','ماهر التجريبي','quran45','ماهر التجريبي'),('quran45',$1,'3B','3A','quran46','حسام التجريبي','quran46','حسام التجريبي')`, [shift(-20)]);
   // The owner's account has every section; «trial-office» is an ordinary administration account.
   await db.exec(`update admin_accounts set can_act_as_teacher=true, own_teacher_username='quran49'; insert into quran_private.support_inbox_owners select auth_user_id from admin_accounts`);
   await db.query(`insert into admin_accounts(email,activation_hash,auth_user_id,activated_at) values('trial-office@example.invalid','-',$1,now())`, [await addUser('trial-office', 'trial-office@example.invalid')]);
